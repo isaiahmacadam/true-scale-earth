@@ -62,7 +62,7 @@ function crown(F) {
   for (const f of walls(HOUSE)) {        // rows of lozenges in dark glass tile
     F.rect(f, 0, ROOF, f.l, 123.9, 0, tileA[0]); const m = Math.max(2, Math.round(f.l / 1.25)), w = f.l / m, h = 11.9 / 6; for (let i = 0; i < m; i++) for (let k = 0; k < 6; k++) { const u = (i + .5) * w, z = ROOF + (k + .5) * h; F.quad(f(u - w * .42, z, .05), f(u, z - h * .5, .05), f(u + w * .42, z, .05), f(u, z + h * .5, .05), tileA[1 + (i % 2)]); }
   }
-  F.flat(HOUSE.map((p) => [...p, 123.9]), roof); F.cornice(HOUSE, [[0, 123.7], [.1, 123.75], [.1, 124.05], [-.2, 124.05], [-.2, 123.85]], slab);
+  F.roof(HOUSE.map((p) => [...p, 123.9]), roof); F.cornice(HOUSE, [[0, 123.7], [.1, 123.75], [.1, 124.05], [-.2, 124.05], [-.2, 123.85]], slab);
 }
 
 // Below the first floor the tower stands on its piers over an open plaza, around a glass lobby
@@ -87,7 +87,7 @@ function wings(s, F) {
   };
   const inner = (f) => { const m = f(f.l / 2, 0, 1); return Math.hypot(m[0] + 304, m[1] + 384) < 12 || f.l < 5; };
   for (const [poly, top, n, id] of [[NORTH, 50.3, 3, 1], [SOUTH, 40.8, 2, 2]]) { box(s, F, poly, top, concrete, (f) => f.l > 5); walls(poly).forEach((f, i) => { if (f.l > 5) inner(f) ? F.rect(f, 0, 35, f.l, top, 0, concrete) : face(f, top, n, id * 10 + i); }); }
-  box(s, F, DECK, 40.3, concrete); const up = [[-294.8, -349.6], [-297.9, -352.8], [-287.8, -362.8], [-284.6, -359.6]]; F.prism(up, 50.2, 53.1, concrete, roof);
+  box(s, F, DECK, 40.3, concrete); const up = [[-294.8, -349.6], [-297.9, -352.8], [-287.8, -362.8], [-284.6, -359.6]]; F.box(up, 50.2, 53.1, concrete, roof);
 }
 
 // The substation shows its machines to the street through a glass front in a grid, with panels in the colours of a modern painting
@@ -97,5 +97,5 @@ function substation(s, F) {
   F.rect(f, 0, lo, a, top, 0, concrete).rect(f, b, lo, f.l, top, 0, concrete).rect(f, a, top - .8, b, top, 0, concrete);
   const deep = .5; F.quad(f(a, lo, 0), f(a, lo, -deep), f(a, top - .8, -deep), f(a, top - .8, 0), concrete).quad(f(b, lo, -deep), f(b, lo, 0), f(b, top - .8, 0), f(b, top - .8, -deep), concrete).quad(f(a, top - .8, -deep), f(b, top - .8, -deep), f(b, top - .8, 0), f(a, top - .8, 0), concrete);
   for (let j = 0; j < n; j++) { const u = a + j * w, g = Math.max(G(u), G(u + w)) + .25, rows = 4, h = (top - .8 - g) / rows; F.rect(f, u, lo, u + w, g, -deep, black); for (let k = 0; k < rows; k++) { const z = g + k * h, r = rnd(j, k, 77), split = r < .55; F.rect(f, u, z, u + w * (split ? .68 : 1), z + h, -deep, pick(glass, .4, j, k)); if (split) F.rect(f, u + w * .68, z, u + w, z + h * .5, -deep, tints[Math.floor(rnd(j, k, 5) * 5)]).rect(f, u + w * .68, z + h * .5, u + w, z + h, -deep, pick(glass, .3, j, k, 2)).bar(f, u + w * .68 - .04, z, u + w * .68 + .04, z + h, -deep, -deep + .08, line); F.bar(f, u, z - .06, u + w, z + .06, -deep, -deep + .12, line); } F.bar(f, u - .09, lo, u + .09, top - .8, -deep, -deep + .3, upright); }
-  for (const p of [[[-292.4, -346.5], [-286.2, -340.2], [-290.4, -336.1], [-296.6, -342.5]], [[-269, -327.9], [-265.2, -331.6], [-263.6, -329.9], [-260.7, -332.7], [-258.8, -330.8], [-265.5, -324.3]], [[-273.5, -323.5], [-279, -329.1], [-274.4, -333.5], [-269, -327.9]]]) F.prism(p, 49.6, 52.5, concrete, roof);
+  for (const p of [[[-292.4, -346.5], [-286.2, -340.2], [-290.4, -336.1], [-296.6, -342.5]], [[-269, -327.9], [-265.2, -331.6], [-263.6, -329.9], [-260.7, -332.7], [-258.8, -330.8], [-265.5, -324.3]], [[-273.5, -323.5], [-279, -329.1], [-274.4, -333.5], [-269, -327.9]]]) F.box(p, 49.6, 52.5, concrete, roof);
 }

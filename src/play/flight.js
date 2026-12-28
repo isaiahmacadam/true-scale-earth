@@ -7,7 +7,7 @@
 //   pitch 1 nose up, -1 nose down or stay down   turn  bank to that side           sharp a steeper bank
 //   go    1 faster, take off    -1 slower, brake on the water, settle             fast  much faster
 //   hop   Space: as long as it is held, the nose goes on to almost straight up or down
-import { KEEL, afloat, body, carried, floor, loosen, rudder, slide, strikes, swerve } from './contact.js'; import { Springs } from './springs.js'; import { summit, thin } from './height.js'; import { VEHICLES } from './vehicles.js';
+import { KEEL, afloat, body, carried, floor, loosen, rudder, slide, strikes, swerve } from './contact.js'; import { Springs } from './springs.js'; import { good, out, pond } from './way-out.js'; import { summit, thin } from './height.js'; import { VEHICLES } from './vehicles.js';
 const G = 9.81, AIR = 1.2, DEG = Math.PI / 180, STEP = 1 / 120;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -34,7 +34,7 @@ function free(sky, x, y, z, a, long) {
   const c = Math.cos(a), s = Math.sin(a); for (let d = -8; d <= long; d += 2) for (let o = -9; o < 10; o += 2) { const u = x + c * d - s * o, v = y + s * d + c * o, w = sky.water(u, v), top = sky.top(u, v), b = sky.deck(u, v); if ((b && z + 5 > b[0] && z < b[1] + 1) || ((w === null || top > w + .5) && z < top + 3)) return false; } return true;
 }
 // At rest on the ground or a roof, where there is room for it
-function settled(r, s) { const z = r.t && floor(r, s.x, s.y, s.z); if (afloat(r, s.x, s.y, s.z) !== null || !(Math.abs(z - s.z) < 2)) return false; float(r, s.x, s.y, s.a); r.z = z + KEEL; r.fl.ground = true; return true; }
+function settled(r, s) { const z = r.t && floor(r, s.x, s.y, s.z); if (afloat(r, s.x, s.y, s.z) !== null || !(Math.abs(z - s.z) < 2) || r.city.atWall?.(s.x, s.y, z)) return false; float(r, s.x, s.y, s.a); r.z = z + KEEL; r.fl.ground = true; return true; }
 // After a reload: afloat where it was, or level and straight at the same height and speed. If something stands there now, or right
 // ahead, the plane starts on the nearest free heading, and only if there is none, higher up.
 export function aloft(r, s) {
@@ -196,7 +196,7 @@ function fend(r, x, y, reach) { let nx = 0, ny = 0; for (const w of r.city.walls
 // A berth is { x, y, a, gate: [x, y] }: where the plane waits, and the spot on the dock beside it. You go there to board. It can
 // also be left at any shore, or where it came to rest on land, and waits for you there.
 export const GATE = 15, SHORE = 34;                      // m
-const near = (r, p, d) => !!p && Math.hypot(p[0] - r.x, p[1] - r.y) < d, left = (r) => { const m = r.moored; return near(r, m && [m.x, m.y], m?.ground ? 14 : SHORE + 6) && !(m.ground && Math.abs(r.z - m.z) > 4); };
+const near = (r, p, d) => !!p && Math.hypot(p[0] - r.x, p[1] - r.y) < d, waits = (m, x, y, z) => near({ x, y }, [m.x, m.y], m.ground ? 14 : SHORE + 6) && !(m.ground && Math.abs(z - m.z) > 4), left = (r) => !!r.moored && waits(r.moored, r.x, r.y, r.z);      // is somebody at that place near enough to get in?
 export const docked = (r) => !!r.sky && (near(r, r.berth?.gate, GATE) || left(r) || !!r.planes?.near(r));
 export function board(r) {
   const p = !left(r) && r.planes?.near(r), b = r.berth; r.walk = false; if (p && !(b && Math.hypot(b.x - r.x, b.y - r.y) < Math.hypot(p.x - r.x, p.y - r.y))) { p.gate = [r.x, r.y]; r.tail = p; r.moored = null; r.planes.sync(); const at = r.planes.cast(p); float(r, at.x, at.y, at.a); return; }
@@ -204,25 +204,32 @@ export function board(r) {
 }
 
 // On foot on the planks beside the berth, looking at the plane
-export function dockside(r, b = r.berth) { r.walk = true; r.place(...b.gate, [b.x, b.y]); r.z = r.base = r.floor = r.t.surface(...b.gate, r.sky.sea + 2); r.good = [r.x, r.y, r.a, r.z]; }
+export function dockside(r, b = r.berth, gate = b.gate) { r.walk = true; r.place(...gate, [b.x, b.y]); r.z = r.base = r.floor = r.t.surface(...gate, r.sky.sea + 2); r.good = [r.x, r.y, r.a, r.z]; }
 
 // Out of the plane on land or on a roof: beside the door, on the same floor
 function alight(r) {
-  const here = { x: r.x, y: r.y, a: r.a, z: r.z, ground: true }, at = r.z - KEEL; for (const d of [3, 4.5, 6.5, 9]) for (const k of [1, -1, .7, -.7, 1.35, -1.35, .3, -.3, 1.8, -1.8]) {
-    const a = r.a + k * Math.PI / 2, x = r.x + Math.cos(a) * d, y = r.y + Math.sin(a) * d, z = floor(r, x, y, at + .8); if (Math.abs(z - at) > 1 || afloat(r, x, y, z) !== null || (r.sky.hard(x, y) && r.sky.top(x, y) > z + 1)) continue;
-    r.moored = here; r.walk = true; r.place(x, y, [x + Math.cos(a), y + Math.sin(a)], z); if (z > r.z + 1) { r.z = z; r.on = true; } return true;      // on a roof the walker stands on top of something
-  } return false;
+  const here = { x: r.x, y: r.y, a: r.a, z: r.z, ground: true }, to = out(r, r.x, r.y, r.z - KEEL, (...p) => waits(here, ...p)); if (!to) return false; const [x, y, z, a] = to;
+  if (pond(r, r.x, r.y, r.z - KEEL) !== null || !waits(here, x, y, z)) r.moored = r.tail = null; else r.moored = here;      // nobody gets back to it in a lake or on a narrow ledge, so it waits at its dock
+  r.walk = true; r.place(x, y, [x + Math.cos(a), y + Math.sin(a)], z); if (z > r.z + 1) { r.z = z; r.on = true; } return true;      // on a roof the walker stands on top of something
+}
+// the spot at a berth, or the nearest good one beside it: something may stand in the way there, and whoever got in out of a jump was over the water. Or null
+function planks(r, { gate: [x, y] }, back) {
+  const level = (u, v) => r.t.surface(u, v, r.sky.sea + 2), z = level(x, y), dry = z > r.sky.sea; if (good(r, x, y, z, back)) return [x, y];
+  for (const d of [.5, .8, 1.2, 1.7, 2.4, 3.2, 4.5, 6]) for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, u = x + Math.cos(a) * d, v = y + Math.sin(a) * d, h = level(u, v); if (!(dry && Math.abs(h - z) > .4) && good(r, u, v, h, back)) return [u, v]; } return null;
 }
 // Steps ashore where that is possible and leaves the plane afloat there. False in the air, at speed, or too far out.
 export function ashore(r) {
-  const f = r.fl; if (!f || f.up || f.body || Math.abs(r.v) > 4) return false; if (f.ground) return alight(r); const b = r.berth, own = r.planes?.home(r); if (own?.gate) { r.moored = r.tail = null; dockside(r, own); return true; } if (b && Math.hypot(r.x - b.x, r.y - b.y) < 45) { r.moored = null; dockside(r); return true; }
+  const f = r.fl; if (!f || f.up || f.body || Math.abs(r.v) > 4) return false; if (f.ground) return alight(r); const b = r.berth, own = r.planes?.home(r); for (const q of [own, b]) { const at = q?.gate && (q === own || Math.hypot(r.x - b.x, r.y - b.y) < 45) && planks(r, q, (x, y, z) => (q === own ? r.planes.reach(q, { x, y, z }) : near({ x, y }, b.gate, GATE))); if (!at) continue; r.moored = null; if (q === own) r.tail = null; dockside(r, q, at); return true; }
   const here = { x: r.x, y: r.y, a: r.a };
   for (let d = 6; d <= SHORE; d += 2) for (let k = 0; k < 28; k++) {
     const a = r.a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 14, x = r.x + Math.cos(a) * d, y = r.y + Math.sin(a) * d; if (!r.sky.inCity(x, y)) continue; const quay = r.sky.water(x, y) !== null; if (quay && !r.sky.dock(x, y)) continue;      // any shore, or any dock
     const g = quay ? r.sky.sea : r.t.ground(x, y), z = r.t.surface(x, y, g + 2.5), up = r.sky.up(x, y); if (z < r.sky.sea + .45 || z > r.z + 9 || (up > 4 && z - g < 1)) continue;
-    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([u, v]) => Math.abs(r.t.surface(x + u * (quay ? .7 : 2), y + v * (quay ? .7 : 2), z + .5) - z) > 1.2)) continue; r.moored = here; r.walk = true; r.place(x, y, [x + Math.cos(a), y + Math.sin(a)], quay ? z : undefined); return true;
+    if (!good(r, x, y, z, (...p) => waits(here, ...p))) continue;
+    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([u, v]) => Math.abs(r.t.surface(x + u * (quay ? .7 : 2), y + v * (quay ? .7 : 2), z + .5) - z) > 1.2)) continue; r.moored = here; r.walk = true; r.place(x, y, [x + Math.cos(a), y + Math.sin(a)], z); return true;
   }
   return false;
 }
 
-Object.assign(VEHICLES.seaplane, { move: fly, put: float, fits: docked, board, leave: ashore, again: aloft, rescue });      // not `free`: there that is a speed, see `off`
+// Why nobody gets out here, and what to do. At rest on a narrow or an unknown roof there may be no way out and no room to take off, but always this one
+const stay = (r, by) => (r.fl.up ? `Land first: slow down with ${by('S', 'the lever', 'LT')} over open water` : Math.abs(r.v) > 4 ? `Slow down first: ${by('hold S', 'pull the lever down', 'hold LT')}` : r.fl.ground ? `No room to step out here. ${by('Backspace', '"To street" in the menu', '"To street" in the menu')} puts you back on the water` : 'Come closer to a dock or the shore to get out');
+Object.assign(VEHICLES.seaplane, { move: fly, put: float, fits: docked, board, leave: ashore, again: aloft, rescue, stay });      // not `free`: there that is a speed, see `off`

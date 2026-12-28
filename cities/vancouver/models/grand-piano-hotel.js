@@ -67,7 +67,7 @@ function base(s, F) {
   // Homer Street: a row of shops, tall windows above; the lane and the side of the theatre next door are plain
   const h = wall([W, S], [E, S]), H = h.l; row(F, s, h, two, ['Four Hands Gifts', 'Encore Pharmacy', '', 'Black Key Books', 'White Key Laundry'], { wall: stone, ends: 1, high: 3.7, roof: steel, id: 30 }); for (let i = 0; i < 8; i++) win(h, i * H / 8, (i + 1) * H / 8, i * H / 8 + .75, (i + 1) * H / 8 - .75, 31, 35, [two, BASE + .8], 80 + i);
   const q = wall([E, S], [E, N]), l = wall([E, N], [-8.9, N]), k = wall([-32.6, N], [W, N]); F.rect(q, 0, s.height(q(q.l / 2, 0, .5).slice(0, 2)) - 3, q.l, 40.2, 0, stone); for (const f of [l, k]) F.rect(f, 0, foot, f.l, f === l ? 40.2 : BASE + .8, 0, stone);
-  F.prism(box(-8.95, T0, E, N), BASE - .1, 40.2, stone, roof); s.solid([[W, S], [E, S], [E, N], [W, N]].map((p) => pt(...p)), BASE + .8);
+  F.box(box(-8.95, T0, E, N), BASE - .1, 40.2, stone, roof); s.solid([[W, S], [E, S], [E, N], [W, N]].map((p) => pt(...p)), BASE + .8);
 }
 
 // The open frame along Homer Street: two walls of piers and beams with a flat roof, and the steel trellis that curves up from its edge
@@ -75,7 +75,7 @@ function arcade(s, F) {
   const n = 8, z = [BASE + .8, 42.5, 43.35, 45.1, FRAME], L = E - W, b = L / n, opt = { top: false, under: false, back: true };
   const row = (f, m, first, last, d) => { const e = f.l / m; F.block(f, 0, z[1], f.l, z[2], d - .9, d, stone, { back: true, ends: false }).block(f, 0, z[3], f.l, z[4], d - .9, d, stone, { back: true, ends: false, under: true }); for (let i = 0; i <= m; i++) { const u = Math.min(Math.max(i * e, .5), f.l - .5); F.block(f, u - .5, z[0], u + .5, z[1], d - .9, d, stone, opt).block(f, u - .5, z[2], u + .5, z[3], d - .9, d, stone, opt); if (i < m) F.block(f, (i + .5) * e - .4, z[2], (i + .5) * e + .4, z[3], d - .9, d, stone, opt); } };
   const h = wall([W, S], [E, S]), r = wall([W, T0], [W, S]), k = wall([E, T0], [W, T0]); row(h, n, 0, 0, 0); row(k, n, 0, 0, 0); row(r, 1, 0, 0, 0); row(wall([E, S], [E, T0]), 1, 0, 0, 0);
-  F.flat(box(W + .1, S + .1, E - .1, T0 - .1).map((p) => [...p, FRAME]), roof).flat(box(W + .9, S + .9, E - .9, T0 - .9).map((p) => [...p, z[3]]), inside, false).flat(box(W + .4, S + .4, E, T0).map((p) => [...p, BASE + .1]), deck);
+  F.roof(box(W + .1, S + .1, E - .1, T0 - .1).map((p) => [...p, FRAME]), roof).flat(box(W + .9, S + .9, E - .9, T0 - .9).map((p) => [...p, z[3]]), inside, false).flat(box(W + .4, S + .4, E, T0).map((p) => [...p, BASE + .1]), deck);
   for (let i = 0; i < n; i++) { const a = i * b + .5, e = (i + 1) * b - .5; F.bars(h, [a, z[0], e, z[1]], 4, 4, -.5, .08, dark, .08); } F.bars(r, [.6, z[0], r.l - .5, z[1]], 4, 4, -.5, .08, dark, .08);
   const arm = [[-.9, FRAME], [.2, 46.7], [1.2, 47.6], [2, 48.8]]; for (let i = 0; i <= 6; i++) { const u = .4 + i * (L - .8) / 6; for (let j = 0; j < 3; j++) s.rod(h(u, arm[j][1], arm[j][0]), h(u, arm[j + 1][1], arm[j + 1][0]), .09, steel, 6); } for (let j = 0; j < 9; j++) { const v = j / 8 * 2.98, i = Math.min(2, Math.floor(v)), d = arm[i][0] + (arm[i + 1][0] - arm[i][0]) * (v - i), y = arm[i][1] + (arm[i + 1][1] - arm[i][1]) * (v - i); s.rod(h(-.6, y + .1, d), h(L + .3, y + .1, d), .045, steel, 5); }
   for (const u of [-1, 1]) letters(F, u < 0 ? r : h, 'GRAND', u < 0 ? r.l / 2 - textWidth('GRAND', .6) / 2 : 1, z[1] + .13, .58, .06, dark, 1.6);

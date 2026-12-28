@@ -11,29 +11,15 @@ from raster import burn
 from species import natural, upright
 from stand import stand
 from thin import thin
+from importlib import import_module
 from styles import STYLES
-import looks
-import abutments, brims, canopies, container, copies, halls, houses, overhead, planks, ponds, posts, promenade, terraces
-from spans import edge_of, ledges
+import looks, crossings
+from lanes import tile_marks
+import abutments, brims, canopies, container, copies, halls, houses, overhead, parapets, planks, ponds, posts, promenade, terraces
+from spans import edge_of, landings, ledges
 from shore import SAND, UNDER
 
 T = 400
-G = pickle.load(open(CACHE / "ground.pkl", "rb")); P = pickle.load(open(CACHE / "props.pkl", "rb"))
-B = json.load(open(CACHE / "buildings.json")); PL = json.loads((ROOT / "cities" / CITY / "places.json").read_text())
-LM = json.loads((ROOT / "cities" / CITY / "landmarks.json").read_text())
-PASSAGES = json.loads((CACHE / "passages.json").read_text())["floor"]
-SEEN = {}                                                 # what helpers noted from photos, see packs/<city>/steps/
-if (ROOT / "packs" / CITY / "steps").exists():
-    from pyproj import Transformer
-    degrees = Transformer.from_crs(4326, CFG["crs"], always_xy=True)
-    found = looks.notes(ROOT / "packs" / CITY / "steps", lambda lon, lat: np.subtract(degrees.transform(lon, lat), (OX, OY)))
-    row = looks.noted(found, [shapely.total_bounds([Polygon(p["o"]) for p in b["prisms"]]) for b in B]); SEEN = {B[i]["id"]: r for i, r in row.items()}
-    print(f"{len(SEEN)} of {len(found)} notes from photos found their building")
-B, copies_, cut_ = copies.sort_out(B, LM)                # before anything is filed into tiles: a copy may lie across the border
-ground4 = np.load(CACHE / "ground4.npy"); ground = np.load(CACHE / "ground.npy", mmap_mode="r"); dsm = np.load(CACHE / "dsm.npy", mmap_mode="r"); fore = overhead.lone(overhead.rock(np.load(CACHE / "fore.npy", mmap_mode="r"), SAND, UNDER), drawn(water=True))
-ride = promenade.profile(sea=G["sea"], roads=G["final"]["road"]); proms = promenade.packed(ride + promenade.quays(G, P["walks"])); crag = np.load(CACHE / "crag.npy", mmap_mode="r")      # the seawall path with heights of its own, and the rock beside it
-stood = copies.stand(B, lambda x, y: float(ground[int(np.clip(y + OY - Y0, 0, H // 2 - 1)), int(np.clip(x + OX - X0, 0, W // 2 - 1))])); print("parts of buildings brought down to the ground:", stood)
-print("buildings on piers set on their deck:", planks.on_piers(B, json.loads((ROOT / "cities" / CITY / "models/wharves.json").read_text())["wharves"]) if (ROOT / "cities" / CITY / "models/wharves.json").exists() else 0)
 LX, LY = X0 - OX, Y0 - OY
 SIZES = {}
 
@@ -79,7 +65,37 @@ def surface_mesh(poly, base, front, min_rise, cell=2.0):
     return dict(v=np.column_stack([k, zz]), i=i, ring=np.column_stack([ring, rz]))
 
 
+def network_arrays(N):
+    """Quantize the roads and walks for network.bin, keeping both ends at their shared walking nodes."""
+    rec, pts, wrec, wpts = [], [], [], []
+    q5 = lambda c: np.round(np.asarray(c, float)[:, :2] * 5).astype(np.int16).reshape(-1)
+    for a, b, c, m in N["pieces"]:                     # the same lanes that lanes.py paints
+        l = m["lay"]; f, b_ = l["cr"] + l["lw"] / 2, l["lw"] / 2 - l["cl"]      # the lane next to the middle, metres to the right for each direction
+        c = np.asarray(shapely.LineString(c).simplify(.12).coords); pts.append(q5(c)); rec += [a, b, round(m["w"] * 100), round(m["wl"] * 100), m["nf"], round(f * 100), m["nb"], round(b_ * 100), round(l["lw"] * 100), m["kmh"], int(m["ow"]) | 2 * m["deck"] | 4 * m["link"], len(c)]
+    for a, b, c, kind, ct, ph in N["walks"]:
+        path = crossings.walk_path(c, N["wnodes"][a], N["wnodes"][b])
+        wpts.append(q5(path)); wrec += [a, b, kind, ct, ph, len(path)]
+    return dict(nodes=q5(N["nodes"]), ctrl=N["ctrl"].astype(np.int16), rec=np.array(rec, np.int16), pts=np.concatenate(pts), signals=N["signals"][:, :3].astype(np.float32).reshape(-1), wnodes=q5(N["wnodes"]), wrec=np.array(wrec, np.int16), wpts=np.concatenate(wpts))
+
+
 if __name__ == "__main__":
+    G = pickle.load(open(CACHE / "ground.pkl", "rb")); P = pickle.load(open(CACHE / "props.pkl", "rb"))
+    lowered = brims.at_grade(G)
+    B = json.load(open(CACHE / "buildings.json")); PL = json.loads((ROOT / "cities" / CITY / "places.json").read_text())
+    LM = json.loads((ROOT / "cities" / CITY / "landmarks.json").read_text())
+    PASSAGES = json.loads((CACHE / "passages.json").read_text())["floor"]
+    SEEN = {}                                                 # what helpers noted from photos, see packs/<city>/steps/
+    if (ROOT / "packs" / CITY / "steps").exists():
+        from pyproj import Transformer
+        degrees = Transformer.from_crs(4326, CFG["crs"], always_xy=True)
+        found = looks.notes(ROOT / "packs" / CITY / "steps", lambda lon, lat: np.subtract(degrees.transform(lon, lat), (OX, OY)))
+        row = looks.noted(found, [shapely.total_bounds([Polygon(p["o"]) for p in b["prisms"]]) for b in B]); SEEN = {B[i]["id"]: r for i, r in row.items()}
+        print(f"{len(SEEN)} of {len(found)} notes from photos found their building")
+    B, copies_, cut_ = copies.sort_out(B, LM)                # before anything is filed into tiles: a copy may lie across the border
+    ground4 = np.load(CACHE / "ground4.npy"); ground = np.load(CACHE / "ground.npy", mmap_mode="r"); dsm = np.load(CACHE / "dsm.npy", mmap_mode="r"); fore = overhead.lone(overhead.rock(np.load(CACHE / "fore.npy", mmap_mode="r"), SAND, UNDER), drawn(water=True))
+    ride = promenade.profile(sea=G["sea"], roads=G["final"]["road"]); proms = promenade.packed(ride + promenade.quays(G, P["walks"])); crag = np.load(CACHE / "crag.npy", mmap_mode="r")      # the seawall path with heights of its own, and the rock beside it
+    stood = copies.stand(B, lambda x, y: float(ground[int(np.clip(y + OY - Y0, 0, H // 2 - 1)), int(np.clip(x + OX - X0, 0, W // 2 - 1))])); print("parts of buildings brought down to the ground:", stood)
+    print("buildings on piers set on their deck:", planks.on_piers(B, json.loads((ROOT / "cities" / CITY / "models/wharves.json").read_text())["wharves"]) if (ROOT / "cities" / CITY / "models/wharves.json").exists() else 0)
     import shapely.ops
     DONE, OUT = OUT, OUT.with_name(OUT.name + ".new")       # the finished folder replaces the old one in a single step
     shutil.rmtree(OUT, ignore_errors=True); OUT.mkdir(parents=True)
@@ -92,10 +108,15 @@ if __name__ == "__main__":
     deck = brims.whole(np.load(CACHE / "deck1.npy")); dm = burn([G["road_deck"].buffer(1.0)], 1.0) & np.isfinite(deck); on_deck = burn([G["road_deck"].buffer(.3)], 1.0) & np.isfinite(deck)
     rm = burn([G["rail_deck"].buffer(1.0)], 1.0) & np.isfinite(deck) & ~dm
     d2 = np.where(dm | rm, np.clip(np.round((np.nan_to_num(deck) + 20) * 100), 1, 65535), 0).astype(np.uint16)[::2, ::2]
-    d2_ = brims.onward(d2, drawn(name="ground4_low.npy")[::2, ::2], burn([G["final"]["road"]], 1.0)[::2, ::2] > 0, burn([G["step"].buffer(1)], 1.0)[::2, ::2] > 0)
+    d2_ = brims.onward(d2, drawn(name="ground4_low.npy")[::2, ::2], burn([G["final"]["road"]], 1.0)[::2, ::2] > 0, burn([G["step"].buffer(1)], 1.0)[::2, ::2] > 0, G["decks"], G["road_deck"]); d2_ = brims.alone(d2_)
+    brims.stair_cells(d2_, G["decks"], G["rifts"])
     rideable = on_deck.astype(np.uint8)              # 1 m, so that a street beside a deck is not mistaken for it
     # Open water, one yes or no per metre along the shore. Where a beach runs up to the land, the land carries on until its sand begins: no slit between them.
     wet = burn([G["sea"].buffer(-.7).difference(G["sea"].buffer(-40))], 1.0) > 0; under = (np.asarray(fore) & (SAND | UNDER)) == (SAND | UNDER); wet &= ~(under[:-1, :-1] | under[1:, :-1] | under[:-1, 1:] | under[1:, 1:])[:wet.shape[0], :wet.shape[1]]
+    stairs = ROOT / "cities" / CITY / "models" / "outdoor-stairs.json"
+    down = [r for r in json.loads(stairs.read_text()).get("up", []) if r[2] == 3] if stairs.exists() else []
+    brims.dry_paths(wet, G["final"]["path"], (LX, LY), down)
+    granite = promenade.wall(G, ride); promenade.footing(fore, wet, granite, (LX, LY), G["sea"])
     # decks: the difference to the cell before, else to the one in the row before, plus one, because 0 says that there is no deck. A third smaller
     e_ = d2_.astype(np.int32).ravel(); b_ = np.concatenate([[0], e_[:-1]]); u_ = np.concatenate([np.zeros(d2.shape[1], np.int32), e_[:-d2.shape[1]]]); e_ = np.where(e_ > 0, e_ - np.where(b_ > 0, b_, u_), 0); assert np.abs(e_).max() < 32767; e_ = np.where(d2_.ravel() > 0, ((e_ << 1) ^ (e_ >> 31)) + 1, 0).astype(np.uint16).reshape(d2.shape)
     slits = [l.simplify(.05) for l in [*G["rifts"], *ledges(G["road_deck"].difference(G["step"].buffer(.01)), G["step"], np.where(d2_ > 0, d2_ / 100. - 20, np.nan))]]        # between two decks at different heights, or a terrace and a bridge: each side has its own height up to the edge (spans.apart)
@@ -154,7 +175,7 @@ if __name__ == "__main__":
         if not foot.is_valid: foot = foot.buffer(0)
         shop = len(shops.query(foot, "dwithin", 1.0)); floorh = {"house": 2.9, "condo": 2.95, "slab": 2.8, "brick": 3.7, "stucco": 3.0, "shed": 6.0, "stone": 3.8}.get(s, 3.75)
         flags = (1 if shop else 0) | (2 if len(major.query(foot, "dwithin", 16)) else 0) | (4 if b["sub"] == "residential" or b.get("home") not in (None, "park") or looks.silent_home(b, x, y) else 0) | known | (houses.age(b.get("year")) << 6 if s == "house" else 0)
-        rec = dict(style=STYLES[s], rgb=hexrgb(c), roof=[max(v, 1) for v in hexrgb(roof)] if roof else [0, 0, 0], flags=flags, floorh=floorh, front=b["front"], base=b["base"], seed=int(b["id"][:4], 16), prisms=[], wings=[], gable=None, id=b["id"], trim=GATE.get(b["id"], 96) if b.get("home") == "garage" and s == "house" else looks.trim(b, x, y, c) if s == "house" else 0)      # 96: a garage, and from 97 on the way its door looks
+        rec = dict(style=STYLES[s], rgb=hexrgb(c), roof=[max(v, 1) for v in hexrgb(roof)] if roof else [0, 0, 0], flags=flags, floorh=floorh, front=b["front"], base=b["base"], seed=int(b["id"][:4], 16), prisms=[], edges=[], wings=[], gable=None, id=b["id"], trim=GATE.get(b["id"], 96) if b.get("home") == "garage" and s == "house" else looks.trim(b, x, y, c) if s == "house" else 0)      # 96: a garage, and from 97 on the way its door looks
         over = seab.intersects(foot) and not b.get("pier")
         if o.get("dome"):
             j, i = int((y + OY - Y0) * 2), int((x + OX - X0) * 2); w = np.array(dsm[j - 90:j + 90, i - 90:i + 90]); m = np.argwhere(w > w.max() - 6); cy, cx = m.mean(0)
@@ -182,7 +203,7 @@ if __name__ == "__main__":
                 z0, z1 = p["z"]
                 if z0 <= b["base"] + .01: z0 = -2.5 if over else z0 - .6
                 if (w := p.get("wing")) and w[1] > .3 and abs(z1 - w[3]) < .02 and abs(Polygon(p["o"], p["i"]).area - w[4]) < 1: rec["wings"].append((len(rec["prisms"]), w))      # not where a street or a bridge has cut it
-                rec["prisms"].append((p["o"], p["i"], z0, z1))
+                rec["prisms"].append((p["o"], p["i"], z0, z1)); rec["edges"].append((p.get("edge_at"), p.get("edge", parapets.UNKNOWN)))
             rec["gable"] = b.get("gable"); rec["hall"] = b.get("hall") if len(rec["prisms"]) == len(b["prisms"]) else None
         return k, None if o.get("model") else rec, [(Polygon(p["o"]), p["z"][1]) for p in b["prisms"]], dome, tents, known, through[0] - was      # a hand-made model in cities/<id>/models/ stands here instead
     for res in spread(building, B):
@@ -224,8 +245,10 @@ if __name__ == "__main__":
     room = deck - drawn(water=True, name="ground4_low.npy"); same = terraces.runs((burn([spans.buffer(.5)], 1.0) > 0) & np.isfinite(room) & (np.abs(room) < .7), X0 - OX, Y0 - OY).buffer(.6).intersection(spans.buffer(.25))      # where a deck comes down to the land the road below it ends unseen: its curb would lie across the lanes and tracks that go on
     kerb = by_tile([q for l in kerb for q in (shapely.get_parts(l.difference(same)) if l.intersects(same) else [l]) if q.geom_type == "LineString" and q.length > .05])
     kerb = {k: [(l, t) for l, t in v if not wet.contains(l.interpolate(.5, normalized=True))] for k, v in kerb.items()}
-    shore = by_tile(promenade.behind(G["shore"], promenade.wall(G, ride)))
-    marks = by_tile([shapely.LineString(c) for _, c in G["marks"]], [k for k, _ in G["marks"]])
+    shore = promenade.behind(G["shore"], granite); slants = getattr(G["paving"], "slants", []); shore = by_tile(shore + slants, [0] * len(shore) + [2] * len(slants))
+    paint = list(tile_marks(G["marks"], tkey))
+    marks = by_tile([g for _, g in paint], [k for k, _ in paint])
+    del paint
     driven = shapely.union_all([p for p in shapely.get_parts(spans.difference(shapely.union_all([g for _, g in G["on_deck"]]))) if p.geom_type == "Polygon" and p.area > .01])      # tracks and sidewalks on a bridge have surfaces of their own
     rails = by_tile(G["rails"])
     def edges(poly): return [l for p in shapely.get_parts(poly) if p.geom_type == "Polygon" and not p.is_empty for l in [shapely.LineString(p.exterior.coords)] + [shapely.LineString(h.coords) for h in p.interiors]]
@@ -245,7 +268,15 @@ if __name__ == "__main__":
     trod_ = shapely.union_all([g for _, g in G["on_deck"]]).buffer(1.2); over = [(q, k) for l, foot in over for g, k in (((l, 4),) if foot else ((l.intersection(trod_), 11), (l.difference(trod_), 0))) for q in shapely.get_parts(shapely.line_merge(g) if g.geom_type == "MultiLineString" else g) if q.geom_type == "LineString" and q.length > .05]      # beside a sidewalk or a track the scan's laser goes through an open railing 1.1 m high, beside the lanes it meets a low wall
     # where a way comes on to the deck its edge is a piece of its own, marked with 64: there no curb goes on from the end of a railing (src/city/tile.worker.js), it would lie across the way
     onto = shapely.union_all([shapely.make_valid(G["final"][k]) for k in ("road", "bike", "sidewalk", "path", "alley") if k in G["final"]]).buffer(.3); shapely.prepare(onto)
-    over = [(q, k | m) for l, k in over for g, m in (((l.intersection(onto), 64), (l.difference(onto), 0)) if k in (0, 11) and onto.intersects(l) else ((l, 0),)) for q in shapely.get_parts(shapely.line_merge(g) if g.geom_type == "MultiLineString" else g) if q.geom_type == "LineString" and q.length > .05]
+    over = landings(over, onto)
+    ways = ROOT / "cities" / CITY / "models/gangways.json"          # the railing of a quay is open where a gangway goes down to the docks, and where a pier begins
+    if ways.exists():
+        walks = overhead.Decks()
+        over = planks.at_gangways(over, json.loads(ways.read_text())["ways"],
+                                  lambda x, y: deck[int(y - LY), int(x - LX)],
+                                  lambda x, y: walks.height(np.array([x]), np.array([y]))[0])
+        print("deck edges opened for gangways", sum(bool(k & 128) for _, k in over))
+        del walks
     if G["rifts"]: near_ = shapely.union_all([l.buffer(1.8) for l in G["rifts"]]); between, abut = ([q for l in ls for q in brims.parts(l.difference(near_))] for ls in (between, abut))      # along a slit each deck has its wall already
     dedge = by_tile([l for l, _ in over] + G["shared"] + between + rail_edge + step_edge + abut + getattr(G["paving"], "walls", []) + [l for _, l in G["dividers"]], [k for _, k in over] + [10] * len(G["shared"]) + [0] * len(between) + [1] * len(rail_edge) + step_kind + [3] * len(abut) + [5] * len(getattr(G["paving"], "walls", [])) + [k for k, _ in G["dividers"]])      # 2: a terrace, whose wall goes down to the ground, 3: the wall below the end of a bridge, 4: a footbridge with a railing of its own, 5: a seat wall behind a quay, 6: a terrace in a park, whose wall is of stone, 7: the same without a parapet, 8 and 9: what stands on a bridge (decking.py), 10: the wall that two decks at different heights share, 11: the open railing beside a sidewalk or a track on a bridge
     # by the ground as the game draws it, with the bed of the sea: `level` is the bare scan, where the water below a dock reads as high as the quay beside it, and 14 real docks once went that way
@@ -282,27 +313,47 @@ if __name__ == "__main__":
     laid_ = G["paving"].angles(cx, cy); dirs = np.where(np.isnan(laid_), dirs // 2, np.round(np.nan_to_num(laid_) % math.pi / math.pi * 255)).astype(np.uint8)      # stored as 0..255 = 0..180 degrees; along a quay the paving follows the water
 
     rows = lambda a, k: a[(a[:, 0] >= GX + k[0] * T) & (a[:, 0] < GX + k[0] * T + T) & (a[:, 1] >= GY + k[1] * T) & (a[:, 1] < GY + k[1] * T + T)]
-    ways = ROOT / "cities" / CITY / "models/gangways.json"          # the railing of a quay is open where a gangway goes down to the docks, and where a pier begins
+    wharves = ways.with_name("wharves.json")
+    piers = json.loads(wharves.read_text()) if wharves.exists() else {}
     if ways.exists():
-        q = np.flatnonzero((P["props"][:, 0] >= 16) & (P["props"][:, 0] <= 21)); piers = ways.with_name("wharves.json"); piers = json.loads(piers.read_text())["wharves"] if piers.exists() else []; dry = lambda x, y: np.nan if sea.contains(Point(x, y)) else level(x, y)
-        go = planks.in_the_way(P["props"][q][:, 1:4], json.loads(ways.read_text())["ways"], piers, dry); print("railings across a pier or a gangway, moved aside", int((np.abs(go) > 0).sum()), "left out", int(np.isnan(go).sum()))
+        q = np.flatnonzero((P["props"][:, 0] >= 16) & (P["props"][:, 0] <= 21)); dry = lambda x, y: np.nan if sea.contains(Point(x, y)) else level(x, y)
+        go = planks.in_the_way(P["props"][q][:, 1:4], json.loads(ways.read_text())["ways"], piers.get("wharves", []), dry); print("railings across a pier or a gangway, moved aside", int((np.abs(go) > 0).sum()), "left out", int(np.isnan(go).sum()))
         P["props"][q, 1] -= np.sin(P["props"][q, 3]) * np.nan_to_num(go); P["props"][q, 2] += np.cos(P["props"][q, 3]) * np.nan_to_num(go); P["props"] = np.delete(P["props"], q[np.isnan(go)], 0)
     for x, y, r in LM.get("_models", {}).get("clear", []): P["props"] = P["props"][np.hypot(P["props"][:, 1] - x, P["props"][:, 2] - y) > r]
+    P["props"] = promenade.clear_blocks(P["props"], granite)
     hide = [shapely.Polygon(q) for q in LM.get("_models", {}).get("no_trees", [])]
     stay = shapely.union_all([shapely.Polygon(q) for q in LM.get("_models", {}).get("keep_trees", [])])
     laid = CACHE / "built.json"                          # ground that a model lays itself comes with its own trees and furniture
     if laid.exists(): own = shapely.union_all([shapely.Polygon(q) for q in json.loads(laid.read_text())], grid_size=.01).buffer(.3); hide.append(own); shapely.prepare(own); x, y = P["props"][:, 1:3].T; P["props"] = P["props"][~shapely.contains_xy(own, x, y) | ((P["props"][:, 0] == 8) & shapely.contains_xy(stay, x, y))]      # a mapped lamp that stands among the kept trees stays with them
     land = lambda x, y: ground[np.clip((y - LY).astype(int), 0, H // 2 - 1), np.clip((x - LX).astype(int), 0, W // 2 - 1)]; strip = lambda x, y: overhead.at(fore, x, y).astype(int)
+    P["props"] = brims.open_descents(P["props"], down)
     P["props"], tops = overhead.things(P["props"], land, lambda x, y: np.where((strip(x, y) > 0) & (strip(x, y) & UNDER == 0), (strip(x, y) & 1023) / 100 - 1, land(x, y)), G["sea"])
     if hide: P["trees"] = P["trees"][[stay.contains(Point(t[0], t[1])) or not any(h.contains(Point(t[0], t[1])) for h in hide) for t in P["trees"]]]
     if laid.exists() and len(P["trees"]): t = P["trees"]; bare = shapely.contains_xy(own, t[:, 0], t[:, 1]) & ((t[:, 3].astype(int) & 64) > 0); t[bare, 3] -= 64; print("trees in an opening of a model's ground that were left out as crowded, and are shown:", int(bare.sum()))
     shapely.prepare(G["step"]); on = lambda a: shapely.contains_xy(G["step"], a[:, 0], a[:, 1])      # the ground lies lower under a terrace:
     P["cars"] = P["cars"][~on(P["cars"])]; P["trees"][on(P["trees"]), 3] += 32                      # no car stands there, and a tree has its foot on the terrace (32)
-    ptile = np.column_stack([P["props"][:, 1:3], P["props"][:, 0], P["props"][:, 3]]); full = {tkey(t[0] + 1, t[1] + 1): t for t in G["tiles"]}; index = []
+    # A timber quay follows the paving. Its guard stands on that same paving
+    # in the game, not at the height of the previous map used for walks.json.
+    for i in piers.get("follows", []):
+        quay = shapely.Polygon(piers["wharves"][i][1]).buffer(.1)      # as close as Decks.height
+        tops = tops[~shapely.contains_xy(quay, tops[:, 0], tops[:, 1])]
+    tops = tops.tolist()      # cutting a raised rail can leave two pieces at the same height
+    ptile = planks.rail_spans(P["props"], json.loads(ways.read_text())["ways"] if ways.exists() else [], tops)
+    tops = np.asarray(tops).reshape(-1, 3)
+    full = {tkey(t[0] + 1, t[1] + 1): t for t in G["tiles"]}; index = []
+    walls = getattr(G["paving"], "walls", [])
+    ground_mesh = import_module("05_ground")
+    walks = ground_mesh.parking_walks(G["paving"], P["props"])
+    unused = ground_mesh.empty_pads(G["benches"], P["props"], G["final"], G.get("pads", Polygon()))
+    if walls: wall_scan = ground_mesh.quay_scan(walls, P["trees"])
     def tile(k):
         t = tiles[k]; x0, y0 = GX + k[0] * T, GY + k[1] * T; A, meta = {}, dict(x=x0, y=y0)
         loc = lambda p: np.round((np.asarray(p, float) - [x0, y0]) * 50).astype(np.int16)          # 2 cm units
-        _, _, cells, tris = full[k]; tris = thin(tris); A["cells"] = cells
+        _, _, cells, tris = full[k]
+        if not lowered.is_empty: cells, tris = brims.restore(x0, y0, cells, tris, lowered, G["final"], ground_mesh)
+        cells, tris = ground_mesh.repave(x0, y0, cells, tris, walks); tris = thin(tris); A["cells"] = cells
+        if unused: tris = ground_mesh.restore_pads(x0, y0, tris, unused)
+        if walls: tris = ground_mesh.quay_banks(x0, y0, tris, walls, wall_scan)
         ck = dirs[int(y0 - LY) // 8:int(y0 - LY) // 8 + T // 8, int(x0 - LX) // 8:int(x0 - LX) // 8 + T // 8]; A["cang"] = ck
         A["gmat"] = np.array([m for m in tris], np.uint8); A["gnv"] = np.array([len(v) for v, _ in tris.values()], np.uint32); A["gni"] = np.array([i.size for _, i in tris.values()], np.uint32)
         A["gv"] = np.concatenate([v.reshape(-1) for v, _ in tris.values()]) if tris else np.zeros(0, np.uint16)
@@ -329,7 +380,7 @@ if __name__ == "__main__":
             if b["gable"] and b["prisms"]: gb += [len(pb) - 1, b["gable"][0], b["gable"][1]]
             for part, w in b.get("wings", ()): hl += [len(pb) - len(b["prisms"]) + part, *w[:2], len(w[2]), *(v for q in w[2] for v in q)]
             if b.get("hall"): hl += [len(pb) - 1, *b["hall"][:2], len(b["hall"][2]), *(v for q in b["hall"][2] for v in q)]
-        A.update(pb=np.array(pb, np.uint16), pz=np.array(pz, np.uint16), pr=np.array(pr, np.uint8), rn=np.array(rn, np.uint16), xy=np.concatenate(xy) if xy else np.zeros(0, np.int16), gable=np.array(gb, np.float32), hall=np.array(hl, np.float32))
+        A.update(pb=np.array(pb, np.uint16), pz=np.array(pz, np.uint16), pr=np.array(pr, np.uint8), pe=parapets.packed(bs, pb), rn=np.array(rn, np.uint16), xy=np.concatenate(xy) if xy else np.zeros(0, np.int16), gable=np.array(gb, np.float32), hall=np.array(hl, np.float32))
         ms = [(n, b) for n, b in enumerate(bs) if b.get("mesh")]
         A["mb"] = np.array([[n, len(b["mesh"]["v"]), b["mesh"]["i"].size, len(b["mesh"]["ring"]), round((b["low"] + 20) * 100)] for n, b in ms], np.uint32).reshape(-1)
         A["mv"] = np.concatenate([(b["mesh"]["v"] - [x0, y0, 0]).astype(np.float32).reshape(-1) for _, b in ms]) if ms else np.zeros(0, np.float32)
@@ -337,6 +388,7 @@ if __name__ == "__main__":
         A["mr"] = np.concatenate([(b["mesh"]["ring"] - [x0, y0, 0]).astype(np.float32).reshape(-1) for _, b in ms]) if ms else np.zeros(0, np.float32)
         tr = natural(rows(P["trees"], k)); A["txy"] = loc(tr[:, :2]).reshape(-1); A["th"] = np.round(tr[:, 2] * 10).astype(np.uint16); A["tr"] = np.round(tr[:, 4] * 20).astype(np.uint8); kinds = tr[:, 3].astype(int); A["tk"] = (kinds & 255).astype(np.uint8); A["ts"] = (kinds >> 8).astype(np.uint8)
         pp = rows(ptile, k); A["oxy"] = loc(pp[:, :2]).reshape(-1); A["ok"] = pp[:, 2].astype(np.uint8); A["oa"] = np.round((pp[:, 3] % (2 * math.pi)) / (2 * math.pi) * 65535).astype(np.uint16)
+        planks.rail_sizes(pp, meta)
         up = tops[(tops[:, 0] >= x0) & (tops[:, 0] < x0 + T) & (tops[:, 1] >= y0) & (tops[:, 1] < y0 + T)]
         if len(up): meta["tops"] = [[int(a), int(b), round(float(z), 2)] for (a, b), z in zip(loc(up[:, :2]), up[:, 2])]      # railings that stand on a walkway: place as in oxy, height
         cc = rows(P["cars"], k); A["cxy"] = loc(cc[:, :2]).reshape(-1); A["ca"] = np.round((cc[:, 2] % (2 * math.pi)) / (2 * math.pi) * 65535).astype(np.uint16); A["cs"] = (cc[:, 3].astype(np.int64) % 65536).astype(np.uint16)
@@ -359,13 +411,8 @@ if __name__ == "__main__":
     write("streets.bin", dict(rec=np.array(recs, np.uint16), pts=np.concatenate(pts), wn=np.array([len(w) for w in ways], np.uint16), wpts=np.concatenate([w.reshape(-1) for w in ways])), dict(names=list(names), classes=list(cls), unit=.2))
 
     # --- the road and sidewalk network that traffic and pedestrians follow
-    N = pickle.load(open(CACHE / "network.pkl", "rb")); rec, pts, wrec, wpts = [], [], [], []
-    q5 = lambda c: np.round(np.asarray(c, float)[:, :2] * 5).astype(np.int16).reshape(-1)
-    for a, b, c, m in N["pieces"]:                     # the same lanes that lanes.py paints
-        l = m["lay"]; f, b_ = l["cr"] + l["lw"] / 2, l["lw"] / 2 - l["cl"]      # the lane next to the middle, metres to the right for each direction
-        c = np.asarray(shapely.LineString(c).simplify(.12).coords); pts.append(q5(c)); rec += [a, b, round(m["w"] * 100), round(m["wl"] * 100), m["nf"], round(f * 100), m["nb"], round(b_ * 100), round(l["lw"] * 100), m["kmh"], int(m["ow"]) | 2 * m["deck"] | 4 * m["link"], len(c)]
-    for a, b, c, kind, ct, ph in N["walks"]: c = np.asarray(shapely.LineString(c).simplify(.25).coords); wpts.append(q5(c)); wrec += [a, b, kind, ct, ph, len(c)]
-    write("network.bin", dict(nodes=q5(N["nodes"]), ctrl=N["ctrl"].astype(np.int16), rec=np.array(rec, np.int16), pts=np.concatenate(pts), signals=N["signals"][:, :3].astype(np.float32).reshape(-1), wnodes=q5(N["wnodes"]), wrec=np.array(wrec, np.int16), wpts=np.concatenate(wpts)), dict(unit=.2))
+    N = pickle.load(open(CACHE / "network.pkl", "rb"))
+    write("network.bin", network_arrays(N), dict(unit=.2))
 
     # --- water, for the map and for lakes
     scan = CACHE / "dsm_raw.npy"; lakes = ponds.lakes(ponds.outlines(G["lakes"], sea, box(LX, LY, X1 - OX, Y1 - OY), built()), ponds.grid(drawn(0, 1, name="ground4_low.npy"), LX, LY), np.load(scan, mmap_mode="r") if scan.exists() else None, (LX, LY), CFG["sea_level"], ponds.green(G["final"])); print(ponds.report(lakes))

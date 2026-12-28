@@ -10,8 +10,11 @@ const folds = (r) => [[across, -r.w - EDGE], [across, r.w + EDGE], [into, DEPTH]
 const across = (r, x, y) => (y - r.y) * r.c - (x - r.x) * r.s, into = (r, x, y) => (x - r.x) * r.c + (y - r.y) * r.s;
 // how far down the ground is: 0 as high as the sidewalk, 1 as low as the road
 export function dip(list, x, y) {
-  for (const r of list) { if (Math.abs(x - r.x) > REACH || Math.abs(y - r.y) > REACH) continue; const u = Math.abs(across(r, x, y)), v = into(r, x, y); if (u < r.w + EDGE && v < DEPTH && v > -.7) return Math.min(1, (r.w + EDGE - u) / EDGE) * Math.min(1, (DEPTH - v) / DEPTH); }
-  return 0;
+  // The flares of adjoining crossings can meet. Keep the lower surface
+  // whichever order the two ramps have in the tile.
+  let down = 0;
+  for (const r of list) { if (Math.abs(x - r.x) > REACH || Math.abs(y - r.y) > REACH) continue; const u = Math.abs(across(r, x, y)), v = into(r, x, y); if (u < r.w + EDGE && v < DEPTH && v > -.7) down = Math.max(down, Math.min(1, (r.w + EDGE - u) / EDGE) * Math.min(1, (DEPTH - v) / DEPTH)); }
+  return down;
 }
 // where a kerb from a to b changes its slope, as shares of its length
 export function bends(list, a, b) {

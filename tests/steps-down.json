@@ -1,0 +1,15 @@
+{
+ "_help": "Steps from the seawall down to the shore: which are built, and of how many steps. pipeline/shore.py (tests/seawall_shore_test.py) opens the wall for these, and src/world/stairs.js (tests/stairs.test.js) builds them. line: from the path to the foot. top, foot: heights. long: the length where a flight runs on over the beach. 0 steps: the wall stays closed.",
+ "cases": [
+  {"what": "six steps to the beach", "line": [[50, 8], [50, 3]], "wide": 1.8, "top": 3.3, "foot": 2.4, "steps": 6},
+  {"what": "short, so it runs on over the beach", "line": [[50, 5], [50, 3]], "wide": 1.8, "top": 4, "foot": 2.2, "steps": 12, "long": 3},
+  {"what": "aslant", "line": [[50, 8], [53, 4]], "wide": 2.4, "top": 3.8, "foot": 1.9, "steps": 12},
+  {"what": "a few broad steps", "line": [[50, 8], [50, 6]], "wide": 3, "top": 2.9, "foot": 2.4, "steps": 4},
+  {"what": "too steep once its ends are rounded to 10 cm, so it runs on a little", "line": [[50, 5], [50, 4.27]], "wide": 1.8, "top": 2.8, "foot": 2.4, "steps": 3, "long": 1.2},
+  {"what": "just long enough for the drop, but not where the land of the game lies 30 cm higher", "line": [[50, 5], [50, 3.2]], "wide": 1.8, "top": 3.45, "foot": 2.4, "steps": 7, "long": 2},
+  {"what": "a corner on the way", "line": [[50, 5], [50, 2], [51, 2]], "wide": 1.8, "top": 4, "foot": 2.2, "steps": 0},
+  {"what": "8 m long and only half a metre down", "line": [[50, 10], [50, 2]], "wide": 1.8, "top": 2.7, "foot": 2.2, "steps": 0},
+  {"what": "steeper than stairs, however far it runs on", "line": [[50, 5], [50, 3]], "wide": 1.8, "top": 7, "foot": 2, "steps": 0},
+  {"what": "level", "line": [[50, 8], [50, 3]], "wide": 1.8, "top": 2.5, "foot": 2.4, "steps": 0}
+ ]
+}

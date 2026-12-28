@@ -165,7 +165,7 @@ function annex(s, F) {
 function hornby(s, F) {
   const w = line([-26, -16.9], [-26, -29.8]), z = 30.5, land = (x, y) => s.land.at(x, y) ?? s.terrain.ground(x, y), pier = 1.3, a = pier, b = w.l - pier;
   for (const [c, d] of [[0, a], [b, w.l]]) F.block(w, c, G - .6, d, 34.7, -.6, .1, base, { back: true }); F.block(w, 0, 34.7, w.l, FOOT, -.6, .22, trim, { back: true });
-  strip(F, w, 0, w.l, FOOT, 39.4, [2.6, w.l / 2, w.l - 2.6].map((c) => [c, 1.5, 35.9, 38.5]), stone, { id: 80, frameOf: 2 }); strip(F, w, 0, w.l, 39.4, 42.7, [2.6, w.l / 2, w.l - 2.6].map((c) => [c, 1.3, 40.1, 41.7]), stone, { id: 81, frameOf: 1 }); F.block(w, 0, 42.7, w.l, 43.3, -.4, .35, trim, { back: true }); F.flat(rect(-26, -29.8, -21, -16.9, 43.28), gravel);
+  strip(F, w, 0, w.l, FOOT, 39.4, [2.6, w.l / 2, w.l - 2.6].map((c) => [c, 1.5, 35.9, 38.5]), stone, { id: 80, frameOf: 2 }); strip(F, w, 0, w.l, 39.4, 42.7, [2.6, w.l / 2, w.l - 2.6].map((c) => [c, 1.3, 40.1, 41.7]), stone, { id: 81, frameOf: 1 }); F.block(w, 0, 42.7, w.l, 43.3, -.4, .35, trim, { back: true }); F.roof(rect(-26, -29.8, -21, -16.9, 43.28), gravel);
   room(F, s, w, a, b, z, 34.7, { kind: 'lobby', id: 3, d: -.35, deep: 4.4, doors: [w.l / 2 - 2.5, w.l / 2 + .2], bar, land }); canopy(F, s, w, a + 1.2, b - 1.2, 33.4, 2.6, { c: '#3a3d3e', r: .4, m: .4 }, { thick: .22 });
   const name = 'ART GALLERY'; letters(F, w, name, (w.l - textWidth(name, .5)) / 2, 33.64, .5, 2.5, { c: '#e8e2d2', r: .4, glow: .6 }, 1.1);
   s.run(Array.from({ length: 6 }, (_, j) => Array.from({ length: 6 }, (_, i, all, q = pt(-26.2 - j * 1.4, -20 - i * 1.36), h = s.height(q) + (j === 5 || i === 0 || i === 5 ? -.03 : .07)) => [...q, h + Math.max(0, z - h) * (1 - j / 5)])), { c: '#8f897d', r: .88, finish: FINISH.slabs + .275 });

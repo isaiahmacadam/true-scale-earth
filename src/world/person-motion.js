@@ -5,9 +5,11 @@
 // (life/steps.js): going aside, turning, stopping and starting are steps, never a slide. person-rig.js has the skeleton.
 import { ARMS, BONES, CHEST, HEAD, LEGS, NECK, PARENT, PELVIS, SPINE, over, rig, sole, times, turn } from './person-rig.js';
 import { body, ease, follow, lift, plan } from '../life/steps.js';
-import { base, body as seat, part, parts, whole, wrist } from './person-table.js';
-const { sin, cos, min, max, hypot, abs, acos, atan2, sqrt, PI } = Math, clamp = (v, a, b) => min(b, max(a, v)), mix = (a, b, k) => a + (b - a) * k;
+import { base, body as table, part, parts, whole, wrist } from './person-table.js';
+import { flesh, lay, lying, onLap, seated, settle, touch } from './person-seat.js';
+const { sin, cos, min, max, hypot, abs, acos, asin, atan2, sqrt, PI } = Math, clamp = (v, a, b) => min(b, max(a, v)), mix = (a, b, k) => a + (b - a) * k;
 const HOLD = 46;      // metres: farther away nobody sees whether a foot holds
+const LIFT = .02;     // metres: with long strides a foot stands for a shorter part of them than in the movement, and is this much off the ground for the rest
 
 const Q = new Float32Array(BONES * 4), S = new Float32Array(BONES * 4), at = new Float32Array(6), low = new Float32Array(6), P = Array.from({ length: BONES }, () => [0, 0, 0]);
 const a_ = [], b_ = [], v_ = [], w_ = [], SOLES = [{}, {}], down = [{}, {}], land = [0, 0], still = { stand: true };
@@ -42,14 +44,23 @@ export function advance(state, p, now, R) {
   const [x, z, y_, a] = p.draw[0], y = -y_, dt = clamp(now - (state.last ?? now), 0, .25), s = state; let F = s.feet;
   if (F && (now - s.last > .6 || hypot(x - F.x, y - F.y) > .5 + 9 * dt)) F = null; s.last = now;
   if (!F) { F = s.feet = body(x, y, z, a, cos(a) * p.v, sin(a) * p.v); F.last = p.n % 2; } else if (dt) follow(F, x, y, z, a, dt);
-  const spot = p.clip.startsWith('jogSpot'), go = F.vx * cos(a) + F.vy * sin(a), goes = !spot && !p.clip.startsWith('stand') && (go > .12 || p.v > .12), active = spot || goes, wants = +(!!R.run && /^(jog|trot|chase)/.test(p.clip)), h = p.height;
-  s.round ??= p.n % 5; s.phase ??= p.phase % 1; const fresh = s.mix === undefined;
-  // off from standing: with the foot that is farther behind
-  if (goes && !s.goes && F.legs) { const [l, r] = F.legs.map((g) => (g.x - x) * cos(a) + (g.y - y) * sin(a)), i = abs(l - r) > .06 ? +(r < l) : 1 - F.last, first = wants ? R.run : R.walk; if (s.mix < .3) { s.run = wants; s.phase = (first.land[i] + first.down[i].share) % 1; } } s.goes = goes;
+  // Whoever is pushed or steps aside faster than they walk takes side steps, one foot after the other, and no long strides that carry them along
+  const spot = p.clip.startsWith('jogSpot'), go = F.vx * cos(a) + F.vy * sin(a), aside = abs(F.vx * sin(a) - F.vy * cos(a)), goes = !spot && !p.clip.startsWith('stand') && (go > .12 || p.v > .12) && !(aside > (s.goes ? .45 : .3) && aside > max(0, go) * (s.goes ? 1.2 : .9)), active = spot || goes, wants = +(!!R.run && /^(jog|trot|chase)/.test(p.clip)), h = p.height;
+  s.round ??= p.n % 5; s.phase ??= p.phase % 1; const fresh = s.run === undefined;      // whoever sat or lay since you first saw them hasn't walked yet either
+  // off from standing: with the foot that is farther behind, seen along the way they go, while the other one stands. A run begins there too, and not in the air between two steps, and if one foot is on its way already, it is that one
+  if (goes && !s.goes && F.legs) { const v = hypot(F.vx, F.vy), [dx, dy] = v > .1 ? [F.vx / v, F.vy / v] : [cos(a), sin(a)], [l, r] = F.legs.map((g) => (g.x - x) * dx + (g.y - y) * dy), i = wants && F.legs[0].on !== F.legs[1].on ? +F.legs[0].on : abs(l - r) > .06 ? +(r < l) : 1 - F.last, first = wants ? R.run : R.walk; if (s.mix < .3) { s.run = wants; s.phase = (wants ? first.land[1 - i] : first.land[i] + first.down[i].share) % 1; } } s.goes = goes;
   s.mix = fresh ? +active : clamp(s.mix + (active ? 4 : -5) * dt, 0, 1); s.run = fresh ? wants : clamp(s.run + (wants > s.run ? 4 : -4) * dt, min(s.run, wants), max(s.run, wants));
-  const v = max(.3, go), { often, k } = spot ? { often: 1 / .74, k: 0 } : pace(R, v, h, ease(s.run)); s.often = often; s.k = spot ? 0 : max(0, go) / v * k;
+  // how often they step goes by the whole way the feet have to make, how long the strides are by the way ahead
+  const v = max(.3, hypot(go, aside * 1.6)), { often: calm, k } = spot ? { often: 1 / .74, k: 0 } : pace(R, v, h, ease(s.run)), often = calm * clamp(k / 1.35, 1, 2.2); s.often = often; s.k = spot ? 0 : max(0, go) / v * k * calm / often;      // thrown forward faster than anybody walks: quicker steps, and none longer than legs are
   if (active || s.mix > 0) { s.phase += (active ? 1 : .5) * often * dt; if (s.phase >= 1) { s.phase -= 1; s.round++; } }
-  return { F, dt, goes, spot, active, go };
+  return { F, dt, goes, spot, active, go, aside };
+}
+
+// Where somebody faces comes from their way and from how they dodge, and the two together can whip round within a picture. A body has weight:
+// it takes a moment to begin a turn and to end one, and nobody turns faster than people do. A pose of the whole body faces where it is told to.
+function face(s, p, dt, whole) {
+  const a = p.draw[0][3]; if (s.face === undefined) { s.face = a; s.spin = 0; return; } const off = atan2(sin(a - s.face), cos(a - s.face)); if (!dt) { if (abs(off) > .01) s.face = a; } else for (let left = dt; left > 1e-6; left -= 1 / 120) { const q = min(left, 1 / 120), to = clamp(atan2(sin(a - s.face), cos(a - s.face)) * 10, -4.5, 4.5); s.spin += clamp(to - s.spin, -45 * q, 45 * q); s.face += s.spin * q; }
+  p.draw[0][3] = whole ? s.face + atan2(sin(a - s.face), cos(a - s.face)) * whole : s.face;
 }
 
 // Bumped, as in life/footwork.js: the upper body goes along with the push, the arms fly out, the knees give, and a second later they stand as before
@@ -60,14 +71,14 @@ function reel(p, c, n) {
 
 // out: the table of person-batch.js. help: { ground(x, y, z), lend(rig) gives whoever has no run of their own that of a runner }
 function own(R, state, p, now, help) {
-  if (!R.run) help?.lend?.(R); const { F, dt, goes, spot, active } = advance(state, p, now, R), s = state, h = p.height, c = cos(F.a), n = sin(F.a), run = ease(s.run), holds = !(p.d > HOLD), { walk } = R, r = R.run;
+  if (!R.run) help?.lend?.(R); const { F, dt, goes, spot, active, aside } = advance(state, p, now, R), s = state, h = p.height, c = cos(F.a), n = sin(F.a), run = ease(s.run), holds = !(p.d > HOLD), { walk } = R, r = R.run;
   // the movement itself. Longer strides move the arms and the shoulders more, too
   const far = clamp(s.k, .35, 1.4), wide = 1 + (far - 1) * .85; at.fill(0); if (run < 1) sample(walk, frame(walk, s), 1, wide, !holds); if (run > 0) sample(r, frame(r, s), run === 1 ? 1 : run, spot ? .9 : clamp(1 + (far - 1) * .6, .7, 1.25), !holds);
   if (holds) {
     hips(R); hang(R, REST); const K = run > .5 && r ? r : walk, share = r ? mix(walk.share, r.share, run) : walk.share;
-    LEGS.forEach((g, i) => { land[i] = r ? mix(walk.land[i], r.land[i], run) : walk.land[i]; down[i].x = r ? mix(walk.down[i].x, r.down[i].x, run) : K.down[i].x; down[i].z = r ? mix(walk.down[i].z, r.down[i].z, run) : K.down[i].z; const o = SOLES[i], on = r ? mix(walk.down[i].share, r.down[i].share, run) : walk.down[i].share, less = on * (1 - (run > .5 ? clamp(1 / s.k, .62, 1) : clamp(1.22 - .22 * s.k, .88, 1))) / 2; land[i] += less; down[i].x -= less * K.far; sole(R, i, P[g + 2], Q, (g + 2) * 4, o); const u = (((s.phase - land[i]) % 1 + 1) % 1 - on + 2 * less) / (1 - on + 2 * less); o.stand = u < 0; o.up = u < 0 ? 0 : max(0, o.up - K.down[i].rise * (1 - ease(clamp(u / .2, 0, 1))) - K.down[i].fall * ease(clamp((u - .88) / .12, 0, 1))) + .016 * sin(PI * u); if (!active) Object.assign(o, R.idle.stand[i], still); });
+    LEGS.forEach((g, i) => { land[i] = r ? mix(walk.land[i], r.land[i], run) : walk.land[i]; down[i].x = r ? mix(walk.down[i].x, r.down[i].x, run) : K.down[i].x; down[i].z = r ? mix(walk.down[i].z, r.down[i].z, run) : K.down[i].z; const o = SOLES[i], on = r ? mix(walk.down[i].share, r.down[i].share, run) : walk.down[i].share, less = on * (1 - (run > .5 ? clamp(1 / s.k, .62, 1) : clamp(1.22 - .22 * s.k, .88, 1))) / 2; land[i] += less; down[i].x -= less * K.far; sole(R, i, P[g + 2], Q, (g + 2) * 4, o); const u = (((s.phase - land[i]) % 1 + 1) % 1 - on + 2 * less) / (1 - on + 2 * less); o.stand = u < 0; o.up = max(0, o.up) + (u < 0 ? 0 : .012 * sin(PI * u) + LIFT * min(1, less / .04) * ease(min(1, min(u, 1 - u) / .14))); down[i].left = land[i] + on - 2 * less; if (!active) Object.assign(o, R.idle.stand[i], still); });
     if (dt || !F.legs) {
-      if (!active && F.legs) for (const g of F.legs) if (!g.on && !g.long) lift(g, .22, 0);
+      if (!active && F.legs) for (const g of F.legs) if (!g.on && !g.long) lift(g, (aside > .3 ? .16 : .22) * min(1, sqrt(h)), 0);
       plan(F, { h, t: s.phase, gait: goes, period: 1 / s.often, k: s.k, leap: p.leap, soles: SOLES, land, down, share, secs: active ? undefined : 1, spot, quiet: true, path: true }, dt, help?.ground || ((x, y, z) => z));
     }
   } else F.legs = null;
@@ -80,27 +91,35 @@ function own(R, state, p, now, help) {
   hips(R); const hop = p.leap ? sin(clamp(p.leap.t / p.leap.long, 0, 1) * PI) * .13 : 0; hang(R, REST);
   if (holds) stand(R, F, s, h, c, n, dt, hop, sink, goes); else { P[PELVIS][1] += hop - sink; P[SPINE][1] += hop - sink; hang(R, REST); }
 }
+// whose skin is the same on a seat: the same shape (near by it is another than from afar), the same body, as broad to 5 in 100 (so that this list has an end), on as deep and as high a seat for their height
+const front = (s) => s.perch?.front ?? .22, like = (R, s, p) => `${s.skin} ${built(R, s, p) ? [p.build, ...[p.body?.[1], p.body?.[3]].map((v) => Math.round((v || 1) * 20)), p.child] : ''} ${s.perch?.leans ? 'leans' : p.clip === 'sitForward' ? 'forward' : ''} ${[front(s), s.perch?.floor || 0, s.perch?.fall || 0, s.perch?.top || 0].map((v) => Math.round(v / p.height * 50))}`;
 // What the table of life/gait.js adds: a whole pose such as sitting, or an arm that holds something. Both come and go softly.
 const Q2 = new Float32Array(BONES * 4), at2 = new Float32Array(6), FEET = [[], []];
 export function pose(out, row, state, p, now, motion, layer, help) {
-  const R = rig(motion, state.person), s = state, h = p.height, dt = clamp(now - (s.then ?? now), 0, .25), fresh = s.then === undefined || now - s.then > .6, to = whole(p.clip), k = s.whole = fresh ? +to : clamp((s.whole || 0) + (to ? 4 : -4) * dt, 0, 1), own_ = parts(p.clip), S = s.parts ||= { L: 0, R: 0, H: 0 }; s.then = now;
+  const R = rig(motion, state.person), s = state, h = p.height, dt = clamp(now - (s.then ?? now), 0, .25), fresh = s.then === undefined || now - s.then > .6, to = whole(p.clip), k = s.whole = fresh ? +to : clamp((s.whole || 0) + (to ? 4 : -4) * dt, 0, 1), own_ = parts(p.clip), S = s.parts ||= { L: 0, R: 0, H: 0 }; s.then = now; if (fresh || k === 1) s.face = undefined; face(s, p, dt, ease(k));
   if (k < 1) own(R, s, p, now, help); else { s.feet = null; s.mix = 0; }
   const m = base(p); for (const w in S) { S[w] = fresh ? +own_.includes(w) : clamp(S[w] + (own_.includes(w) ? 4 : -4) * dt, 0, 1); if (S[w] > 0 && k < 1) { if (own_.includes(w)) keep(s, w, m); part(R, own_.includes(w) ? m : s.held[w], Q, w, ease(S[w])); } }
-  if (k > 0) {
-    const e = ease(k); seat(R, m, Q2, at2, FEET); const look = clamp(p.draw[5]?.[0] ?? p.look ?? 0, -1.1, 1.1);
+  let lap = 0; if (k > 0) {
+    const n = help?.shape?.n ?? s.skin; if (seated(p) === 1 && (!s.flesh || n !== s.skin)) { s.skin = n; s.flesh = R.flesh?.get(like(R, s, p)); }
+    const e = ease(k), hip = table(R, m, Q2, at2, FEET); lap = settle(R, s, p, Q2, at2, FEET, hip); at2[1] += lay(s, p, dt); const look = clamp(p.draw[5]?.[0] ?? p.look ?? 0, -1.1, 1.1);
     if (abs(look) > .01) for (const [j, by] of [[NECK, .35], [HEAD, 1], [HEAD + 1, 1]]) { times(about(0, 1, 0, look * by, w_), 0, Q2, j * 4, b_); for (let n = 0; n < 4; n++) Q2[j * 4 + n] = b_[n]; }
     for (let j = 0; j < BONES * 4; j += 4) { const f = Q[j] * Q2[j] + Q[j + 1] * Q2[j + 1] + Q[j + 2] * Q2[j + 2] + Q[j + 3] * Q2[j + 3] < 0 ? -e : e; for (let n = 0; n < 4; n++) Q[j + n] = e < 1 ? Q[j + n] * (1 - e) + Q2[j + n] * f : Q2[j + n]; const l = 1 / hypot(Q[j], Q[j + 1], Q[j + 2], Q[j + 3]); for (let n = 0; n < 4; n++) Q[j + n] *= l; }
     for (let n = 0; n < 3; n++) { P[PELVIS][n] = mix(P[PELVIS][n], at2[n], e); P[SPINE][n] = mix(P[SPINE][n], at2[n] + at2[n + 3], e); } hang(R, REST);
     LEGS.forEach((g, i) => { const f = FEET[i], a = P[g + 2], [U, L] = R.long[i], w = e * f[3]; if (w < .01) return; for (let n = 0; n < 3; n++) A[n] = mix(a[n], f[n], w); const D = hypot(A[0] - P[g][0], A[1] - P[g][1], A[2] - P[g][2]); bend(R, g, U, L, clamp(D, .2, (U + L) * .998), D, 0); hang(R, [g + 1, g + 2, g + 3]); });
   }
   const what = help?.thing; if (what) grip(R, ARMS[what.side], what.grip); hang(R, TRUNK_);
-  ARMS.forEach((g, i) => { const n = i ? 'R' : 'L', a = ease(S[n]) * (1 - ease(k)), e = ease(k), from = own_.includes(n) || k > 0 ? m : s.held?.[n]; if (a + e < .01) return; if (e > 0) wrist(R, m, i, true, Q, P, A); if (a > 0) wrist(R, from, i, false, Q, P, H); for (let c = 0; c < 3; c++) G[c] = P[g + 3][c] * (1 - a - e) + (e > 0 ? A[c] * e : 0) + (a > 0 ? H[c] * a : 0); arm(R, g, G); });
+  ARMS.forEach((g, i) => { const n = i ? 'R' : 'L', a = ease(S[n]) * (1 - ease(k)), e = ease(k), from = own_.includes(n) || k > 0 ? m : s.held?.[n]; if (a + e < .01) return; if (e > 0) { wrist(R, m, i, true, Q, P, A); A[1] = onLap(s, p, A[1] + lap, A[2], P[LEGS[i]], P[LEGS[i] + 1]); } if (a > 0) wrist(R, from, i, false, Q, P, H); for (let c = 0; c < 3; c++) G[c] = P[g + 3][c] * (1 - a - e) + (e > 0 ? A[c] * e : 0) + (a > 0 ? H[c] * a : 0); arm(R, g, G); });
   const B = built(R, s, p); let o = row * 428;
   if (B && !B.head) ARMS.forEach((g) => { turn(Q, CHEST * 4, [(B.out - 1) * R.joint[g][0], 0, 0], a_); const [x, y, z] = a_; turn(Q, CHEST * 4, [(B.out - 1) * R.joint[g + 1][0], 0, 0], a_); for (let j = g; j < g + 10; j++) { const d = j > g ? a_ : [x, y, z]; for (let k = 0; k < 3; k++) P[j][k] += d[k]; } });
   if (B?.head) for (let k = 0; k < 3; k++) P[HEAD + 1][k] = P[HEAD][k] + (P[HEAD + 1][k] - P[HEAD][k]) * B.head;
   for (let j = 0; j < BONES; j++) {
     const i = j * 4, x = Q[i], y = Q[i + 1], z = Q[i + 2], w = Q[i + 3], J = R.joint[j], p_ = P[j], m0 = 1 - 2 * (y * y + z * z), m1 = 2 * (x * y - z * w), m2 = 2 * (x * z + y * w), m4 = 2 * (x * y + z * w), m5 = 1 - 2 * (x * x + z * z), m6 = 2 * (y * z - x * w), m8 = 2 * (x * z - y * w), m9 = 2 * (y * z + x * w), m10 = 1 - 2 * (x * x + y * y); if (B) { o = broad(out, o, B[j], m0, m1, m2, m4, m5, m6, m8, m9, m10, J, p_); continue; }
     out[o++] = m0; out[o++] = m1; out[o++] = m2; out[o++] = p_[0] - m0 * J[0] - m1 * J[1] - m2 * J[2]; out[o++] = m4; out[o++] = m5; out[o++] = m6; out[o++] = p_[1] - m4 * J[0] - m5 * J[1] - m6 * J[2]; out[o++] = m8; out[o++] = m9; out[o++] = m10; out[o++] = p_[2] - m8 * J[0] - m9 * J[1] - m10 * J[2];
+  }
+  // the skin of this body, measured once for a seat, for everybody with this body, and once for each way to sit or lie on the ground (person-seat.js)
+  if (help?.shape && k === 1) {
+    if (!s.flesh && seated(p) === 1) { (R.flesh ||= new Map()).set(like(R, s, p), flesh(out, row, help.shape, P[LEGS[0]], P[LEGS[0] + 1], front(s) / h, s.ahead, s.perch?.tilt, s.perch?.top ? s.perch.top / h : .32)); return pose(out, row, state, p, now, motion, layer, help); }
+    if (lying(p) && s.lies?.[p.clip] === undefined) { const l = s.lies ||= {}, first = !Object.keys(l).length; l[p.clip] = clamp((s.lie || 0) + touch(out, row, help.shape), -.03, .1); if (first) { s.lie = undefined; return pose(out, row, state, p, now, motion, layer, help); } }
   }
   out.set(p.draw[0], o); const blink = (now + p.n * .47) % (3.1 + motion.blink); out[o + 4] = h; out[o + 5] = p.grow; out[o + 6] = layer; out[o + 7] = clamp(min(blink / .061, (.192 - blink) / .087), 0, 1) + (p.tone2?.[3] > 2 ? 2 : 0);
 }
@@ -140,7 +159,7 @@ function keep(s, w, m) { const l = s.held ||= {}; (l[w] ||= new Float32Array(m.l
 const TRUNK_ = TRUNK.filter((j) => j !== SPINE);
 
 // Bends the legs so that the feet are where they belong. Feet as they are in the movement change nothing.
-const T = [{ q: [], was: {} }, { q: [], was: {} }], A = [], H = [], G = [], E = [];
+const TOE = [0, 0, .08], BELOW = LEGS.map((g) => [g + 1, g + 2, g + 3]), T = [{ q: [], was: {} }, { q: [], was: {} }], A = [], H = [], G = [], E = [];
 // the foot of a step, turned as it has to be: its own roll stays
 const set = (t, tilt) => { times(about(1, 0, 0, t.tilt - tilt, E), 0, t.q, 0, G); return times(about(0, 1, 0, t.d, E), 0, G, 0, G); };
 // bends a leg until its ankle is at A. U, L: how long thigh and calf are, D: how far away A is, reach: how far the leg goes
@@ -149,7 +168,7 @@ function bend(R, j, U, L, reach, D, twist) {
   // the knee: a hinge, bent as the movement bends it
   const knee = P[j + 1], foot = P[j + 2], ux = knee[0] - hip[0], uy = knee[1] - hip[1], uz = knee[2] - hip[2], lx = foot[0] - knee[0], ly = foot[1] - knee[1], lz = foot[2] - knee[2]; turn(Q, j * 4, [1, 0, 0], H); let x = uy * lz - uz * ly, y = uz * lx - ux * lz, z = ux * ly - uy * lx; const flex = hypot(x, y, z) / (U * L), way = x * H[0] + y * H[1] + z * H[2] < 0 ? -1 : 1, bent = atan2(flex * way, (ux * lx + uy * ly + uz * lz) / (U * L)); if (flex > .06) { x *= way; y *= way; z *= way; } else [x, y, z] = H;
   const wish = acos(clamp((reach * reach - U * U - L * L) / (2 * U * L), -1, 1)); spin(about(x, y, z, wish - bent), j + 1); hang(R, [j + 1, j + 2]);
-  // the whole leg turns until the ankle is there, and the knee follows the toes
+  // the whole leg turns until the ankle is there, and the knee follows the toes half of the way: the other half is in the ankle
   const ax = foot[0] - hip[0], ay = foot[1] - hip[1], az = foot[2] - hip[2], bx = A[0] - hip[0], by = A[1] - hip[1], bz = A[2] - hip[2], sx = ay * bz - az * by, sy = az * bx - ax * bz, sz = ax * by - ay * bx, by_ = atan2(hypot(sx, sy, sz), ax * bx + ay * by + az * bz); if (by_ > 1e-5) { about(sx, sy, sz, by_); spin(a_, j); spin(a_, j + 1); }
   if (abs(twist) > .002) { about(-bx, -by, -bz, twist); spin(a_, j); spin(a_, j + 1); }
 }
@@ -158,15 +177,19 @@ function stand(R, F, s, h, c, n, dt, hop, sink, goes) {
   F.legs.forEach((g, i) => {
     const t = T[i], dx = g.x - F.x, dy = g.y - F.y, hip = P[LEGS[i]], [U, L] = R.long[i], j = LEGS[i] + 2, o = sole(R, i, P[j], Q, j * 4, t.was); t.x = (c * dx + n * dy) / h; t.z = (n * dx - c * dy) / h; t.y = (g.z - F.z) / h + g.up + hop * .5; t.d = atan2(sin(g.yaw - F.a), cos(g.yaw - F.a)); t.p = g.p; t.yaw = o.yaw; t.tilt = o.p; times(about(0, 1, 0, -o.yaw, E), 0, Q, j * 4, t.q);
     // how high the ankle would be, and whether the leg reaches down to it
-    over(R, i, t.x, t.z, t.y, t.p, t.d, set(t, t.p), A); const r = hypot(A[0] - hip[0], A[2] - hip[2]), most = (U + L) * .996; need = max(need, (hip[1] + hop - sink - A[1] - sqrt(max(.05, most * most - r * r))) * (g.on ? 1 : 1 - ease(clamp(g.up / .07, 0, 1))));
+    const roll = g.on && goes ? clamp((-.05 - t.p) * 2, 0, .3) : 0;      // the foot behind rolls farther over its ball before the hips have to come down
+    over(R, i, t.x, t.z, t.y, t.p - roll, t.d, set(t, t.p - roll), A); const r = hypot(A[0] - hip[0], A[2] - hip[2]), most = (U + L) * .985; need = max(need, (hip[1] + hop - sink - A[1] - sqrt(max(.05, most * most - r * r))) * (g.on ? 1 : 1 - ease(clamp(g.up / .07, 0, 1))));
   });
   need = min(need, .12); F.drop += (need - F.drop) * min(1, dt * (need > F.drop ? 24 : 8)); const move = hop - sink - F.drop; for (const j of [PELVIS, SPINE]) P[j][1] += move; hang(R, REST);
   F.legs.forEach((g, i) => {
     const t = T[i], j = LEGS[i], hip = P[j], [U, L] = R.long[i], most = (U + L) * .996; let tilt = t.p; const dist = () => { over(R, i, t.x, t.z, t.y, tilt, t.d, set(t, tilt), A); return hypot(A[0] - hip[0], A[1] - hip[1], A[2] - hip[2]); }; let D = dist();
-    // too far for the leg: the heel comes up, and if that is not enough, the foot has to go
-    if (g.on && !(goes && t.p > -.05)) { if (D > most) { let a = -1.05, b = tilt; for (let k = 0; k < 7; k++) { tilt = (a + b) / 2; if (dist() > most) b = tilt; else a = tilt; } tilt = max(min(a, t.p), min(t.p, (g.tilt ?? t.p) - 9 * dt)); D = dist(); } if (dt && (D - most > .05 || D - most > .012 && F.legs[1 - i].on)) { g.p = tilt; lift(g, .18, s.phase); } if (!goes) g.p = tilt; } g.tilt = tilt;
-    bend(R, j, U, L, clamp(D, .3, most), D, clamp(t.d - t.yaw, -.9, .9) * .8);
+    // too far for the leg: the heel comes up, and if that is not enough, the foot has to go, or the other one if this one has only just come down. In a walk it goes a little earlier than usual, with the swing it would have had anyway
+    if (g.on && !(goes && t.p > -.05)) { if (D > most) { let a = -1.05, b = tilt; for (let k = 0; k < 7; k++) { tilt = (a + b) / 2; if (dist() > most) b = tilt; else a = tilt; } tilt = max(min(a, t.p), min(t.p, (g.tilt ?? t.p) - 9 * dt)); D = dist(); } if (dt && (D - most > .05 || D - most > .012 && F.legs[1 - i].on)) { g.p = tilt; const rest = ((down[i].left - s.phase) % 1 + 1) % 1; const o = F.legs[1 - i]; if (goes && rest < .3) { lift(g, 0, s.phase); g.early = true; } else if (!goes && g.since < .12 && o.on) lift(o, .18 * min(1, sqrt(h)), 0); else lift(g, .18, s.phase); } if (!goes) g.p = tilt; } g.tilt = tilt;
+    // a leg in the air doesn't snap straight: it comes to its full length softly, and stands on it from where it was
+    const soft = most * .97, give = D > soft ? D - soft - (most - soft) * (1 - Math.exp((soft - D) / (most - soft))) : 0, ends = g.on && goes && !g.long ? 1 - (((down[i].left - s.phase) % 1 + 1) % 1) / s.often / .06 : 0; g.soft = max(ends, clamp((g.soft || 0) * (g.on ? max(0, 1 - dt * 14) : 1) + (g.on ? 0 : dt * 24), 0, 1)); bend(R, j, U, L, clamp(D - give * g.soft, .3, most), D, clamp(t.d - t.yaw, -.9, .9) * .5);
     // the foot, flat or on its ball or heel, as the step has it; the toes stay on the ground while the heel lifts
-    for (let k = 0; k < 4; k++) Q[(j + 2) * 4 + k] = G[k]; spin(about(0, 1, 0, -t.yaw), j + 3); if (g.on && tilt < 0) { turn(Q, (j + 3) * 4, [0, 0, 1], v_); spin(about(1, 0, 0, atan2(v_[1], v_[2])), j + 3); } else spin(about(1, 0, 0, t.tilt - tilt), j + 3); spin(about(0, 1, 0, t.d), j + 3); hang(R, REST.filter((k) => k > j && k < j + 4));
+    for (let k = 0; k < 4; k++) Q[(j + 2) * 4 + k] = G[k]; spin(about(0, 1, 0, -t.yaw), j + 3); if (g.on && tilt < 0 && !goes) { turn(Q, (j + 3) * 4, [0, 0, 1], v_); spin(about(1, 0, 0, atan2(v_[1], v_[2])), j + 3); } else spin(about(1, 0, 0, t.tilt - tilt), j + 3); spin(about(0, 1, 0, t.d), j + 3); hang(R, BELOW[i]);
+    // and however far the heel is up, they lie on the ground and not in it
+    const o = (j + 3) * 4, ball = P[j + 3][1] - R.joint[j + 3][1] - (g.z - F.z) / h; turn(Q, o, TOE, v_); const dips = asin(clamp(-v_[1] / TOE[2], -1, 1)), may = asin(clamp(ball / TOE[2], 0, 1)); if (dips > may) spin(about(v_[2], 0, -v_[0], may - dips), j + 3);
   });
 }

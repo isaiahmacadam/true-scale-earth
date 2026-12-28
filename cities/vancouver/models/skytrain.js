@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The SkyTrain above ground: the track on its guideway from the tunnel mouth below Beatty Street to the edge of the map, the stations
-// Stadium-Chinatown and Main Street-Science World, the turning tracks behind Waterfront Station, and the trains. 3D made with: Claude Opus 5.6
+// Stadium-Chinatown and Main Street-Science World, the turning tracks behind Waterfront Station, and the trains. 3D made with: Claude Opus 5.6, GPT-6.3 Astra (support contact)
 // Which stretches lie above ground: cities/vancouver/rail.json, compared with the tunnels and bridges of the map by tools/check-rails.mjs.
 // Measured in the federal laser scan (2016): track heights (pipeline/12_rail.py), the outline, height and length of both
 // station roofs, canopies and platforms. Track lines and platforms: OpenStreetMap, 2026-12. Cars 17.03 m long, trains of four
@@ -8,6 +8,7 @@
 // from about 5 am to after 1 am: Wikipedia, "SkyTrain (Vancouver)", read 2026-12-23.
 // Guesses: how often trains run outside the peak, 22 s at a platform, the speed in the tunnel, all colours and materials, the
 // glass and doors of the station houses, benches and screens. The cars are our own design without any operator's marks.
+import { shaft } from '../../../src/city/columns.js';
 import data from './skytrain.json' with { type: 'json' };
 import { FINISH } from '../../../src/world/site.js';
 import { Track, Trains } from '../../../src/life/trains.js';
@@ -72,7 +73,15 @@ function stadium(s, rail) {
   platform(s, f, -42, 45, -3.2, 3.2, z); platform(s, f, -40, 45, -14.2, -11.4, z);
   // the roof has long slots above the tracks
   for (const [t0, t1] of [[-14.6, -10.1], [-4.5, 4.1]]) { box(s, f, A, B, t0, t1, R - .3, R, roof); box(s, f, A + .1, B - .1, t0 + .1, t1 - .1, R - .36, R - .3, under); } for (const t of [-14.75, 6.7]) box(s, f, A, B, t - .2, t + .2, R - .9, R + .25, concrete);
-  for (const S of every(-25, 45, 10)) { box(s, f, S - .25, S + .25, -14.6, 6.7, R, R + .9, concrete); for (const t of [-14.4, -2.4, 2.4, 6.6]) { const lo = Math.abs(t) < 3 ? z : ground(s, f, S, t) - .3; box(s, f, S - .25, S + .25, t - .25, t + .25, lo, R - .3, concrete); if (Math.abs(t) > 3) s.solid(ring(f, S - .25, S + .25, t - .25, t + .25), R); } }
+  for (const S of every(-25, 45, 10)) {
+    box(s, f, S - .25, S + .25, -14.6, 6.7, R, R + .9, concrete);
+    for (const t of [-14.4, -2.4, 2.4, 6.6]) {
+      const inner = Math.abs(t) < 3, lo = inner ? z : ground(s, f, S, t) - .3, p = ring(f, S - .25, S + .25, t - .25, t + .25);
+      box(s, f, S - .25, S + .25, t - .25, t + .25, lo, R - .3, concrete);
+      if (inner) shaft(s, p.map((q) => [...q, lo]), p.map((q) => [...q, R - .3]));
+      else s.solid(p, R);
+    }
+  }
   for (const S of every(-26, 40, 6)) for (const t of [0, -12.4]) box(s, f, S - 1.8, S + 1.8, t - .1, t + .1, R - .5, R - .4, glow); box(s, f, A, 45, -14.5, -14.3, z, z + 2.6, { c: '#7c8d92', r: .5, finish: FINISH.panels });
   for (const S of [-20, 0, 20, 38]) bench(s, f, S, 0, z); for (const S of [-10, 30]) box(s, f, S - .9, S + .9, -.08, .08, z + 2.5, z + 2.95, { c: '#f0b448', r: .3, glow: .4 });
   // towards Expo Boulevard the roof comes down over the stairs in one long slope

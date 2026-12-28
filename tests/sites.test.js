@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Building sites: every one can be built on a slope, stands free of streets and houses, has a gate, and gets no more than it may cost.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
-import { parse } from '../src/city/format.js'; import { Kit } from '../src/world/kit.js'; import { Stand } from '../src/world/parks.js'; import { crane, stage, tall, yard } from '../src/world/sites.js'; import { cover } from './cover.js';
+import { parse } from '../src/city/format.js'; import { Kit } from '../src/world/kit.js'; import { Stand } from '../src/world/parks.js'; import { Sites, crane, stage, tall, yard } from '../src/world/sites.js'; import { bounds } from '../src/world/parks.js'; import { cover } from './cover.js';
 
 const base = new URL('../public/data/vancouver/', import.meta.url), file = new URL('sites.json', base), skip = !existsSync(file), { sites = [] } = skip ? {} : JSON.parse(readFileSync(file)), hill = (x, y) => 5 + x * .02 - y * .015;
 const raise = (o) => { const kit = new Kit(), st = new Stand(kit, hill, [o.b[0], o.b[1], hill(o.b[0], o.b[1])]); tall(st, o, hill); return kit.build(); };
@@ -32,4 +32,8 @@ test('no fence stands in a street or a house', { skip }, () => {
   const man = JSON.parse(readFileSync(new URL('city.json', base))), S = man.tile, raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, tiles = new Map();
   const at = (x, y) => { const i = Math.floor((x - man.grid[0]) / S), j = Math.floor((y - man.grid[1]) / S), k = `${i}_${j}`; if (!tiles.has(k)) tiles.set(k, man.tiles.some((t) => t[0] === i && t[1] === j) ? cover(raw(`tiles/${k}.bin`), S) : () => 0); return String.fromCharCode(tiles.get(k)(x - man.grid[0] - i * S, y - man.grid[1] - j * S) || 32); };
   const wrong = []; for (const { o } of sites) for (let i = 0; i < o.length; i += 2) if ('sh'.includes(at(o[i], o[i + 1]))) wrong.push(`${o[i]},${o[i + 1]}`); assert.ok(wrong.length <= 4, wrong.join('  '));
+});
+test('the fence of a building site lies inside the outline that says how far the site reaches, so it is there before somebody is', { skip }, () => {
+  for (const o of sites) { const b = bounds(o), { solid } = yard(o, hill); for (let i = 0; i < solid.length; i += 5) for (const k of [0, 2]) assert.ok(Math.abs(solid[i + k] - b.x) < b.rx + 1 && Math.abs(solid[i + k + 1] - b.y) < b.ry + 1, `${b.x}, ${b.y}`); }
+  for (const p of new Sites(null, { city: null, terrain: null }).take({ sites }).list) assert.ok(p.rx > 0 && p.ry > 0);
 });

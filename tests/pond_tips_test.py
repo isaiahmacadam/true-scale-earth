@@ -16,6 +16,13 @@ for turned in (False, True):
     v = d["gv"].reshape(-1, 2) / 100; t = v[d["gi"].reshape(-1, 3)]; e = (t[:, 1, 0] - t[:, 0, 0]) * (t[:, 2, 1] - t[:, 0, 1]) - (t[:, 1, 1] - t[:, 0, 1]) * (t[:, 2, 0] - t[:, 0, 0])
     gone = before - area(lakes[0]["p"]); assert gone > 1 and (e > 0).all() and abs(e[5:].sum() / 2 - gone) < .05, (gone, e[5:].sum() / 2)
     shore = d["shore"].reshape(-1, 2) / 50; assert len(shore) == d["shoren"].sum() and np.hypot(*(shore - tip).T).min() > .5; w, n = lakes[0]["bank"], len(lakes[0]["p"]) // 2; assert w[0] == 2 and w[2] - w[1] == n - 1 and w[1] % n == (at + n - 1) % n; assert not ponds.tips(lakes)
+    # The same corner at a change of shore material. The two edges must
+    # continue to meet at the bank index, also when the pool runs backwards.
+    split = dict(tile, shore=np.insert(tile["shore"], 4, tile["shore"][4:6]), shoren=np.array([3, 3], np.uint16), shorek=np.array([0, 1], np.uint8))
+    d = ponds.blunt(split, 0, 0, np.array(tip), arc)
+    joint = d["shoren"][0]; edges = d["shore"].reshape(-1, 2) / 50
+    assert np.array_equal(edges[joint - 1], edges[joint]) and np.hypot(*(edges[joint] - arc[0])) < .02
+    assert np.array_equal(d["shorek"], split["shorek"]) and np.hypot(*(edges - tip).T).min() > .5
 # earth on both sides: a square corner becomes round too, one that points into the water, or has stone on one side, stays
 bend = [0., 0., 30., 0., 30., 20., 15., 20., 15., 10., 0., 10.]; assert sorted(i for _, i, _ in ponds.tips([dict(z=3., p=bend, bank=[2, 0, 6])])) == [0, 1, 2, 3, 5]; assert [i for _, i, _ in ponds.tips([dict(z=3., p=bend, bank=[2, 0, 2])])] == [1] and not ponds.tips([dict(z=3., p=bend)])
 two = [dict(z=3., p=[50., 50., 70., 47., 70., 53.]), dict(z=2., p=[30., 40., 50., 40., 50., 60., 30., 60.])]; assert not ponds.tips(two), "where the next pool begins the corner is a weir"

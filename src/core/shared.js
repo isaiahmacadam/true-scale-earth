@@ -1,6 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Light, sky, weather and distance haze shared by every material, so the whole city agrees.
 import * as THREE from 'three';
+import { SURFACES } from './surfaces.js';
 
 // The film curve (AgX) keeps bright colours from tearing, but it leaves everything a little pale. Its own remedy is a "look" after
 // the curve: some contrast and colour back.
@@ -84,7 +85,10 @@ float deep(vec3 p, vec2 u){ float d = max(around(u, 1.) - p.y, 0.); return deep_
 // still, but below a roof light always comes in from the sides
 float skyOpen(vec3 p){ vec2 u = cityUV(p); if (!inCity(u)) return 1.; vec4 m = texture2D(uMaps, u); float d = deep(p, u); return max((1. - (1. - m.r) * d) * (1. - .4 * d * smoothstep(0., .035, m.g)), .36 * smoothstep(.02, .05, m.g)); }
 // The same for a wall, asked a few metres in front of it. Above a lower roof the map only knows the ground below that roof, so there it counts as open.
-float wallOpen(vec3 p){ vec2 u = cityUV(p); if (!inCity(u)) return 1.; vec4 m = texture2D(uMaps, u); return 1. - (1. - mix(m.r, .8, smoothstep(.004, .02, m.g))) * deep(p, u); }
+// A nearby tower can hold deep() near one even at the top of a narrow court. Let light reach the upper walls
+// from the sides as it does over a low roof. In the darkest courts the same transition spans 8 to 40 m above
+// the pavement (estimated). cityMaps() in main.js puts the starting level in the fourth channel, in steps of two metres.
+float wallOpen(vec3 p){ vec2 u = cityUV(p); if (!inCity(u)) return 1.; vec4 m = texture2D(uMaps, u); return 1. - (1. - mix(m.r, .8, smoothstep(.004, .02, max(m.g, p.y * .0005 - m.a * .255)))) * deep(p, u); }
 // Sunlight thrown back by the walls and the ground around p, on a face that looks towards n. It is what makes one shade differ from another.
 // In the shade the light comes from the whole sky, but never evenly: the side towards the sun is many times brighter than the one behind you.
 // So grain, joints and folds show there too, only softer. n: the surface with its relief, plain: without it. For the light from the sky alone (occ)
@@ -146,13 +150,13 @@ vec3 farHaze(vec3 c, vec3 w){
 vec3 haze(vec3 c, vec3 w){ c = farHaze(c, w); return uFog.x > 0. ? fogged(c, cameraPosition, w) : c; }
 `;
 
-// HASHED works the random numbers of a spot out. TABLE looks the same kind of noise up: the relief of the surfaces carries a random number in the alpha
-// of its first layer (surfaces.js), and the graphics card blends four of them in one look. Another pattern than hnoise and hfbm: whatever the corners of a
+// HASHED works the random numbers of a spot out. TABLE looks the same kind of noise up: the relief of the surfaces carries a random number in red
+// in its last layer (surfaces.js), and the graphics card blends four of them in one look. Another pattern than hnoise and hfbm: whatever the corners of a
 // shape, two materials or the game itself must agree on (waves, blades of grass and the lawn under them) asks for those by name. Put together here, not
 // exchanged later in the finished text: the build takes the spaces out of shaders (tools/tight.mjs), and a search for the old words then finds nothing without saying so.
 const HASHED = /* glsl */`float vnoise(vec2 p){ return hnoise(p); }
 float fbm(vec2 p){ return hfbm(p); }`;
-const TABLE = /* glsl */`float vnoise(vec2 p){ vec2 i = floor(p), f = p - i; return textureLod(uSurfN, vec3((i + f * f * (3. - 2. * f) + .5) / vec2(textureSize(uSurfN, 0).xy), 0.), 0.).a; }
+const TABLE = /* glsl */`float vnoise(vec2 p){ vec2 i = floor(p), f = p - i; return textureLod(uSurfN, vec3((i + f * f * (3. - 2. * f) + .5) / vec2(textureSize(uSurfN, 0).xy), ${SURFACES.length}.), 0.).r; }
 float fbm(vec2 p){ return vnoise(p) * .5 + vnoise(p * 2.03 + 17.) * .25 + vnoise(p * 4.1 + 31.) * .125 + vnoise(p * 8.3 + 7.) * .0625; }`;
 export const COMMON = common(HASHED), LOOKED = common(TABLE), VERTEX = common(HASHED, '');
 

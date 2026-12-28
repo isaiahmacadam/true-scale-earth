@@ -24,7 +24,7 @@ export function checkRailings(city = 'vancouver', base = new URL(`../public/data
       if (hit) wrong.push({ what: 'a railing across a path', x: Math.round(x), y: Math.round(y) });
     }
     for (let k = 0, o = 0; k < d.dedgen.length; o += d.dedgen[k] * 2, k++) {
-      if (d.dedgek[k] !== 4) continue; const p = []; for (let q = 0; q < d.dedgen[k]; q++) p.push([d.dedge[o + q * 2] / 50 + ox, d.dedge[o + q * 2 + 1] / 50 + oy]); const c = [0]; for (let q = 1; q < p.length; q++) c.push(c[q - 1] + Math.hypot(p[q][0] - p[q - 1][0], p[q][1] - p[q - 1][1])); const L = c.at(-1); if (L < 6) continue; sides += L;
+      if ((d.dedgek[k] & 63) !== 4) continue; const p = []; for (let q = 0; q < d.dedgen[k]; q++) p.push([d.dedge[o + q * 2] / 50 + ox, d.dedge[o + q * 2 + 1] / 50 + oy]); const c = [0]; for (let q = 1; q < p.length; q++) c.push(c[q - 1] + Math.hypot(p[q][0] - p[q - 1][0], p[q][1] - p[q - 1][1])); const L = c.at(-1); if (L < 6) continue; sides += L;
       const at = (s) => { let q = 1; while (q < p.length - 1 && c[q] < s) q++; const t = (s - c[q - 1]) / (c[q] - c[q - 1] || 1); return [p[q - 1][0] + (p[q][0] - p[q - 1][0]) * t, p[q - 1][1] + (p[q][1] - p[q - 1][1]) * t]; }; let last = -9;
       for (let s = 1.5; s < L - 1.5; s += .5) { const [a, b, e] = [at(s - 1.5), at(s), at(s + 1.5)], turn = Math.abs(Math.atan2((b[0] - a[0]) * (e[1] - b[1]) - (b[1] - a[1]) * (e[0] - b[0]), (b[0] - a[0]) * (e[0] - b[0]) + (b[1] - a[1]) * (e[1] - b[1]))) * 57.3; if (turn < BEND || s - last < 4) continue; if (ashore(b) || !juts(b)) continue; last = s; wrong.push({ what: `a corner of ${Math.round(turn)} degrees in the side of a footbridge`, x: Math.round(b[0]), y: Math.round(b[1]) }); }      // where it meets the land it may have one
     }

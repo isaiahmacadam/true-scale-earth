@@ -40,14 +40,56 @@ def layer(name):
         from shapely import Polygon
         file = ROOT / "cities" / CITY / "paving.json"
         extra = shapely.union_all([Polygon(q["outline"]) for q in json.loads(file.read_text()).get("land", [])]) if file.exists() else Polygon()
-        from shore import land                             # the mapped shoreline cuts across the seawall path in places: the path is on land
-        extra = extra.union(land(layer("segment")))
+        from shore import land, offshore, stone            # the mapped shoreline cuts across the seawall path in places: the path is on land
+        seg = layer("segment"); extra = extra.union(land(seg))
         file = ROOT / "cities" / CITY / "slopes.json"      # and where the walk ends at the top of a slope of stones, the slope belongs to the shore (setback.py)
         slope = shapely.union_all([shapely.make_valid(Polygon(q["outline"])) for q in json.loads(file.read_text())["slopes"]]) if file.exists() else Polygon()
         for r in rows:
-            if r["class"] == "ocean" and not (extra.is_empty and slope.is_empty): r["geometry"] = shapely.make_valid(r["geometry"]).union(slope).difference(extra)
-    if name == "segment": underpasses(rows)
+            if r["class"] != "ocean": continue
+            sea = shapely.make_valid(r["geometry"])
+            tips = offshore(sea, stone(), [s["geometry"] for s in seg])
+            if not (extra.is_empty and slope.is_empty and tips.is_empty):
+                r["geometry"] = sea.union(slope.union(tips)).difference(extra)
+    if name == "segment":
+        file = ROOT / "cities" / CITY / "walks.json"
+        if file.exists(): align_paths(rows, json.loads(file.read_text()).get("alignments", []))
+        underpasses(rows)
+    if name == "water":                                   # the shore beside the seawall, corrected by the scan: groynes, the beach in front of the wall, steps down to it
+        from shore import lower, sheet
+        ocean = [r for r in rows if r["class"] == "ocean"]; more = lower(shapely.union_all([shapely.make_valid(r["geometry"]) for r in ocean]), layer("segment")) if ocean else shapely.Polygon()
+        for r in ocean:
+            if r["geometry"].dwithin(more, .01): r["geometry"] = shapely.make_valid(r["geometry"]).union(more.intersection(shapely.box(*r["geometry"].bounds).buffer(40)))
+            r["geometry"] = sheet(r["geometry"])
     return rows
+
+
+def align_paths(rows, notes):
+    """Replace only an unchanged chain of vertices, before looking for bridge openings. A segment can include
+    several ways. Keep its junctions, bridge limits and surface changes at the same distances outside the bend."""
+    import shapely
+    fixes = {q["segment"]: q for q in notes}
+    if not fixes: return
+    for r in rows:
+        q = fixes.get(r["id"])
+        if q is None: continue
+        line = r["geometry"]; p = list(line.coords); n = len(q["from"])
+        for i in range(len(p) - n + 1):
+            if not np.allclose(p[i:i + n], q["from"], rtol=0, atol=.01): continue
+            j = i + n - 1
+            new = shapely.LineString([*p[:i + 1], *q["via"], *p[j:]])
+            a, b = (line.project(shapely.Point(p[k])) for k in (i, j))
+            delta = new.length - line.length
+            def fraction(t):
+                d = t * line.length
+                return (d + delta * min(1, max(0, (d - a) / (b - a)))) / new.length
+            for c in r.get("connectors") or []: c["at"] = fraction(c["at"])
+            for items in r.values():
+                if not isinstance(items, list): continue
+                for item in items:
+                    if isinstance(item, dict) and item.get("between"): item["between"] = [fraction(t) for t in item["between"]]
+            r["geometry"] = new
+            if "passage" in q: r["passage"] = q["passage"]
+            break
 
 
 def sample(r, x, y, order=1):
@@ -58,7 +100,16 @@ def sample(r, x, y, order=1):
     return map_coordinates(r, [w, c], order=order, mode="nearest")
 
 
-def drawn(at=.5, more=0, water=False, name="ground4.npy", heights=None):
+def grid_weights(f, n):
+    """Land.grid in src/city/land.js. At f in cell units, mix samples i-1, i, i+1.
+    Keep the slope of the last two samples to each edge, even when both axes run out at a corner."""
+    def weight(t): return np.where(t > 1, np.minimum(t - .5, 1.5), np.maximum(t, 0) ** 2 / 2)
+    i = np.clip(f.astype(int), 1, n - 2); u = f - i
+    left, right = weight(1 - u), weight(u)
+    return i, (left, 1 - left - right, right)
+
+
+def drawn(at=.5, more=0, water=False, name="ground4.npy", heights=None, cell=4):
     """The ground as the game draws it (Terrain.ground in src/city/terrain.js) from the 4 m heights, once per metre: at
     cell centres (.5), or at whole metres with one row and column more (0, 1). What has to meet the land without a step
     is measured against this, not against the finer model it was made from. The land's own height carries on past the shore
@@ -66,8 +117,8 @@ def drawn(at=.5, more=0, water=False, name="ground4.npy", heights=None):
     from scipy.sparse import csr_matrix
     q = np.load(CACHE / name) if heights is None else heights
     def weights(n):
-        f = np.clip((np.arange(n * 4 + more) + at) / 4, 1, n - 1.001); i = f.astype(int); u = f - i; k = np.arange(len(f))
-        return csr_matrix((np.concatenate([(1 - u) ** 2 / 2, 1 - (1 - u) ** 2 / 2 - u * u / 2, u * u / 2]), (np.tile(k, 3), np.concatenate([i - 1, i, np.minimum(i + 1, n - 1)]))), (len(f), n), dtype=np.float32)
+        k = np.arange(n * cell + more); i, share = grid_weights((k + at) / cell, n)
+        return csr_matrix((np.concatenate(share), (np.tile(k, 3), np.concatenate([i - 1, i, i + 1]))), (len(k), n), dtype=np.float32)
     z = (weights(q.shape[1]) @ (weights(q.shape[0]) @ q).T).T.astype(np.float32)
     return np.where(np.load(CACHE / "sea.npy"), np.minimum(z, CFG["sea_level"] - 1), z) if water else z
 
@@ -118,7 +169,7 @@ def beside_stairs(x, y, room=.35):
     pipeline/21_stairs.py lists the staircases, so it runs before step 06."""
     import shapely; f = ROOT / "cities" / CITY / "models" / "outdoor-stairs.json"; x, y = np.array(x, float), np.array(y, float)
     if not f.exists(): return x, y, 0
-    steps = shapely.union_all([shapely.LineString(np.array(q[2:]).reshape(-1, 2)).buffer(q[1] / 2 + room, cap_style="square") for q in json.loads(f.read_text())["flights"]]); shapely.prepare(steps)
+    all_ = json.loads(f.read_text()); steps = shapely.union_all([shapely.LineString(np.array(q[2:]).reshape(-1, 2)).buffer(q[1] / 2 + room, cap_style="square") for q in all_["flights"] + [[*q[:2], *q[5:]] for q in all_.get("up", []) if q[2] == 3]]); shapely.prepare(steps)
     on = np.nonzero(shapely.contains_xy(steps, x, y))[0]
     for k in on: e = steps.boundary; q = e.interpolate(e.project(shapely.Point(x[k], y[k]))); x[k], y[k] = q.x, q.y
     return x, y, len(on)
@@ -152,12 +203,12 @@ def tunnels(s):
     return [t for t in flagged(s, "is_tunnel") if list(t) not in (s.get("open") or [])]
 
 
-def split(s, measured=True):
-    """-> list of (kind, line) with kind ground / bridge / tunnel. Stretches that the street profile found to stand
+def levels(s, measured=True):
+    """-> list of (kind, start, end) on the original way. Stretches that the street profile found to stand
     on a structure (raised.json, written by step 03) count as bridges, whatever the map says."""
     global _raised
     if _raised is None: f = CACHE / "raised.json"; _raised = json.loads(f.read_text()) if f.exists() else {}
-    ln = s["geometry"]; key = "rail_flags" if s["subtype"] == "rail" else "road_flags"
+    key = "rail_flags" if s["subtype"] == "rail" else "road_flags"
     open_ = s.get("open") or []
     cuts = [("tunnel", a) for a in flagged(s, "is_tunnel", key) + flagged(s, "is_covered", key) if list(a) not in open_] + [("bridge", a) for a in flagged(s, "is_bridge", key)]
     if measured: cuts = [(a[2] if len(a) > 2 else "bridge", a[:2]) for a in _raised.get(s["id"], [])] + cuts
@@ -166,10 +217,16 @@ def split(s, measured=True):
         if lv["value"] < 0 and not open_ and (not cuts or s["subtype"] == "rail"): cuts.append(("tunnel", lv["between"] or [0, 1]))
     up = [lv for lv in s["level_rules"] or [] if lv["value"] > 0] if s["class"] == "service" else []
     if up and (not flagged(s, "is_bridge", key) or max(lv["value"] for lv in up) > 1): cuts = [("tunnel", lv["between"] or [0, 1]) for lv in up] + cuts      # inside or on top of a car park: not modelled
-    if not cuts: return [("ground", ln)]
+    if not cuts: return [("ground", 0., 1.)]
     ts = sorted({0, 1} | {t for _, a in cuts for t in a}); out = []
     for a, b in zip(ts, ts[1:]):
         if b - a < 1e-4: continue
         m = (a + b) / 2; k = next((k for k, i in cuts if i[0] <= m <= i[1]), "ground")
-        out.append((k, substring(ln, a, b, normalized=True)))
+        out.append((k, a, b))
     return out
+
+
+def split(s, measured=True):
+    """-> list of (kind, line) with kind ground / bridge / tunnel."""
+    g = s["geometry"]
+    return [(k, g if a == 0 and b == 1 else substring(g, a, b, normalized=True)) for k, a, b in levels(s, measured)]

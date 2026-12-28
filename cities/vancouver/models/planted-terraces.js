@@ -36,7 +36,7 @@ export function build(s) {
 
 // the concrete edge of a floor: a leaning lower half, an upright one, and the terrace behind it
 function edge(F, P, z, k) {
-  F.cornice(P, [[-IN, z - .95], [0, z - .36]], slope).cornice(P, [[0, z - .36], [0, z + UP], [-.28, z + UP], [-.28, z]], concrete); F.flat(inset(P, .28).map((q) => [...q, z]), deck);
+  F.cornice(P, [[-IN, z - .95], [0, z - .36]], slope).cornice(P, [[0, z - .36], [0, z + UP], [-.28, z + UP], [-.28, z]], concrete); F.roof(inset(P, .28).map((q) => [...q, z]), deck);
   if (k === 0 || k % 2 === 0 || k === 3 || k === 5) F.flat(inset(P, IN).map((q) => [...q, z - .95]), soffit, false);
 }
 
@@ -67,7 +67,7 @@ function planting(s, F) {
 
 const box = (a0, b0, a1, b1) => [pt(a0, b0), pt(a1, b0), pt(a1, b1), pt(a0, b1)];
 function roof(s, F) {
-  F.prism(box(46.1, B, END - .45, 20.8), ROOF, 56.3, concrete, deck); F.prism(box(53, 10.4, END - .46, 17.6), 56.3, 57.7, concrete, deck); F.prism(box(52, 20.8, END - .5, 23.4), ROOF, 53.7, concrete, deck).prism(box(52, 7.2, END - .5, B), ROOF, 52.6, concrete, deck);
+  F.box(box(46.1, B, END - .45, 20.8), ROOF, 56.3, concrete, deck); F.prism(box(53, 10.4, END - .46, 17.6), 56.3, 57.7, concrete, deck); F.prism(box(52, 20.8, END - .5, 23.4), ROOF, 53.7, concrete, deck).prism(box(52, 7.2, END - .5, B), ROOF, 52.6, concrete, deck);
   const f = frame(pt(46.1, 20.8), pt(46.1, B)); F.rect(f, 2, ROOF, 3, ROOF + 2.1, .03, door); for (let i = 0; i < 5; i++) F.bar(f, 5 + i * .9, ROOF + 2.6, 5.7 + i * .9, ROOF + 4.4, 0, .05, slot);
 }
 

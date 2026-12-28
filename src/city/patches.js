@@ -18,6 +18,14 @@ export class Patches {
     for (let j = lo(1); j <= hi(1); j++) for (let i = lo(0); i <= hi(0); i++) { const k = i * 65536 + j, m = this.m++; if (m === this.of.length) { this.of = longer(this.of, 32); this.next = longer(this.next, 32); } this.of[m] = n; this.next[m] = this.cells.get(k) || 0; this.cells.set(k, m); }
   }
 
+  // takes triangles out again that were added with these corners. Their numbers stay in the lists, but lie where nobody is
+  drop(tiles) {
+    const q = this.all; for (const [a, b, c] of tiles) {
+      const [X, Y, Z] = a.map(fine), own = [X, Y, Z, fine(b[0]) - X, fine(b[1]) - Y, fine(b[2]) - Z, fine(c[0]) - X, fine(c[1]) - Y, fine(c[2]) - Z];
+      for (let e = this.cells.get(Math.floor(a[0] / CELL) * 65536 + Math.floor(a[1] / CELL)); e; e = this.next[e]) { const n = this.of[e]; if (own.every((v, k) => q[n + k] === v)) { q[n] = 2 ** 31 - 1; break; } }
+    }
+  }
+
   // The highest surface that someone with their feet at height z can stand on here, or null. `step` is how far up they can get in one go.
   at(x, y, z = Infinity, step = .8) {
     let e = this.cells.get(Math.floor(x / CELL) * 65536 + Math.floor(y / CELL)), best = null, any = null; if (!e) return null; const q = this.all, X = x * STEPS, Y = y * STEPS;

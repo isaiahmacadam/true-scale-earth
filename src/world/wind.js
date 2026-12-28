@@ -16,11 +16,11 @@ export class Wind {
   // the way it blows, in radians from east: the way the waves run
   get toward() { return sea.toward; }
   get from() { return Math.cos(this.toward) > 0 ? 'west' : 'east'; }
-  // Once per step. night 0..1: a harbour calms down after dark, unless it rains. pick: 'calm' or 'windy' when somebody asked for it.
+  // Once per step. night 0..1: a harbour calms down after dark, unless it rains. pick: metres a second, 'calm' or 'windy' when somebody asked for it.
   // x, y: where the viewer is. It changes so slowly that you only notice it afterwards, and it goes round while it is light.
   blow(dt, weather = 'clear', night = 0, { day, hour, pick, x = 0, y = 0 } = {}) {
     this.t += dt; if (this.fate && (this.now.left -= dt) <= 0) this.now = this.fate(weather, day, hour); const n = this.now, k = Math.min(1, dt * .025); this.gain += (n.gain - this.gain) * k; this.gale += (n.blow - this.gale) * k;
-    const usual = Math.max(this.gale, (MEAN[weather] ?? MEAN.clear) * (weather === 'rain' ? 1 : 1 - (1 - NIGHT) * night) * this.gain), want = pick === 'calm' ? CALM : pick === 'windy' ? Math.max(WINDY, usual) : usual; this.mean += (want - this.mean) * Math.min(1, dt * .2);
+    const usual = Math.max(this.gale, (MEAN[weather] ?? MEAN.clear) * (weather === 'rain' ? 1 : 1 - (1 - NIGHT) * night) * this.gain), want = typeof pick === 'number' ? pick : pick === 'calm' ? CALM : pick === 'windy' ? Math.max(WINDY, usual) : usual; this.mean += (want - this.mean) * Math.min(1, dt * .2);
     const off = wrap(sea.base + n.way - sea.toward), most = dt * (.0012 + .004 * (1 - smooth(2, 6, this.mean))); if (this.fate && Math.abs(off) > .01) veer(clamp(off, -most, most), x, y);
   }
 

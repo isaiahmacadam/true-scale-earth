@@ -22,6 +22,41 @@ function laid(d) {
   return out;
 }
 
+const cross = (ax, ay, bx, by, w, slack = .01) => { const ux = bx - ax, uy = by - ay, vx = w.bx - w.ax, vy = w.by - w.ay, k = ux * vy - uy * vx; if (Math.abs(k) < 1e-9) return false; const px = w.ax - ax, py = w.ay - ay, s = (px * vy - py * vx) / k, t = (px * uy - py * ux) / k; return s >= 0 && s <= 1 && t >= -slack && t <= 1 + slack; };
+
+// Only the path from the feet to this drop can be blocked. Another side
+// of the same square may have a different guard or lead inside a building.
+function guarded(W, x, y, z, [ux, uy], d) {
+  for (const w of W.wallsNear(x, y)) if (w.top > z + GUARD && w.bot < z + 1.2 && cross(x, y, x + ux * d, y + uy * d, w, 0)) return true;
+  for (const t of W.near(x, y, 5)) for (let i = 0, o = t.objs; i < o.length; i += 5) {
+    const k = LOW[o[i + 4]];
+    if (!k || o[i + 2] + k[2] < z + GUARD || o[i + 2] > z + 1.2) continue;
+    const px = o[i] - x, py = o[i + 1] - y;
+    if (px * px + py * py > 25) continue;
+    const c = Math.cos(o[i + 3]), s = Math.sin(o[i + 3]), half = k[1] * Math.abs(t.scales?.[i / 5] ?? 1);
+    // Intersect the segment with the rider's rotated box. Compare projections
+    // on both box axes and on the perpendicular to the segment.
+    const a = c * px + s * py, b = c * py - s * px, u = c * ux + s * uy, v = c * uy - s * ux;
+    if (Math.abs(a - u * d / 2) <= k[0] + Math.abs(u) * d / 2 && Math.abs(b - v * d / 2) <= half + Math.abs(v) * d / 2 &&
+        Math.abs(a * v - b * u) <= k[0] * Math.abs(v) + half * Math.abs(u)) return true;
+  }
+  return false;
+}
+
+export function nearestOpen(W, x, y, z, falls) {
+  if (!falls.length || within(W, x, y, z)) return null;
+  let best = null;
+  for (const f of falls) {
+    if (best && best.d <= f.d) continue;
+    if (within(W, x + f.u[0] * f.d, y + f.u[1] * f.d, z - f.deep) || guarded(W, x, y, z, f.u, f.d)) continue;
+    best = f;
+  }
+  // Report the strip outside a continuous rail separately. Otherwise the
+  // grouping below can hide a hole in that rail inside a longer open strip.
+  if (!best) return null;
+  return { ...best, behind: guarded(W, x, y, z, [-best.u[0], -best.u[1]], REACH) };
+}
+
 async function walk({ city, part, of }) {
   const kinds = new Map(), { man, T, W, need, terr } = await world(city, (id, d) => kinds.set(id, laid(d))), S = man.tile, [X0, Y0] = man.grid, [ex0, ey0, ex1, ey1] = man.extent, only = process.env.NEAR?.split(',').map(Number), open = [], hollow = [];
   // the sea by the exact mask of the terrain, from 0.7 m past the shore line on; the outline in city.json is only good enough for the map
@@ -33,13 +68,6 @@ async function walk({ city, part, of }) {
   // what somebody at height z stands on, and what kind of ground that is
   const stand = (x, y, z) => { const s = T.surface(x, y, z), f = T.shore(x, y); if (f !== null && s < f + .02) return [f, 'shore']; if (s > T.ground(x, y) + W.step(x, y) + .02 || T.land?.at(x, y, z, 0) != null) return [s, 'built']; return open_(x, y) ? [man.seaLevel, 'water'] : [s, ground(x, y)]; };
   const rails = (x, y, z) => { const d = T.deck(x, y); return d !== null && !T.rideable(x, y) && z > d - .3 && z < d + 1.6; };       // a viaduct and its platforms, for trains only: nobody gets up there
-  const cross = (ax, ay, bx, by, w) => { const ux = bx - ax, uy = by - ay, vx = w.bx - w.ax, vy = w.by - w.ay, k = ux * vy - uy * vx; if (Math.abs(k) < 1e-9) return false; const px = w.ax - ax, py = w.ay - ay, s = (px * vy - py * vx) / k, t = (px * uy - py * ux) / k; return s >= 0 && s <= 1 && t >= -.01 && t <= 1.01; };
-  // is there anything between the feet and the drop, from a step behind them to half a metre past the edge?
-  const guarded = (x, y, z, [ux, uy], d) => {
-    const ax = x - ux * 1.3, ay = y - uy * 1.3, bx = x + ux * (d + .6), by = y + uy * (d + .6); for (const w of W.wallsNear(x, y)) if (w.top > z + GUARD && w.bot < z + 1.2 && cross(ax, ay, bx, by, w)) return true;
-    for (const t of W.near(x, y, 5)) for (let i = 0, o = t.objs; i < o.length; i += 5) { const k = LOW[o[i + 4]]; if (!k || Math.hypot(o[i] - x, o[i + 1] - y) > 5 || o[i + 2] + k[2] < z + GUARD || o[i + 2] > z + 1.2) continue; const c = Math.cos(o[i + 3]), s = Math.sin(o[i + 3]); for (let q = -1.3; q <= d + .6; q += .1) { const px = x + ux * q - o[i], py = y + uy * q - o[i + 1]; if (Math.abs(c * px + s * py) < k[0] + .08 && Math.abs(c * py - s * px) < k[1] + .08) return true; } }
-    return false;
-  };
   const tiles = man.tiles.filter(([i, j]) => !only || (only[0] > X0 + i * S - only[2] && only[0] < X0 + (i + 1) * S + only[2] && only[1] > Y0 + j * S - only[2] && only[1] < Y0 + (j + 1) * S + only[2])).sort((a, b) => a[0] - b[0] || a[1] - b[1]); let area = 0;
   for (const [ti, tj] of tiles.slice(Math.floor(tiles.length * part / of), Math.floor(tiles.length * (part + 1) / of))) {
     const x0 = X0 + ti * S, y0 = Y0 + tj * S; await need(x0 - HALO, y0 - HALO, x0 + S + HALO, y0 + S + HALO);
@@ -53,8 +81,8 @@ async function walk({ city, part, of }) {
         if (kind === 'none' && z > man.seaLevel + 1 && dry && !within(W, x, y, z) && DIRS.some((u) => { const X = x + u[0] * 1.5, Y = y + u[1] * 1.5, [q, on] = stand(X, Y, z + 1.5); return on !== 'none' && on !== 'water' && Math.abs(q - z) < 1.5 && !within(W, X, Y, q) && ![...W.wallsNear(x, y), ...W.wallsNear(X, Y)].some((w) => w.top > z + 1 && w.bot < z + 1 && cross(x, y, X, Y, w)); })) hollow.push({ x, y, z, deep: 0, kind, on: kind });
         if (kind === 'water' || kind === 'shore' || kind === 'none' || z < man.seaLevel + DROP || (last !== null && last - z < 1.8) || rails(x, y, z)) continue; last = z; area++; const falls = [];
         for (const u of DIRS) for (let d = .25, h = z; d <= REACH + .5; d += .25) { const [q, on] = stand(x + u[0] * d, y + u[1] * d, h + .35); if (h - q > DROP - .1 && z - q > DROP && (d <= REACH || on === 'water')) { falls.push({ d, u, deep: z - q, on }); break; } h = q; }
-        // a guard on any of the falling sides will do: at the outermost squares, some directions run along the railing
-        if (!falls.length || within(W, x, y, z) || falls.some((f) => within(W, x + f.u[0] * f.d, y + f.u[1] * f.d, z - f.deep) || guarded(x, y, z, f.u, f.d))) continue; const best = falls.reduce((a, b) => (b.d < a.d ? b : a)); open.push({ x, y, z, deep: best.deep, kind, on: best.on });
+        const best = nearestOpen(W, x, y, z, falls);
+        if (best) open.push({ x, y, z, deep: best.deep, kind, on: best.on, behind: best.behind });
       }
     }
   }
@@ -65,9 +93,9 @@ async function walk({ city, part, of }) {
 export function openings(cells) {
   const at = new Map(), key = (a, b) => `${a},${b}`; for (const c of cells) { const k = key(Math.floor(c.x), Math.floor(c.y)); at.get(k)?.push(c) ?? at.set(k, [c]); } const out = [];
   for (const c of cells) {
-    if (c.seen) continue; c.seen = true; const l = [c]; for (let i = 0; i < l.length; i++) for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) for (const o of at.get(key(Math.floor(l[i].x) + a, Math.floor(l[i].y) + b)) || []) if (!o.seen && o.kind === c.kind && Math.abs(o.z - l[i].z) < 1.2) { o.seen = true; l.push(o); }
+    if (c.seen) continue; c.seen = true; const l = [c]; for (let i = 0; i < l.length; i++) for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) for (const o of at.get(key(Math.floor(l[i].x) + a, Math.floor(l[i].y) + b)) || []) if (!o.seen && o.kind === c.kind && o.behind === c.behind && Math.abs(o.z - l[i].z) < 1.2) { o.seen = true; l.push(o); }
     let far = 0; for (const p of [l[0], l.reduce((s, o) => (Math.hypot(o.x - l[0].x, o.y - l[0].y) > Math.hypot(s.x - l[0].x, s.y - l[0].y) ? o : s), l[0])]) for (const o of l) far = Math.max(far, Math.hypot(o.x - p.x, o.y - p.y)); const m = l[l.length >> 1], count = (k) => l.reduce((s, o) => (s[o[k]] = (s[o[k]] || 0) + 1, s), {}), most = (k) => Object.entries(count(k)).sort((a, b) => b[1] - a[1])[0][0];
-    out.push({ x: m.x, y: m.y, z: +m.z.toFixed(1), long: +Math.max(far + 1, l.length * .8).toFixed(1), deep: +Math.max(...l.map((o) => o.deep)).toFixed(1), kind: most('kind'), on: most('on'), cells: l.map((o) => [o.x, o.y]) });
+    out.push({ x: m.x, y: m.y, z: +m.z.toFixed(1), long: +Math.max(far + 1, l.length * .8).toFixed(1), deep: +Math.max(...l.map((o) => o.deep)).toFixed(1), behind: m.behind, kind: most('kind'), on: most('on'), cells: l.map((o) => [o.x, o.y]) });
   }
   return out.filter((o) => o.long >= LEAST).sort((a, b) => b.long - a.long);
 }

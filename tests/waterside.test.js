@@ -33,3 +33,25 @@ test('the round walk at the foot of Drake Street and its two ramps end on the sa
 });
 
 test('the strip of mapped quay that the landing at Drake Street takes away leaves no open side', async () => assert.deepEqual((await checkOpenings('vancouver', ['drake-landing'])).filter((o) => o.kind === 'side').map((o) => o.text), []));
+
+test('the higher path beside the east ramp at Drake Street has a face down to the ramp, including both ends at the plaza', async () => {
+  const s = new Site({ level: () => 3.35, ground: () => 3.35 }), { Mesh } = await import('../tools/check-openings.mjs'), mesh = new Mesh();
+  const panel = s.panel.bind(s);
+  s.panel = (a, b, c, d, ...rest) => { mesh.add([...a, ...b, ...c]); mesh.add([...a, ...c, ...d]); return panel(a, b, c, d, ...rest); };
+  (await import('../cities/vancouver/models/drake-landing.js')).build(s);
+  let checked = 0, open = 0;
+  for (const { p, q } of rimsOf(s.tiles, 'drake-landing')) {
+    if (Math.min(p[1], q[1]) < -1451.1 || Math.min(p[0], q[0]) < 69 || Math.min(p[2], q[2]) >= 3.45) continue;
+    const L = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = (q[1] - p[1]) / L, ny = (p[0] - q[0]) / L;
+    if (ny < 0 && L > 1) continue;      // the inside of the ramp already has a low wall
+    for (const t of [.1, .5, .9]) {
+      const [x, y, z] = p.map((v, j) => v + (q[j] - v) * t);
+      for (let h = z + .02; h < 3.49; h += .05) {
+        checked++;
+        if (mesh.ray([x - nx * .12, y - ny * .12, h], [nx, ny, 0], .3) === Infinity) open++;
+      }
+    }
+  }
+  assert.ok(checked > 100);
+  assert.equal(open, 0);
+});

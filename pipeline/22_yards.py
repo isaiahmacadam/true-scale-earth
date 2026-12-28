@@ -22,7 +22,7 @@ garden = importlib.import_module("16_gardens"); lawns = importlib.import_module(
 FLATS = {STYLES[k] for k in ("condo", "slab", "stucco", "brick", "stone")}; HOME = 4      # the flag of a building where people live, see docs/DATA_FORMAT.md
 TALL = 4.6                                              # metres: so high the scan may see something in a mapped thicket and it is still shrubs, which the game draws up to 3.2 m
 LEAST, AREA, REACH = 7, 180, 22                         # metres high and square metres: smaller ones are houses, which step 16 looks after; metres from a wall to the middle of its street
-HARD = (0, 1, 7, 27, 28)                                # streets, sidewalks and paths, see tests/cover.js
+HARD = (0, 1, 3, 5, 6, 7, 11, *range(18, 31))           # streets, sidewalks, paths, lanes, bike paths, the seawall and every other paving, by the numbers in src/city/tile.worker.js. Many of them lie on top of a lawn
 DEEP, FOOT = 2.2, .8                                    # metres: a narrower strip of lawn gets no hedge at its other side; how far the shrubs stand from the wall
 SPREAD, LOWEST = .72, .5                                # half the width at which src/world/gardens.js draws a shrub in a park, over its height; a shrub without room for this many metres of height is left out
 

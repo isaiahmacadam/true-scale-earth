@@ -13,6 +13,9 @@ from common import OX, OY, X0, X1, Y0, Y1, built, drawn
 
 DECK, DOCK = 64, 128
 POSTS = (3, 8, 9, 10, 11, 15)      # stops, lamps, poles, signals and signs: nobody puts one in the middle of a bike path
+FIRM = (9, 8, 1, 3, 5, 10, 15, 13, 6, 4, 2)      # poles, lamps and hydrants were measured, signals and signs moved to the curb by us: who steps aside for whom, see apart()
+ROOM, SAME = .75, .45      # metres between two different things, and below which two of a kind are one thing that is listed twice
+ALONE = {1: 3., 13: 1.}    # the same for what never stands in pairs: hydrants and drinking fountains
 RAILS = (16, 17, 18, 19)      # prop kinds that make one long line
 EDGES = (*RAILS, 20, 21, 27, 30)      # the same with low walls, chains and stone edges
 STEP = 1.2             # metres: no such line climbs as much from one piece to the next
@@ -126,6 +129,31 @@ def aside(P, G, houses):
             if not bad.all(): i = int(np.argmin(bad)); P[k][1:3] = [float(c[i].x), float(c[i].y)]; n += 1; break
         else: stuck.append((round(P[k][1]), round(P[k][2])))
     print("posts moved out of bike paths", n, "no room", stuck[:20]); return P
+
+
+def apart(P, G, houses):
+    """Two things on the street never stand inside each other. The city's lists, what volunteers mapped and the signals and signs that we move to
+    the curb know nothing of each other, so a stop sign stood in a lamp post, and what is in a list twice stood there twice. The measured thing stays,
+    the other one steps aside by as little as it takes, on the same kind of ground. houses: a tree of the buildings."""
+    rank = {k: i for i, k in enumerate(FIRM)}; at = [k for k, q in enumerate(P) if int(q[0]) & 63 in rank]; at.sort(key=lambda k: rank[int(P[k][0]) & 63])      # the firm ones first
+    if not at: return P
+    road, bike, walk = (shapely.STRtree(shapely.get_parts(g)) for g in (G["final"]["road"], G["final"]["bike"], shapely.union_all([G["final"][k] for k in ("sidewalk", "path", "plaza", "paved") if k in G["final"]], grid_size=.01)))
+    turn = np.linspace(0, 2 * np.pi, 24, endpoint=False); ring = np.column_stack([np.cos(turn), np.sin(turn)]); cells, cell, twice, moved, stuck = {}, max(ALONE.values()), set(), 0, []
+    near = lambda x, y: [q for u in (-1, 0, 1) for v in (-1, 0, 1) for q in cells.get((int(x // cell) + u, int(y // cell) + v), ())]
+    for k in at:
+        kind, x, y = P[k][:3]; close = [(math.hypot(x - q[1], y - q[2]), q) for q in near(x, y) if q[0] - (int(q[0]) & 63) == kind - (int(kind) & 63)]      # on one level only: a lamp on a bridge is not in the way of one below it
+        if any(d < ALONE.get(int(kind) & 63, SAME) and q[0] == kind for d, q in close): twice.add(k); continue
+        if any(d < ROOM and q[0] != kind for d, q in close) and kind < DECK:
+            on = lambda c: np.isin(np.arange(len(c)), walk.query(c, "within")[0]); here = on(shapely.points([[x, y]]))[0]
+            for r in np.arange(.1, 1.6, .1):
+                c = np.array([x, y]) + ring * r; p = shapely.points(c); bad = on(p) != here
+                for tree, gap in ((road, .3), (bike, .3), (houses, .2)): bad[tree.query(p, "dwithin", gap)[0]] = True
+                for _, q in close: bad |= np.hypot(*(c - q[1:3]).T) < ROOM
+                for i in np.flatnonzero(~bad): bad[i] = any(math.hypot(c[i, 0] - q[1], c[i, 1] - q[2]) < ROOM for q in near(*c[i]))
+                if not bad.all(): i = int(np.argmin(bad)); x, y = P[k][1:3] = [float(v) for v in c[i]]; moved += 1; break
+            else: stuck.append((int(kind), round(x), round(y)))
+        cells.setdefault((int(x // cell), int(y // cell)), []).append((kind, x, y))
+    print("things on the street that stood inside another: moved", moved, "| there twice, left out", len(twice), "| no room", len(stuck), stuck[:12]); return [q for k, q in enumerate(P) if k not in twice]
 
 
 def grounded(out, home, over, base, count):

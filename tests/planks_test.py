@@ -36,6 +36,16 @@ class Planks(unittest.TestCase):
 
 
 class Gangways(unittest.TestCase):
+    def test_only_the_pier_along_the_whole_timber_quay_follows_its_grade(self):
+        import gangways
+        wharves = [[3, [[0, 0], [1, 0], [1, 2], [0, 2]]], [4, [[0, 2], [60, 2], [60, 5], [0, 5]]]]
+        q = {"from": [0, 0], "to": [60, 0], "walk": 4, "surface": "boards"}
+        assert gangways.follows(wharves, [q]) == [1]
+        assert gangways.follows(wharves[::-1], [q]) == [0]
+        assert gangways.follows(wharves, [dict(q, surface="seawalk")]) == []
+        assert gangways.follows(wharves, []) == []
+
+
     def test_a_slope_with_railings(self):
         import gangways
         x0, y0 = gangways.X0 - gangways.OX, gangways.Y0 - gangways.OY; z = np.full((200, 200), np.nan); y, x = np.mgrid[:200, :200] * .5 + .25; z[x < 20] = 3.2; z[(x > 38) & (x < 41)] = .3       # a quay, 18 m of water, a dock
@@ -75,6 +85,104 @@ class Gangways(unittest.TestCase):
         on, tall, half, quay, far = B = [house(5, -4, (-5, 7), (7, 11)), house(20, -7, (-8, 3.4), (-8, 9)), house(-7, 1, (0, 9)), house(-7, 3.4, (2.4, 9)), house(80, -4, (-5, 7))]; self.assertEqual(planks.on_piers(B, pier), 3)
         self.assertEqual((on["front"], on["base"], [p["z"] for p in on["prisms"]]), (3.1, 3.1, [[3.1, 7], [7, 11]])); self.assertAlmostEqual(on["front"] + on["top"], 5); self.assertEqual([p["z"] for p in tall["prisms"]], [[3.1, 9]], "a part below the deck is left out")
         self.assertEqual((half["front"], half["base"], half.get("pier")), (3.1, 0, None), "the wall beside the pier goes on down into the water"); self.assertEqual((quay["front"], far["front"]), (3.4, -4))
+
+    def test_rails_meet_after_a_turn_and_stop_at_each_opening(self):
+        # The handrail is offset from the line of the posts. Two right-angle panels leave a gap.
+        props = np.array([[16, 0, 1.25, 0], [16, 1.25, 0, np.pi / 2]], float)
+        rows = planks.rail_spans(props, [], [])
+        x, y, _, angle, cm, end = rows.T
+        u = np.column_stack([np.sin(angle), -np.cos(angle)])
+        p = rows[:, :2] + .015 * np.column_stack([np.cos(angle), np.sin(angle)])
+        self.assertLess(np.linalg.norm(p[0] + u[0] * cm[0] / 200 - p[1] + u[1] * cm[1] / 200), .01)
+        self.assertEqual(list(end), [0, 1])
+        ways = [[0, 0, 10, 0, 0, 1.4], [0, 2, 10, 2, 0, 1.4]]
+        bars = np.array([[16, 0, .9, np.pi / 2], [16, 0, 0, np.pi / 2], [16, 0, 2, np.pi / 2], [16, 0, -1.35, 0]])
+        rows = planks.rail_spans(bars, ways, [])
+        self.assertEqual(len(rows), 2)
+        for x, y, _, a, cm, end in rows:
+            line = shapely.LineString([[x + t * np.sin(a), y - t * np.cos(a)] for t in (-cm / 200, cm / 200)])
+            self.assertTrue(all(line.distance(planks.foot(w)) > .5 for w in ways))
+            self.assertEqual(end, 1)
+        meta = {}; planks.rail_sizes(rows, meta)
+        self.assertEqual(meta["last"], [0, 1])
+        self.assertEqual(len(meta["spans"]), 1)
+
+    def test_a_deck_opens_only_at_a_gangway_on_its_level(self):
+        # A second edge crosses the same ramp far overhead. Another lines the water beside it.
+        way = [0, 0, 0, 18, 0, 1.9]
+        quay, road, bank = [shapely.LineString([(-4, y), (4, y)]) for y in (2, 12, 17)]
+        side = shapely.LineString([(.9, 0), (.9, 5)])
+        edges = [(quay, 0), (road, 11), (bank, 0), (side, 4)]
+        here = lambda x, y: 3.46 if y < 5 else 28.45 if y < 15 else np.nan
+        out = planks.at_gangways(edges, [way], here, lambda x, y: 3.41 if y < 5 else 1.)
+        self.assertEqual(len(out), 6)
+        self.assertEqual(out[3:], edges[1:])
+        self.assertEqual(out[1][1], 128)
+        self.assertAlmostEqual(out[1][0].length, 1.9)
+        self.assertAlmostEqual(sum(l.length for l, _ in out[:3]), quay.length)
+        ends = [out[0], out[2]]
+        self.assertAlmostEqual(sum(l.length for l, _ in ends), quay.length - 1.9)
+        for l, k in ends:
+            self.assertEqual(k, 0)
+            self.assertAlmostEqual(l.distance(shapely.Point(0, 2)), .95)
+        self.assertEqual(planks.at_gangways(edges, [way], here, lambda x, y: np.nan), edges)
+
+    def test_an_edge_that_turns_back_at_the_head_keeps_its_guard_there(self):
+        # The same edge crosses further down. Its separate first piece only touches the end of the axis.
+        way = [0, 0, 0, 10, 0, 2]
+        edge = shapely.LineString([(-2, 1), (0, 0), (-2, 2), (-2, 4), (2, 4)])
+        parts = planks.at_gangways([(edge, 11 | 64)], [way], lambda x, y: 3., lambda x, y: 3.)
+        self.assertEqual([k for _, k in parts], [75, 75 | 128, 75])
+        self.assertEqual(list(parts[1][0].coords), [(-1., 4.), (1., 4.)])
+        self.assertAlmostEqual(sum(l.length for l, _ in parts), edge.length)
+
+    def test_bridge_over_the_end_of_gangway_71_keeps_its_parapet(self):
+        way = [-1287.97, -1101.08, -1285.13, -1086.97, 0, 1.5]
+        crossing = shapely.LineString([(-1195.66, -1043.06), (-1296.6, -1092.6)])
+        self.assertTrue(crossing.crosses(shapely.LineString([way[:2], way[2:4]])))
+        edges = [(crossing, 11)]
+        self.assertEqual(planks.at_gangways(edges, [way], lambda x, y: 28.45, lambda x, y: 1.), edges)
+
+    def test_an_oblique_deck_edge_loses_just_the_portion_across_the_ramp(self):
+        way = [1183.03, -1381.85, 1182.31, -1360.76, 0, 1.9]
+        axis = shapely.LineString([way[:2], way[2:4]])
+        edge = shapely.LineString([(1180.26, -1379.84), (1183.50, -1379.88), (1183.88, -1380.3), (1183.8, -1383.)])
+        parts = planks.at_gangways([(edge, 0)], [way], lambda x, y: 3.46, lambda x, y: 3.41)
+        self.assertEqual([k for _, k in parts], [0, 128, 0])
+        self.assertAlmostEqual(sum(l.length for l, _ in parts), edge.length)
+        parts = [(l, k) for l, k in parts if not k & 128]
+        self.assertEqual(len(parts), 2)
+        gap = axis.buffer(.95, cap_style="flat")
+        self.assertAlmostEqual(sum(l.length for l, _ in parts), edge.difference(gap).length)
+        self.assertLess(sum(l.intersection(gap).length for l, _ in parts), 1e-6)
+
+    def test_the_wheel_still_clears_the_end_of_the_landing_on_a_skew(self):
+        # The first panel beside gangway 50 just misses the rounded corner of the cut.
+        way = [-702.49, 924.09, -695.79, 932.94, 0, 1.3]
+        bar = np.array([[16, -700.24, 925.02, 1.163638]])
+        row, = planks.rail_spans(bar, [way], [])
+        x, y, _, a, cm, _ = row
+        line = shapely.LineString([(x + t * np.sin(a), y - t * np.cos(a)) for t in (-cm / 200, cm / 200)])
+        axis = shapely.LineString([way[:2], way[2:4]])
+        self.assertGreater(line.distance(axis), .36 + .09 + .02)
+        self.assertGreater(cm, 160)
+
+    def test_grazing_the_corner_of_an_opening_keeps_both_ends(self):
+        # An opening grazes a railing on a raised walk. Both pieces still stand on the walk.
+        angle = np.pi / 4
+        corner = np.array([-1.2, -.7]) - .16 / np.sqrt(2)
+        tops = [[*corner, 3.7]]
+        rows = planks.rail_spans(np.array([[17, *corner, angle]]), [[0, 0, 10, 0, 0, 1.5]], tops)
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(np.all((rows[:, 4] > 90) & (rows[:, 4] < 100)))
+        self.assertEqual(sorted(tops), sorted([[x, y, 3.7] for x, y, *_ in rows]))
+
+    def test_the_return_beside_gangway_five(self):
+        # Three packed panels and the landing. A wheel reaching the water from the side must meet the return.
+        bars = np.array([[19, 1110.32, -1382.10, 1.951349], [19, 1110.90, -1382.88, 3.384493], [19, 1110.30, -1384.14, 1.961704]])
+        rows = planks.rail_spans(bars, [[1112.21, -1381.75, 1114.24, -1363.5, 0, 2.1]], [])
+        parts = [shapely.LineString([(x + t * np.sin(a), y - t * np.cos(a)) for t in (-cm / 200, cm / 200)]) for x, y, _, a, cm, _ in rows]
+        self.assertLess(shapely.union_all(parts).distance(shapely.Point(1110.8, -1382.4)), .05)
 
     def test_railings_leave_the_way_open_where_a_pier_or_a_gangway_begins(self):
         quay = lambda x, y: 3. if y < 0 else np.nan; out = np.pi / 2; pier, way = [3.1, [[0, -2], [3, -2], [3, 20], [0, 20]]], [20, -.5, 20, 15, 0, 1.6]

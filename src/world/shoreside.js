@@ -25,7 +25,7 @@ export function chair() {
 // pulled up on the sand, the bow to the water at +x
 export function rowboat() {
   const k = new Kit(), rib = (t, s = 1, low = 0) => { const x = (t - .5) * 4.3, w = .68 * Math.sin(Math.PI * Math.min(1, .3 + (1 - t) * .72)) * (1 - t ** 6 * .9) * s, y = .10 + t ** 3 * .16 + low, h = .56 + t * t * .16; return [[x, h, -w], [x - .02, y + .22, -w * .84], [x - .04, y, -w * .4], [x - .04, y, w * .4], [x - .02, y + .22, w * .84], [x, h, w]]; }, T = [0, .15, .35, .55, .75, .9, 1];
-  k.loft(T.map((t) => rib(t)), white).loft([rib(0), rib(0).map(([x, y, z]) => [x, y, z * .02])], white); k.loft(T.map((t) => rib(t, .95, .03).reverse()), { c: '#cfd0ca', r: .8 }, { keep: true });
+  k.loft(T.map((t) => rib(t)), white).loft([rib(0), rib(0).map(([x, y, z]) => [x, y, z * .02])], white); k.loft(T.map((t) => rib(t, .95, .03)), { c: '#cfd0ca', r: .8 }, { keep: true });
   for (const e of [0, 5]) k.tube(T.map((t) => rib(t)[e]), .028, red, 12, 6); for (const t of [.12, .42, .7]) k.box(.24, .035, rib(t)[5][2] * 1.75, planks, (t - .5) * 4.3, .44, 0); for (const z of [-.2, .2]) k.rod([-1.5, .52, z], [1.2, .56, z * 1.3], .022, planks, 6); return k.build();
 }
 // red above yellow: swim between them

@@ -4,7 +4,7 @@
 // Outline: OpenStreetMap contributors through Overture Maps, December 2026. Heights of the roofs: federal laser scan, 2016. Looks: open
 // street photos of 2014 and 2019 and photos on a visitors' site. Guesses: the side to the parking lot, how the rooms are divided, how
 // high the patio stands above the path. No real names: the counter only says what it sells.
-// 3D made with: Claude Opus 5.6
+// 3D made with: Claude Opus 5.6, GPT Astra 6.3
 import * as THREE from 'three';
 import { FINISH } from '../../../src/world/site.js';
 import { frame } from '../../../src/world/front.js';
@@ -52,7 +52,12 @@ const SERVE = [[.6, 2.35], [2.6, 4.35]];      // the two serving windows, from t
 
 // the patio in front of the counter: level with the floor, one low step above the path
 function patio(s) {
-  const [u0, a, b] = PATIO; s.ground([p(u0, a, G), p(2.6, a, G), p(2.6, b, G), p(u0, b, G)], pave); s.ground([p(1, b, G), p(2.6, b, G), p(1, b + 5.6, G)].concat([p(-.9, b + 5.6, G), p(-.9, b, G)]), pave); for (const [c, d] of [[[u0 - .32, a], [u0 - .32, b]]]) s.run([[...p(...c, 0).slice(0, 2), G - .1], [...p(...d, 0).slice(0, 2), G - .1]].map((q, i) => [q, p(u0, i ? b : a, G - .1)]), edge);
+  const [u0, a, b] = PATIO; s.ground([p(u0, a, G), p(2.6, a, G), p(2.6, b, G), p(u0, b, G)], pave); s.ground([p(1, b, G), p(2.6, b, G), p(1, b + 5.6, G)].concat([p(-.9, b + 5.6, G), p(-.9, b, G)]), pave);
+  // Split the rise from the approach to the patio evenly over the two risers.
+  s.run([a, b].map((v) => {
+    const step = (G + s.height(p(u0 - .33, v).slice(0, 2)) + .03) / 2;
+    return [p(u0 - .32, v, step), p(u0, v, step)];
+  }), edge);
   // the paving between the step and the path, 3 cm above the mapped ground
   s.run([a, 10, b].map((v) => [u0 - .33, -5.66 - (v - 10) * .07].map((u) => { const q = p(u, v); return [q[0], q[1], s.height(q.slice(0, 2)) + .03]; })), pave); s.ledges(edge, 2);
   // rough stone holds the beds on both sides; behind it low conifers, shrubs and two palms

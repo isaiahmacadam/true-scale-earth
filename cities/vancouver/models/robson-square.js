@@ -14,7 +14,7 @@ import { Front, frame, pick, rnd } from '../../../src/world/front.js';
 import { shrubBody } from '../../../src/world/vines.js';
 
 const concrete = { c: '#a4967f', r: .9, finish: FINISH.concrete }, cap = { c: '#b0a28b', r: .88 }, paving = { c: '#a8968a', r: .88, finish: FINISH.slabs }, stair = { c: '#ab9d87', r: .9 }, ramp = { c: '#b9ab94', r: .88 }, floor = { c: '#9b9186', r: .8, finish: FINISH.slabs }, soil = { c: '#54663a', r: 1, finish: FINISH.meadow }, grass = { c: '#5d7a35', r: 1, finish: FINISH.meadow };
-const water = { c: '#2f4a4c', r: .03, m: .55 }, falls = ['#8fa5a8', '#a7babc', '#c3d0d0', '#7c9396'].map((c) => ({ c, r: .12, m: .15 })), steel = { c: '#d9dbd8', r: .45, m: .3 }, bar = { c: '#3a3632', r: .5, m: .4 }, lamp = { c: '#ffe2b0', r: .5, glow: .5 }, dome = { c: '#8fa39d', r: .05 };
+const water = { water: true, c: '#2f4a4c', r: .03, m: .55 }, falls = ['#8fa5a8', '#a7babc', '#c3d0d0', '#7c9396'].map((c) => ({ c, r: .12, m: .15 })), steel = { c: '#d9dbd8', r: .45, m: .3 }, bar = { c: '#3a3632', r: .5, m: .4 }, lamp = { c: '#ffe2b0', r: .5, glow: .5 }, dome = { c: '#8fa39d', r: .05 };
 const panes = [{ c: '#332c22', r: .08, m: .5, glow: 1.7 }, { c: '#23292b', r: .06, m: .5 }, { c: '#2b3335', r: .06, m: .5 }], rink = [{ c: '#3d3529', r: .08, m: .4, glow: 1.7 }, { c: '#3a3d3c', r: .08, m: .4 }];
 
 // plan: u runs south-east towards Howe Street, v north-east towards the Art Gallery, from the middle of its dome

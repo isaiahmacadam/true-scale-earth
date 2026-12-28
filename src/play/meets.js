@@ -4,6 +4,7 @@
 // Whatever drives or walks towards it makes it rise in time, as a drone that looks around does. Leaves only slow it down, and the wires
 // of the buses let it through: nobody could steer between them. All positions in metres, x east, y north, z up.
 import { CAR_LENGTH, CAR_SIZE, CAR_TOP, carKind, isParked } from '../world/cars.js';
+import { radius, leader } from './trunks.js';
 import { SHAPES, VARIANTS } from '../world/trees.js';
 import { running } from '../world/railcar.js';
 import { LOW, topAt } from './rider.js';
@@ -13,7 +14,7 @@ const HIGH = 75;                                           // m above the ground
 const CAR = .8, POST = .5, BODY = .8;                      // m that it stays away from cars and other boxes, from trunks and posts, and from people
 const AHEAD = 1.4, OVER = .3;                              // s that it looks ahead for what drives towards it, and m that it then passes above
 // What else stands in the street, or higher than a rider needs to know: kind of object -> half its depth, half its width, its height, and how far its middle lies ahead and to the left of its place
-const MORE = { 0: [.32, .85, .91], 3: [.95, 2.05, 2.57, .15], 4: [.05, .4, .91], 5: [.6, 2.8, 1.9, 0, -.55], 7: [.08, .08, .97], 8: [.13, .13, 8.6], 9: [.16, .16, 10.5], 10: [.14, .14, 6.3], 11: [.13, .13, 8.6], 13: [.2, .2, .96], 14: [.5, .5, 1.66], 15: [.05, .36, 2.78], 29: [.35, .9, .97], 31: [1.6, .37, .7], 32: [2.4, .35, .66], 33: [3.3, .33, .62], 34: [.5, .4, .62], 35: [.85, .8, 1.09], 36: [1.3, 1.2, 1.85], 37: [.8, .7, 1.26], 38: [.2, .2, 8.5], 39: [.3, .3, 7.3], 40: [.15, .15, 7.9], 41: [.28, 1.1, 1.04], 42: [.08, .1, 3.1], 43: [.35, .9, .85], 45: [.1, .1, 4.8], 46: [.12, .12, 1.01] };
+const MORE = { 0: [.27, 1.22, .79], 3: [.95, 2.05, 2.57, .15], 4: [.05, .4, .91], 5: [.6, 2.8, 1.9, 0, -.55], 7: [.08, .08, .97], 8: [.13, .13, 8.6], 9: [.16, .16, 10.5], 10: [.14, .14, 6.3], 11: [.13, .13, 8.6], 13: [.2, .2, .96], 14: [.5, .5, 1.66], 15: [.05, .36, 2.78], 29: [.35, .9, .85], 31: [1.6, .37, .7], 32: [2.4, .35, .66], 33: [3.3, .33, .62], 34: [.5, .4, .62], 35: [.85, .8, 1.09], 36: [1.3, 1.2, 1.85], 37: [.8, .7, 1.26], 38: [.2, .2, 8.5], 39: [.3, .3, 7.3], 40: [.15, .15, 7.9], 41: [.28, 1.1, 1.04], 42: [.08, .1, 3.1], 43: [.35, .9, .85], 45: [.1, .1, 4.8], 46: [.12, .12, 1.01] };
 // How high a car stays towards its rear and its front, as part of its height, per kind (see CAR_KINDS): topAt() slopes down at both ends, but a van is tall to its back
 const REAR = [.87, .97, 1, 1, 1, .77, .85, 1, .87], NOSE = [0, 0, 0, .8, 1, 0, 0, 1, 0], ROOF = { 4: .25, 8: .18 };      // ROOF: m that stand on top of a bus, and the sign of a taxi
 const TRAIN = [8.25, 1.35, 3.6];                           // half the length and half the width of a train car, and its height above the rails
@@ -39,13 +40,13 @@ export class Meets {
   // once a picture, before it flies. f: the drone. Boats get their shape and move on with tide(): the player, who else asks for it, stands still meanwhile
   look(f, dt) {
     this.g.city.decks?.tide?.(); const { x, y, z } = f, high = f.high() > HIGH; this.go = high ? [] : this.moving(x, y, z); if (Math.hypot(f.v[0], f.v[1]) < 16) this.skins?.update(x, y, z, dt); else this.skins?.shelves?.update(x, y, z);      // a landmark takes a moment to be built a second time: not while it races past
-    if (high) { this.still = this.leaves = []; this.at = null; return; } if (this.at && (this.wait -= dt) > 0 && Math.hypot(x - this.at[0], y - this.at[1]) < MOVED) return; this.wait = SOON; this.at = [x, y]; this.stand(x, y);
+    if (high) { this.still = this.leaves = []; this.at = null; return; } if (this.at && this.version === this.g.city.version && (this.wait -= dt) > 0 && Math.hypot(x - this.at[0], y - this.at[1]) < MOVED) return; this.version = this.g.city.version; this.wait = SOON; this.at = [x, y]; this.stand(x, y);
   }
   stand(x, y) {
     const { city } = this.g, still = this.still = [], leaves = this.leaves = [], near = (l, i, r = AROUND) => Math.abs(l[i] - x) < r && Math.abs(l[i + 1] - y) < r; for (const t of city.near(x, y, AROUND)) {
-      for (let i = 0, o = t.objs || []; i < o.length; i += 5) { if (!near(o, i)) continue; const k = MORE[o[i + 4]] || LOW[o[i + 4]]; if (!k) continue; const [l, w, h, u = 0, v = 0] = k, a = o[i + 3], c = cos(a), s = sin(a); still.push(l === w ? post(o[i], o[i + 1], o[i + 2], l, h) : box(o[i] + c * u - s * v, o[i + 1] + s * u + c * v, o[i + 2], a, l, w, h, l * w > .5 ? CAR : POST)); }
+      for (let i = 0, o = t.objs || []; i < o.length; i += 5) { if (!near(o, i)) continue; const k = MORE[o[i + 4]] || LOW[o[i + 4]]; if (!k) continue; const [l, half, h, u = 0, v = 0] = k, w = half * Math.abs(t.scales?.[i / 5] ?? 1), a = o[i + 3], c = cos(a), s = sin(a); still.push(l === w ? post(o[i], o[i + 1], o[i + 2], l, h) : box(o[i] + c * u - s * v, o[i + 1] + s * u + c * v, o[i + 2], a, l, w, h, l * w > .5 ? CAR : POST)); }
       for (let i = 0, o = t.cars || []; i < o.length; i += 5) if (near(o, i) && isParked(o[i + 4], city.parked ?? 1)) { const k = carKind(o[i + 4]); still.push(vehicle(k, o[i], o[i + 1], o[i + 2], o[i + 3], t.tilt?.[i / 5])); }
-      for (let i = 0, o = t.trees || []; i < o.length; i += 6) { if (!near(o, i)) continue; const [, , z, h, r, k] = o.slice(i, i + 6), S = SHAPES[VARIANTS[this.g.trees?.variant?.(o[i], o[i + 1], k, h / r) ?? 0][0]]; still.push(post(o[i], o[i + 1], z, clamp(h * .016, .08, .55), h * .7, .4)); leaves.push([o[i], o[i + 1], z + h * (S.base + 1) / 2, r * .9, h * (1 - S.base) / 2 * .95]); }
+      for (let i = 0, o = t.trees || []; i < o.length; i += 6) { if (!near(o, i) || (!city.trees?.every && o[i + 5] & 64)) continue; const [, , z, h, r, k] = o.slice(i, i + 6), S = SHAPES[VARIANTS[this.g.trees?.variant?.(o[i], o[i + 1], k, h / r) ?? 0][0]]; const w = radius(h, r, k); if (w) still.push(post(o[i], o[i + 1], z, w, leader(h, r, k), .4)); leaves.push([o[i], o[i + 1], z + h * (S.base + 1) / 2, r * .9, h * (1 - S.base) / 2 * .95]); }
     }
   }
   moving(x, y, z) {

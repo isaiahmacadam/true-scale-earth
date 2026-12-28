@@ -63,12 +63,13 @@ export class Pieces extends THREE.Mesh {
     texture.dispose(); texture.image = { data, width, height }; texture.needsUpdate = true;
     return this.ink.get(block)?.strokes;
   }
-  room(n) { if (!(this._multiDrawStarts?.length >= n)) { this._multiDrawStarts = new Int32Array(n + 32); this._multiDrawCounts = new Int32Array(n + 32); } }
+  room(n) { n *= 2; if (!(this._multiDrawStarts?.length >= n)) { this._multiDrawStarts = new Int32Array(n + 32); this._multiDrawCounts = new Int32Array(n + 32); } }      // two stretches at most for each piece
+  // The inner sides and tops of parapets are a stretch of their own (`edge`): nobody sees them from below the lowest of these roofs (`lid`, m), so a street costs nothing. They throw no shadow, the wall outside does.
   // which pieces to draw for this camera. A piece may have a simpler version of itself (`less`): it does where the eye looks flat along it from afar
   pick(camera, wanted) {
     frustum.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth); V.setFromMatrixPosition(camera.matrixWorld); let n = 0;
     for (const p of this.pieces) { p.now = p.visible && frustum.intersectsBox(p.box) && (!wanted || wanted(p)); if (p.now) p.away = p.box.distanceToPoint(V); } this.pieces.sort((a, b) => a.away - b.away);
-    for (const p of this.pieces) if (p.now) { const q = p.less && p.away > LONG && V.y - p.box.min.y < p.away * LOW ? p.less : p; this._multiDrawStarts[n] = q.from * this.Num.BYTES_PER_ELEMENT; this._multiDrawCounts[n++] = q.count; } this._multiDrawCount = n;
+    for (const p of this.pieces) if (p.now) { const q = p.less && p.away > LONG && V.y - p.box.min.y < p.away * LOW ? p.less : p; this._multiDrawStarts[n] = q.from * this.Num.BYTES_PER_ELEMENT; this._multiDrawCounts[n++] = q.count; if (p.edge && !wanted && V.y > p.lid && p.away < this.rim) { this._multiDrawStarts[n] = p.edge.from * this.Num.BYTES_PER_ELEMENT; this._multiDrawCounts[n++] = p.edge.count; } } this._multiDrawCount = n;
   }
   onBeforeRender(r, s, camera) { this.pick(camera); }
   onBeforeShadow(r, o, camera, light) { this.pick(light, (p) => shadesBox(p.box, camera, light)); }
@@ -77,10 +78,10 @@ export class Pieces extends THREE.Mesh {
 // One set of buffers and the mesh that draws from them. `like` is one piece's arrays, `attrs` as in Batch.
 // whole: the corner numbers are kept here as well, and sent as a whole when some of them have changed: see core/numbers.js. As long as the shelf changes now and then, or for good (`keep`).
 class Shelf extends Pieces {
-  constructor(gl, attrs, like, mat, corners, numbers, { whole, keep } = {}) {
+  constructor(gl, attrs, like, mat, corners, numbers, { whole, keep, rim } = {}) {
     super(new THREE.BufferGeometry(), mat, new Float32Array(Math.ceil(corners / BLOCK) * 4)); this.gl = gl; this.corners = new Stretches(corners); this.numbers = new Stretches(numbers); this.frustumCulled = false;
     for (const [k, src, n, norm] of attrs) this.geometry.setAttribute(k, this.buffer(like[src].constructor.name, n, corners, norm)); this.geometry.attributes.position = this.geometry.attributes.normal = this.geometry.attributes.place; this.Num = corners > ROOM ? Uint32Array : Uint16Array; this.geometry.setIndex(this.buffer(this.Num.name, 1, numbers, false, gl.ELEMENT_ARRAY_BUFFER));
-    this.whole = whole; this.keep = keep; this.own = whole ? new this.Num(numbers) : null; this.fresh = false; this.last = 0;
+    this.whole = whole; this.keep = keep; this.rim = rim; this.own = whole ? new this.Num(numbers) : null; this.fresh = false; this.last = 0;
   }
   // Three.js remembers what it has connected, so its connections are set aside while ours are made.
   apart(target, b, work) { const { gl } = this, was = gl.getParameter(gl.VERTEX_ARRAY_BINDING), old = gl.getParameter(gl.ARRAY_BUFFER_BINDING); gl.bindVertexArray(null); gl.bindBuffer(target, b); work(gl); gl.bindBuffer(target, null); gl.bindBuffer(gl.ARRAY_BUFFER, old); gl.bindVertexArray(was); }
@@ -105,20 +106,21 @@ export const boxAt = (s, at, x, y) => new THREE.Box3(new THREE.Vector3(s[at] + x
 // `attrs` lists [name in the shader, name in the data, numbers per corner, whether they are shares of one]; one of them is `place`.
 // `room` is how many corners a buffer holds, `each` how many numbers there usually are for each of them,
 // `keep` whether its pieces come and go all the time, `whole` whether this is one of Apple's devices, see Shelf,
+// `rim` from how many metres on the edge of a flat roof is less than a dot wide, see rims() in city/flats.js,
 // `reach` how many metres apart two neighbours in a buffer may lie, unless a quarter of it is still free: a small gap is not worth a tile from the other side of the city.
 export class Batch {
-  constructor(gl, scene, attrs, mat, { cast = false, order = 0, room = ROOM, each = 3, reach = Infinity, keep = false, whole = APPLE } = {}) { Object.assign(this, { gl, scene, attrs, mat, cast, order, room, each, reach, keep, whole }); this.shelves = []; this.sum = this.ever = 0; }
+  constructor(gl, scene, attrs, mat, { cast = false, order = 0, room = ROOM, each = 3, reach = Infinity, keep = false, whole = APPLE, rim = 450 } = {}) { Object.assign(this, { gl, scene, attrs, mat, cast, order, room, each, reach, keep, whole, rim }); this.shelves = []; this.sum = this.ever = 0; }
   // The buffers, first the one that holds the piece nearest to this box: neighbours are seen together, and throw their shadows together
   near(box) { const x = box.min.x + box.max.x, z = box.min.z + box.max.z, far = (s) => { let d = Infinity; for (const { box: b } of s.pieces) d = Math.min(d, Math.hypot(b.min.x + b.max.x - x, b.min.z + b.max.z - z) / 2); return d; }; return this.shelves.map((s) => [far(s), s]).filter(([d, s]) => d <= this.reach || s.corners.left() > s.corners.size / 4).sort(([a], [b]) => (a > this.reach) - (b > this.reach) || a - b).map(([, s]) => s); }
   // Adds the tucked shape `d`, which stands at x, y. What comes back can be hidden (visible) and taken out again (remove). An empty shelf is given up.
   // `rest` is how many more are still to come: for the last ones no whole buffer is opened.
   add(d, x, y, rest = Infinity) {
-    const n = d.place.length / 4, k = d.idx.length, m = k + (d.mid?.length || 0), box = boxAt(d.span, 0, x, y);
+    const n = d.place.length / 4, k = d.idx.length, h = k + (d.mid?.length || 0), m = h + (d.edge?.length || 0), box = boxAt(d.span, 0, x, y);
     let shelf, at = -1, from = -1; for (shelf of this.near(box)) { at = shelf.corners.take(n); if (at < 0) continue; from = shelf.numbers.take(m); if (from >= 0) break; shelf.corners.give(at, n); at = -1; }
     this.sum += n; this.ever++; const room = Math.max(n, Math.min(this.room, Math.ceil((n + rest * this.sum / this.ever) / BLOCK) * BLOCK));
     if (at < 0) { shelf = new Shelf(this.gl, this.attrs, d, this.mat, room, Math.max(Math.ceil(room * this.each), m), this); shelf.castShadow = this.cast; shelf.receiveShadow = true; shelf.renderOrder = this.order; this.scene.add(shelf); this.shelves.push(shelf); at = shelf.corners.take(n); from = shelf.numbers.take(m); }
     for (const [k, src] of this.attrs) shelf.fill(shelf.geometry.attributes[k], at, d[src]); for (let i = 0; i < d.table.length; i += 4) shelf.table.set([d.table[i] + x, d.table[i + 1], d.table[i + 2] - y, d.table[i + 3]], at / BLOCK * 4 + i); shelf._matricesTexture.needsUpdate = true;
-    const idx = new shelf.Num(m); for (let i = 0; i < m; i++) idx[i] = (i < k ? d.idx[i] : d.mid[i - k]) + at; shelf.number(from, idx);
-    const p = { box, from, markings: (data) => shelf.markings(at / BLOCK, n / BLOCK, x, y, data), count: k, less: m > k ? { from: from + k, count: m - k } : null, visible: true, away: 0, remove: () => { shelf.pieces = shelf.pieces.filter((q) => q !== p); shelf.corners.give(at, n); shelf.numbers.give(from, m); if (!shelf.pieces.length && this.shelves.includes(shelf)) { this.shelves = this.shelves.filter((q) => q !== shelf); this.scene.remove(shelf); shelf.drop(); } } }; shelf.pieces.push(p); shelf.room(shelf.pieces.length); return p;
+    const idx = new shelf.Num(m); for (let i = 0; i < m; i++) idx[i] = (i < k ? d.idx[i] : i < h ? d.mid[i - k] : d.edge[i - h]) + at; shelf.number(from, idx);
+    const p = { box, from, markings: (data) => shelf.markings(at / BLOCK, n / BLOCK, x, y, data), count: k, less: h > k ? { from: from + k, count: h - k } : null, edge: m > h ? { from: from + h, count: m - h } : null, lid: d.lid, visible: true, away: 0, remove: () => { shelf.pieces = shelf.pieces.filter((q) => q !== p); shelf.corners.give(at, n); shelf.numbers.give(from, m); if (!shelf.pieces.length && this.shelves.includes(shelf)) { this.shelves = this.shelves.filter((q) => q !== shelf); this.scene.remove(shelf); shelf.drop(); } } }; shelf.pieces.push(p); shelf.room(shelf.pieces.length); return p;
   }
 }

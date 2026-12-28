@@ -44,6 +44,13 @@ def fix(r):
     return next((q for q in reversed(fixes()) if r["name"] == q["street"] and bool(r["ow"]) == q["oneway"] and r["g"].distance(Point(q["at"])) < q.get("reach", 3)), None)
 
 
+def trim_decks(deck):
+    """Where a parapet has been located, the asphalt ends in the wall, not over the path below."""
+    for q in fixes():
+        if "trim" in q: deck = deck.difference(Polygon(q["trim"]))
+    return deck
+
+
 def to_docks():
     """Roadway up to the old loading docks (cities/<city>/docks.json): there the asphalt ends at the platform, without a curb. It reaches a little under the platform, so that no slit is left."""
     f = ROOT / "cities" / CITY / "docks.json"; out = []
@@ -197,7 +204,7 @@ def straighten(streets):
     the lanes they come from. Where only the number of lanes changes, both pieces give way a little."""
     ends = {}; done = set()
     for i, r in enumerate(streets):
-        r.pop("shift", None); r.pop("way", None); r.pop("mid", None); r["_s"] = []
+        r.pop("taper", None); r.pop("shift", None); r.pop("way", None); r.pop("mid", None); r["_s"] = []
         for k, c in ((0, r["g"].coords[0]), (1, r["g"].coords[-1])): ends.setdefault((round(c[0], 1), round(c[1], 1)), []).append((i, k))
     def away(i, k): g = streets[i]["g"]; return heading(g, 0, min(12, g.length)) if k == 0 else heading(g, g.length, min(12, g.length)) + math.pi
     def span(i, k):                                     # lanes that lead away from this end and lanes that lead here, seen looking away from it
@@ -236,8 +243,27 @@ def straighten(streets):
             if a == b or streets[a]["ow"] != streets[b]["ow"] or math.cos(away(a, ka) - away(b, kb)) > -.85: continue
             la, lb = streets[a]["lay"], streets[b]["lay"]; same = 1 if ka != kb else -1; ref = lambda l: l["x0"] if streets[a]["ow"] else (l["cl"] + l["cr"]) / 2
             pa, pb = ref(la) * (1 if ka == 0 else -1), -ref(lb) * (1 if kb == 0 else -1); gap = pb - pa      # both seen looking away along a
-            if .1 < abs(gap) < 5:
-                for i, k, by in ((a, ka, gap / 2), (b, kb, gap / 2)): L = min(26, streets[i]["g"].length * .6); shift(i, k, by, [(0, 1.), (L * .3, .78), (L * .7, .22), (L, 0.)])
+            deck = bool(streets[a].get("deck")) != bool(streets[b].get("deck"))
+            # One-way carriageways share their left edge. If the lane counts agree, match
+            # each divider to the deck too, even where the left edges already coincide.
+            taper = deck and streets[a]["ow"] and ka != kb and streets[a]["nf"] == streets[b]["nf"] > 1 and abs(la["lw"] - lb["lw"]) > .01
+            if .1 < abs(gap) < 5 or taper and abs(gap) <= .1:
+                # A deck has fixed edges. Sharing a change of shoulder width with it can push the
+                # lane into a parapet, where decking.painted cuts it off. Let the approach taper.
+                fixed = deck
+                if fixed:
+                    approach, end = (b, kb) if streets[a].get("deck") else (a, ka)
+                    r = streets[approach]; by = -gap if end else gap
+                    fixed = r["lay"]["x0"] + by >= -r["wl"] and r["lay"]["x1"] + by <= r["w"]
+                    if taper:
+                        width = (la if approach == b else lb)["lw"]
+                        fixed &= r["lay"]["x0"] + by + r["nf"] * width <= r["w"]
+                        if fixed: r.setdefault("taper", {})[end] = width - r["lay"]["lw"]
+                        elif abs(gap) <= .1: continue
+                for i, k in here:
+                    if fixed and streets[i].get("deck"): continue
+                    L = min(26, streets[i]["g"].length * (1. if fixed else .6))
+                    shift(i, k, gap if fixed else gap / 2, [(0, 1.), (L * .3, .78), (L * .7, .22), (L, 0.)])
     for r in streets:
         q = r.pop("_s")
         if not q: continue
@@ -295,6 +321,63 @@ def level(a, b, A, B):
     m = A.intersection(B); return any(math.dist(e[:2], f[:2]) < .5 and m.distance(Point(e)) < 30 for e in (a["g"].coords[0], a["g"].coords[-1]) for f in (b["g"].coords[0], b["g"].coords[-1]))
 
 
+def tile_marks(marks, tile):
+    """Cut a dashed bridge line before a tile boundary can restart its pattern.
+    Keep the dash kind for square ends. A piece is at most one painted length."""
+    for kind, coords in marks:
+        g = LineString(coords)
+        if kind in (16 + DASH, 16 + YDASH) and len({tile(x, y) for x, y in coords}) > 1:
+            for _, dash in strokes(kind, g): yield kind, dash
+        else: yield kind, g
+
+
+def strokes(kind, g):
+    """Only for a line being cut. Keep the worker's original dash phase as individual solid runs."""
+    if kind & 15 not in (DASH, YDASH):
+        yield kind, g
+        return
+    solid = (kind & 16) + (WHITE if kind & 15 == DASH else YELLOW)
+    if kind in (16 + DASH, 16 + YDASH):
+        for start in range(0, math.ceil(g.length), 9):
+            yield solid, shapely.ops.substring(g, start, min(start + 3, g.length))
+        return
+    at = 0.
+    start = None
+    for a, b in zip(g.coords, list(g.coords)[1:]):
+        length = math.dist(a, b)
+        n = math.ceil(length / 1.5)
+        for _ in range(n):
+            if at % 9 < 3:
+                if start is None: start = at
+            elif start is not None:
+                yield solid, shapely.ops.substring(g, start, at)
+                start = None
+            at += length / n
+    if start is not None: yield solid, shapely.ops.substring(g, start, g.length)
+
+
+def clip_strokes(kind, g, hidden):
+    """The caller supplies the exclusion area including half the stripe and room for rounding."""
+    for k, run in strokes(kind, g):
+        for q in shapely.get_parts(run.difference(hidden)):
+            if q.geom_type == "LineString" and q.length > .3:
+                yield k, np.round(q.coords, 2).tolist()
+
+
+def crosswalk(l, style):
+    """Mark one straight crossing leg, within the gap reserved in paint()."""
+    a, b = np.array(l.coords[0]), np.array(l.coords[-1])
+    u = (b - a) / l.length
+    v = np.array([-u[1], u[0]])
+    if style == "zebra":
+        for t in np.arange(.5, l.length - .4, 1.2):
+            p = a + u * t
+            yield BAR, np.round([p - v * 1.5, p + v * 1.5], 2).tolist()
+    elif style in ("pair", "signal"):
+        for x in (1.45, -1.45):
+            yield CROSS, np.round([a + v * x + u * .3, b + v * x - u * .3], 2).tolist()
+
+
 def paint(streets, crossings, signals, stops, others=()):
     """All painted lines as (kind, points). `others` are areas that lines must stay out of."""
     bodies = [body(r) for r in streets]; btree = STRtree(bodies); marks = []; cz = [c.buffer(2.4, cap_style="flat") for c in crossings]; ct = STRtree(cz); sg, sp = STRtree(signals), STRtree(stops)
@@ -335,9 +418,20 @@ def paint(streets, crossings, signals, stops, others=()):
                 m = g.interpolate(min(max(at + way * 8, 0), L)); near = [streets[j] for j in cross if bodies[j].distance(m) < 7]; walk = len(ct.query(m, "dwithin", 7)) > 0; stopped = False
                 if (near or walk) and 0 < at + way * .5 < L + .5: stopped = len(sg.query(m, "dwithin", 26)) > 0 or any(RANK[o["cls"]] > RANK[r["cls"]] and RANK[r["cls"]] < 3 for o in near) or bool(near) and len(sp.query(g.interpolate(at), "dwithin", 11)) > 0
                 ends.append(stopped)
-            def along(x, d0, d1):
+            def along(x, d0, d1, divider=0):
                 q = shapely.ops.substring(g, d0, d1); past = r.get("past", (0, 0)); past = (past[0] if d0 < .1 else 0, past[1] if d1 > L - .1 else 0)
                 if dk and max(past) > 0 and d1 - d0 > 1: q = spans.onward(dict(past=past), q)      # lines on a bridge run up to the joint where its deck ends
+                if divider and r.get("taper") and d1 - d0 > 1:
+                    # Use the mapped normal, not the normal of the shifted line: the
+                    # latter would move the end of the stripe along the road as well.
+                    out = []
+                    for c in q.coords:
+                        d = r["g"].project(Point(c)); h = heading(r["g"], d)
+                        length = r["g"].length
+                        change = sum(by * np.interp((length - d if end else d) / min(26, length), [0, .3, .7, 1], [1, .78, .22, 0]) for end, by in r["taper"].items())
+                        offset = x + divider * change
+                        out.append((c[0] + math.sin(h) * offset, c[1] - math.cos(h) * offset))
+                    return LineString(out)
                 return q.offset_curve(-x) if d1 - d0 > 1 and abs(x) > .02 else q
             hold = [min(18, (e - s) / 3) if ends[0] else 0, min(18, (e - s) / 3) if ends[1] else 0]
             if drawn:
@@ -347,7 +441,7 @@ def paint(streets, crossings, signals, stops, others=()):
                         if big or r["nc"] or r["nf"] + r["nb"] > 2: put(YELLOW, along(x - .13, s, e)); put(YELLOW, along(x + .13, s, e))
                         else: put(YDASH, along(x, s, e))
                 for k in range(1, r["nb"]): x = lay["x0"] + k * lay["lw"]; put(DASH, along(x, s + hold[1], e)); hold[1] and put(WHITE, along(x, s, s + hold[1]))
-                for k in range(1, r["nf"]): x = lay["cr"] + k * lay["lw"]; put(DASH, along(x, s, e - hold[0])); hold[0] and put(WHITE, along(x, e - hold[0], e))
+                for k in range(1, r["nf"]): x = lay["cr"] + k * lay["lw"]; put(DASH, along(x, s, e - hold[0], k)); hold[0] and put(WHITE, along(x, e - hold[0], e, k))
             if r.get("mid") and s < r["mid"] - 3:         # the halves of a divided street still touch here
                 for x in (-.13, .13): put(YELLOW, along(lay["x0"] + x, s, min(e, r["mid"])))
             if dk and not r["link"]:

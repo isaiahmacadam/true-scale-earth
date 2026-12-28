@@ -26,3 +26,11 @@ test('a raised box shows its underside from below and its roof from above, with 
     assert.ok(Math.abs(area - (y < 20 ? -36 : 36)) < .001, 'the visible side covers the entire horizontal face');
   }
 });
+
+test('a row of distant houses can miss the picture even when its sphere reaches it, and comes back on turning', () => {
+  const boxes = { at: [0, 0, 0, 0], dim: [2, 3, 2, 0], sty: [0, 0, 0, 0], tint: [0, 0, 0, 0], lid: [0, 0, 0, 0] };
+  const m = new Boxes(new THREE.Scene()).mesh([10, 110].map((y) => ({ boxes, at: [30, y] })));
+  const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, .1, 150);
+  const count = () => { camera.updateMatrixWorld(); m.onBeforeRender(null, null, camera, m.geometry); return m.geometry.instanceCount; };
+  assert.equal(count(), 0); camera.position.x = 30; assert.equal(count(), 2);
+});
