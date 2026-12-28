@@ -4,7 +4,7 @@
 // stance and wings, and the skin its colours. A second shape with far fewer corners stands in from a few metres away, a third for what is high in the air, and on phones for what is far away.
 // 3D made with: Claude Opus 5.6. Own design from the lengths, wingspans and colours in cities/vancouver/wildlife.json.
 import { LandBirds } from '../life/landbirds.js';
-import { bodyMaterial } from './diver.js';
+import { bodyMaterial } from './diver.js'; import { Aloft } from './past.js';
 import { Kit } from './kit.js';
 import { NOISE, SIDES, TURN, blade, flip, ring, solid, zone } from './animals.js';
 import { Pool } from './scatter.js';
@@ -34,7 +34,7 @@ export function shape(fine) {
 // tone: kind + 8 times its coat; on the ground how far it bends down to peck, in the air how it leans; turn of the head; wings: 0 and up
 // is the beat of open wings, below 0 is folded, -1 less the step of the legs
 export const LAND = {
-  key: 'land', pars: TURN,
+  key: 'land', pars: TURN, reach: [.58, .55, .46, .51, .45, .68],      // m from the middle to the furthest tip over a whole wingbeat, times its size, for each kind. tests/past.test.js measures it
   move: `const vec4 F_[6] = ${vec(FORM)}, B_[6] = ${vec(BUILD)}; int sp_ = int(mod(tone.x + .1, 8.)), zn_ = int(color.r + .5); vec4 f_ = F_[sp_], g_ = B_[sp_]; float open_ = step(0., tone.w), side_ = sign(position.z), x_ = position.x, h_ = smoothstep(.055, .125, x_);
     if (zn_ == 5) { float ph_ = -tone.w - 1.; if (sp_ != 4) ph_ += side_ > 0. ? 3.1416 : 0.; float on_ = step(.001, abs(tone.w + 1.)); vec2 c_ = vec2(-.004, 0.); transformed.y *= f_.z / .095; transformed.xy = c_ + turn_(sin(ph_) * .5 * on_) * (transformed.xy - c_); transformed.y += f_.z + max(cos(ph_), 0.) * .012 * on_; if (open_ > .5) transformed = vec3(-.02, 0., 0.); }
     else {
@@ -75,14 +75,14 @@ export function speck() {
   for (const s of SIDES) k.loft(flip(blade([[.040, .012, .035, .135, .012], [.060, .012, .250, .130, .007], [-.034, .012, .455, .018, .002]], [1, 0, 0], [0, 1, 0], 3), s), zone(6), { closed: true }); return k.build();
 }
 export class Birds {
-  constructor(scene, waters, place, man) { this.life = new LandBirds(waters, place, man); const m = bodyMaterial(LAND); this.near = new Pool(scene, shape(true), m, 30); this.far = new Pool(scene, shape(false), m, 80, { cast: false }); this.sky = new Pool(scene, speck(), m, 270, { cast: false }); }
+  constructor(scene, waters, place, man) { this.life = new LandBirds(waters, place, man); const m = bodyMaterial(LAND); this.near = new Pool(scene, shape(true), m, 30); this.far = new Pool(scene, shape(false), m, 80, { cast: false }); this.sky = new Pool(scene, speck(), m, 270, { cast: false }); this.up = new Aloft(); }
   // eye: where the camera is, and fx, fy the direction it looks in; q: how far to draw on this device, 1 is everything
   update(dt, me, eye, when, q = 1) {
-    const L = this.life, small = q < .6; L.max = small ? 12 : 40; for (const s of L.sky) s.max = s === L.crows ? small ? 34 : 70 : small ? 60 : 170; if (dt) L.update(dt, me, when); this.near.begin(); this.far.begin(); this.sky.begin(); let fine = small ? 1 : 30;
+    const L = this.life, small = q < .6; L.max = small ? 12 : 40; for (const s of L.sky) s.max = s === L.crows ? small ? 34 : 70 : small ? 60 : 170; if (dt) L.update(dt, me, when); this.near.begin(); this.far.begin(); this.sky.begin(); this.up.begin(); let fine = small ? 1 : 30;
     // far away in the sky a bird is drawn a little larger than it is: narrower than a dot of the screen, a flock would flicker or vanish
     const one = (b) => {
       const x = b.x - eye.x, y = b.y - eye.y, d = hypot3(x, y, b.z - eye.z), up = b.flap !== null; if (d > (up ? 470 : REACH[b.sp] * q) || (d > 6 && eye.fx !== undefined && x * eye.fx + y * eye.fy < d * SIDE)) return; let k = SIZE[b.sp] * b.size; if (up) k *= Math.min(2.4, Math.max(1, d * SEEN / (.92 * k))); const t = b.sp + 8 * b.look;
-      const how = up ? [t, b.bank, 0, b.flap] : [t, b.peck, b.yaw, b.v > .02 ? -1 - b.step % 6.2832 : -1], z = b.z + (b.hop || 0); (d < NEAR * q && fine-- > 0 ? this.near : (up ? d > 45 * q : small && d > 22) ? this.sky : this.far).put(b.x, b.y, z, b.a, k, k, k, how, up ? b.pitch : 0, !small && d < SHADOW);
+      if (up) this.up.put(b.x, b.y, b.z + (b.hop || 0), LAND.reach[b.sp] * k); const how = up ? [t, b.bank, 0, b.flap] : [t, b.peck, b.yaw, b.v > .02 ? -1 - b.step % 6.2832 : -1], z = b.z + (b.hop || 0); (d < NEAR * q && fine-- > 0 ? this.near : (up ? d > 45 * q : small && d > 22) ? this.sky : this.far).put(b.x, b.y, z, b.a, k, k, k, how, up ? b.pitch : 0, !small && d < SHADOW);
     };
     for (const f of L.flocks) for (const b of f.birds) one(b); for (const s of L.sky) for (const b of s.list) one(b); this.near.end(); this.far.end(); this.sky.end();
   }

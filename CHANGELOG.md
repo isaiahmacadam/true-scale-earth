@@ -4,6 +4,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- Birds that fly over the water no longer leave flickering flecks in it.
 - Nobody sits in the helicopter and the seaplane any more: you are the pilot. Through the glass you see the controls, the seats and a headset on its hook.
 - Wooden balcony ceilings no longer stick out through the panels of the scooped tower on Alberni Street.
 - On a small laptop the settings fit the window, and Time and weather needs less scrolling.

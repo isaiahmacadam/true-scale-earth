@@ -7,7 +7,9 @@ import { GullBody } from './gull.js';
 import { Footing, gullMaterial, gullShade } from './gullskin.js';
 import { Kit, kitMaterial } from './kit.js';
 import { Pool } from './scatter.js';
+import { Aloft } from './past.js';
 
+export const WINGS = .79;      // m from the middle of a gull to its furthest tip over a whole wingbeat, times its size. tests/past.test.js measures it
 const BROWN = 'if (tone.w > 1.5) vTone = vec3(.42, .34, .27);';      // a young one, seen from far away
 const WHITE = { c: '#e6e6e3', r: .8 }, GREY = { c: '#70777e', r: .8 }, TIP = { c: '#5f666d', r: .8 }, BILL = { c: '#d9a93a', r: .5 }, FOOT = { c: '#c98f8a', r: .7 }, EYE = { c: '#15120f', r: .3 };
 const ring = (x, y, w, h, n = 7) => Array.from({ length: n }, (_, j) => { const t = j / n * Math.PI * 2; return [x, y + Math.sin(t) * h, Math.cos(t) * w]; }), solid = { closed: true, caps: true };
@@ -48,8 +50,10 @@ export class View {
     // tone: turn of the head, whether it swims, how far its legs are apart in a step
     const head = 'float t_ = smoothstep(.235, .30, position.y) * tone.x; { vec2 p_ = transformed.xz - vec2(.16, 0.); transformed.xz = vec2(.16, 0.) + mat2(cos(t_), -sin(t_), sin(t_), cos(t_)) * p_; } if (position.y < .116) transformed.x += sign(position.z) * tone.z * (1. - position.y / .116); if (position.y < .11) transformed.y = mix(transformed.y, .11, tone.y); ' + BROWN;
     this.air = new Pool(scene, flying(), kitMaterial({ key: 'gullAir', vMain: wings }), 24); this.rest = new Pool(scene, resting(), kitMaterial({ key: 'gullRest', vMain: head }), 24);
-    this.reach = low ? 8 : 16; this.near = Array.from({ length: low ? 1 : 3 }, () => ({ body: new GullBody(scene, gullMaterial(this.winter), low ? 0 : 1), g: null, pose: {}, last: '' })); for (const n of this.near) n.body.m.customDepthMaterial = gullShade; this.footing = new Footing(scene, this.near.length); this.slope = [0, 0]; const { terrain, city } = parts; this.floor = (x, y, z) => Math.max(terrain.surface(x, y, z + .3), city.shore?.(x, y) ?? -1e9);
+    this.up = new Aloft(); this.reach = low ? 8 : 16; this.near = Array.from({ length: low ? 1 : 3 }, () => ({ body: new GullBody(scene, gullMaterial(this.winter), low ? 0 : 1), g: null, pose: {}, last: '' })); for (const n of this.near) n.body.m.customDepthMaterial = gullShade; this.footing = new Footing(scene, this.near.length); this.slope = [0, 0]; const { terrain, city } = parts; this.floor = (x, y, z) => Math.max(terrain.surface(x, y, z + .3), city.shore?.(x, y) ?? -1e9);
   }
+  // How high up is what a gull flies over, comes down on or has just left? Beyond the edge of a quay there is only water below it, so where it lands counts too, and a railing is no floor
+  low(g) { const f = this.floor(g.x, g.y, g.z), s = g.state === 'land' && g.spot; return Math.max(f < g.z ? f : -1e9, s && Math.hypot(s[0] - g.x, s[1] - g.y) < 2 ? s[2] : -1e9, g.state === 'rise' ? g.left ?? -1e9 : -1e9); }
   // The gulls nearest to the eye get a body with feathers, those that have one keep it a little longer, and the one you are (`mine`) comes first; what is behind the viewer waits
   choose(eye) {
     const l = []; for (const g of this.flock.list) { const x = g.x - eye.x, y = g.y - eye.y, d = Math.hypot(x, y, g.z - eye.z), has = this.near.some((n) => n.g === g), behind = eye.fx !== undefined && d > 2.5 && x * eye.fx + y * eye.fy < -.1 * d; g.far = d; if (d < this.reach + (has ? 2 : 0)) l.push([g.mine ? 0 : d - (has ? 1.5 : 0) + (behind ? 40 : 0) - (g.young ? 4 : 0), g]); }
@@ -57,17 +61,18 @@ export class View {
   }
   // dt 0: nothing lives on, it is only drawn again for a camera that moved, see play/photo.js
   update(dt, me, eye, sky) {
-    if (dt) this.flock.update(dt, me, sky); const m = sky.month ?? 6; this.winter.value = m > 8 || m < 4 ? 1 : 0; this.choose(eye); this.air.begin(); this.rest.begin(); this.footing.begin(); const first = !this.warm; this.warm = true;
+    if (dt) this.flock.update(dt, me, sky); const m = sky.month ?? 6; this.winter.value = m > 8 || m < 4 ? 1 : 0; this.choose(eye); this.air.begin(); this.rest.begin(); this.footing.begin(); this.up.begin(); const first = !this.warm; this.warm = true;
     for (const n of this.near) {
       // drawn once out of sight right at the start, so that nothing has to wait when the first one comes close
       const M = n.body.m, g = n.g; M.visible = !!g || first; if (!g) { if (first) { M.position.set(eye.x, eye.z, -eye.y); M.scale.setScalar(1e-5); } continue; }
       M.material.userData.young.value = g.young || 0; const o = poseOf(g, n.pose); let key = ''; for (const k in o) key += typeof o[k] === 'number' ? Math.round(o[k] * 2000) + ',' : ''; if (key !== n.last) { n.last = key; n.body.pose(o); } M.position.set(g.x, middle(g), -g.y); M.rotation.y = g.a; M.scale.setScalar(g.size);
-      const rests = onGround(g) || o.swim, floor = rests ? g.z : this.floor(g.x, g.y, g.z); if (g.z - floor < 1) { for (let q = 0; q < 2; q++) { const e = this.floor(g.x + (q ? 0 : .15), g.y + (q ? .15 : 0), g.z) - this.floor(g.x - (q ? 0 : .15), g.y - (q ? .15 : 0), g.z); this.slope[q] = o.swim || Math.abs(e) > .15 ? 0 : e / .3; } if (rests && g.tilt) { this.slope[0] = g.tilt[0]; this.slope[1] = g.tilt[1]; } this.footing.under(M, n.body.legs, floor, this.slope, o.swim, rests ? g.firm : 1); }
+      const rests = onGround(g) || o.swim; if (!rests) this.up.put(g.x, g.y, middle(g), WINGS * g.size, this.low(g)); const floor = rests ? g.z : this.floor(g.x, g.y, g.z); if (g.z - floor < 1) { for (let q = 0; q < 2; q++) { const e = this.floor(g.x + (q ? 0 : .15), g.y + (q ? .15 : 0), g.z) - this.floor(g.x - (q ? 0 : .15), g.y - (q ? .15 : 0), g.z); this.slope[q] = o.swim || Math.abs(e) > .15 ? 0 : e / .3; } if (rests && g.tilt) { this.slope[0] = g.tilt[0]; this.slope[1] = g.tilt[1]; } this.footing.under(M, n.body.legs, floor, this.slope, o.swim, rests ? g.firm : 1); }
     }
     for (const g of this.flock.list) {
       const d = g.far, k = g.size, close = d < 38; if (d > 260 || this.near.some((n) => n.g === g)) continue;
       const o = poseOf(g, this.far ||= {}); if (o.open < .5) { const step = Math.sin(o.stride * Math.PI * 2) * Math.max(Math.min(1, o.v / .25), o.patter) * .055; this.rest.put(g.x, g.y, middle(g) - .18 * k, g.a, k, k, k, [g.head || 0, o.swim, step, g.young ? 2 : 1], 0, close); continue; }
-      const p = o.power, b = Math.sin(o.beat * Math.PI * 2), lag = Math.sin(o.beat * Math.PI * 2 - 1.1); this.air.put(g.x, g.y, middle(g), g.a, k, k, k, [.13 * (1 - p) + p * (b * .62 + .12), -.30 * (1 - p) + p * lag * .55 - .06 * p, o.bank, g.young ? 2 : 1], o.pitch, close);
+      if (!onGround(g) && !o.swim) this.up.put(g.x, g.y, middle(g), WINGS * k, this.low(g)); const p = o.power, low = 1 - .75 * o.legs, under = (n) => (n < 0 ? n * low : n), b = under(Math.sin(o.beat * Math.PI * 2)), lag = under(Math.sin(o.beat * Math.PI * 2 - 1.1));      // with its legs out it beats less far down, as in gull.js
+      this.air.put(g.x, g.y, middle(g), g.a, k, k, k, [.13 * (1 - p) + p * (b * .62 + .12), -.30 * low * (1 - p) + p * lag * .55 - .06 * p, o.bank, g.young ? 2 : 1], o.pitch, close);
     }
     this.air.end(); this.rest.end(); this.footing.end();
   }

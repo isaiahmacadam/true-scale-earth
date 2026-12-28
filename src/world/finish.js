@@ -12,8 +12,8 @@ export const TOUCH = { low: { shade: 0, air: 0, glow: 0, grow: true }, medium: {
 
 const VERT = 'out vec2 v; void main(){ v = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }';
 export const DEPTH = `uniform sampler2D tDepth; uniform vec4 uLens; uniform vec2 uZ;
-// metres from the eye, straight ahead; huge where there is only sky
-float far_(float d){ return uLens.w / max(d * uZ.x + uZ.y + uLens.z, 1e-7); }
+// metres from the eye, straight ahead; huge where there is only sky. Both numbers are below 0 on a card that can't turn distances round (EXT_clip_control)
+float far_(float d){ return abs(uLens.w) / max(abs(d * uZ.x + uZ.y + uLens.z), 1e-7); }
 vec3 spot(vec2 u, float l){ return vec3((u * 2. - 1.) * uLens.xy * l, -l); }`;
 
 // half size. red: how open a spot is, green: sunlight in the air on the way there, blue: how far away it is
