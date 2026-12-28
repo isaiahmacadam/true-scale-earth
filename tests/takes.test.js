@@ -131,3 +131,12 @@ test('without anything that takes over, all of it does what it always did', asyn
 test('whoever opens something says so in the one place', () => {
   const ui = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8'); assert.match(ui, /if \(same \|\| !k\) return; this\.open = k; this\.on\.panel\?\.\(\)/, 'a sheet'); assert.match(ui, /this\.menu = \(on\) => \{ if \(on\) this\.on\.panel\?\.\(\);/, 'the menu of a phone and of a controller'); assert.match(ui, /const on = this\.q\('\.more'\)\.classList\.toggle\('open'\); if \(on\) this\.on\.panel\?\.\(\);/, 'the vehicles on a phone'); assert.match(readFileSync(new URL('../src/play/swim.js', import.meta.url), 'utf8'), /begun\(\) \{ const \{ game \} = this; game\.forget\?\.\(\);/, 'swimming'); assert.match(main, /function takes\(\) \{ forget\(\); dispatchEvent\(new Event\('letgo'\)\); pad\.drop\(\); photo\?\.drop\(\); \}/);
 });
+test('N still advances the hour with either clock switch on or off', async () => {
+  const { press, lift, env } = await game(false);
+  env.set = (key, value) => { env.state[key] = value; };
+  for (const cycle of [true, false]) for (const fastTime of [true, false]) {
+    Object.assign(env.state, { hour: 23.5, cycle, fastTime });
+    press('KeyN'); lift('KeyN');
+    assert.deepEqual([env.state.hour, env.state.cycle, env.state.fastTime], [.5, cycle, fastTime]);
+  }
+});
