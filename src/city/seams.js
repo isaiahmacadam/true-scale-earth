@@ -10,6 +10,7 @@
 // Where two pieces meet at different heights and no curb or wall stands between them, the same view opens below the upper one: a riser
 // closes it there. Ground ought to meet level, see tools/check-paving.mjs, but nobody may ever look through it.
 import { lawn, paved } from './foot.js';
+import { FINE } from './tuck.js';
 
 const HEM = .05, SLIM = .012, TUCKED = .008, STEPS = .15, CRACK = .0015, LIP = .01;      // m: how wide the strip is, and where only a low step is to be closed, how far below the neighbour it ends, over which step it goes, and from which width and which height on a crack counts
 export { depths, edges } from './bridge.js';
@@ -200,4 +201,38 @@ export function shoulder(p, top, stones) {
     const c = [rows[i - 1][k], rows[i][k], rows[i][k + 1], rows[i - 1][k + 1]], e = [0, 1, 2].map((m) => c[2][m] - c[0][m]), f = [0, 1, 2].map((m) => c[3][m] - c[1][m]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n) || 1; out.push([c, n.map((m) => m / l)]);
   }
   return out;
+}
+
+// The shore continues under the land so that no slit opens at the water's edge. Only omit a face if
+// one land triangle covers it completely. Heights on both triangles are linear, so it suffices to check
+// the three corners. Check also on the grid used by the graphics card. Do this after the ground lookups.
+export function buried(pos, I, land, shore, end) {
+  const idx = I.a, cells = new Map(), cell = (v) => Math.floor(v / 4), key = (x, y) => x * 1024 + y;
+  for (let t = shore; t < end; t += 3) {
+    const a = idx[t] * 3, k = key(cell(pos[a]), cell(pos[a + 2]));
+    if (!cells.has(k)) cells.set(k, []);
+  }
+  for (let t = 0; t < land; t += 3) {
+    const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+    const lo = (i) => cell(Math.min(pos[a + i], pos[b + i], pos[c + i])), hi = (i) => cell(Math.max(pos[a + i], pos[b + i], pos[c + i]));
+    for (let x = lo(0); x <= hi(0); x++) for (let y = lo(2); y <= hi(2); y++) cells.get(key(x, y))?.push(t);
+  }
+  const covers = (t, q, p) => {
+    const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3, x = p(a), z = p(a + 2), h = p(a + 1);
+    const bx = p(b) - x, bz = p(b + 2) - z, cx = p(c) - x, cz = p(c + 2) - z, w = bz * cx - bx * cz;
+    if (w <= 0) return false;
+    for (let i = q; i < q + 3; i++) {
+      const v = idx[i] * 3, dx = p(v) - x, dz = p(v + 2) - z, u = (dz * cx - dx * cz) / w, r = (dx * bz - dz * bx) / w;
+      if (u <= 0 || r <= 0 || u + r >= 1 || p(v + 1) >= h + u * (p(b + 1) - h) + r * (p(c + 1) - h)) return false;
+    }
+    return true;
+  };
+  const raw = (i) => pos[i], packed = (i) => Math.round(pos[i] / FINE);
+  let n = shore;
+  for (let q = shore; q < end; q += 3) {
+    const a = idx[q] * 3, list = cells.get(key(cell(pos[a]), cell(pos[a + 2])));
+    if (list.some((t) => covers(t, q, raw) && covers(t, q, packed))) continue;
+    idx[n++] = idx[q]; idx[n++] = idx[q + 1]; idx[n++] = idx[q + 2];
+  }
+  idx.copyWithin(n, end, I.n); I.n -= end - n;
 }

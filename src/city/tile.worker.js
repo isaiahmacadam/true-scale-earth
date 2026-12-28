@@ -132,6 +132,7 @@ function buildGround(d, ox, oy, exact, fineGrass) {
     kept = I.n;
   }
 
+  const landEnd = I.n;
   // where the ground is roadway, half a metre to a bit: everything else stands a kerb higher
   const road = new Uint8Array(80000), rough = new Uint8Array(80000), soft = new Uint8Array(80000), paved = new Uint8Array(80000), alley = new Uint8Array(80000), pier = d.pieri.length ? new Uint8Array(80000) : null; let wood = null;       // rough: brick, stone and boards, which you feel through the wheels; wood: the floor of a forest
   for (let q = 0; q < I.n; q += 3) {
@@ -284,6 +285,7 @@ function buildGround(d, ox, oy, exact, fineGrass) {
 
   // rock and sand between the seawall and the water: one height per metre, see pipeline/shore.py
   let fore = null;
+  const shoreStart = I.n;
   if (d.fore?.length) {
     const n = 401, h = fore = LESS.foreOf(d.fore);
     const at = new Int32Array(n * n).fill(-1), z = (k) => (h[k] & 1023) / 100 - 1;
@@ -309,9 +311,11 @@ function buildGround(d, ox, oy, exact, fineGrass) {
   }
   const strokes = exact && PAINT.markings(d, gz, (x, y) => T.deck(ox + x, oy + y));
   same(I.n);
+  const shoreEnd = I.n;
   const [foot, rise] = exact ? SEAMS.underfoot(P, A, I, (x, y) => gz(x, y) + KERB) : [null, null], edge = {};
   if (exact && fineGrass) edge.masks = SEAMS.lawnMasks(foot, P, A, I, bands);
   if (exact) { SEAMS.seams(P, N, A, I, HEMMED); edge.rim = SEAMS.rims(foot, P, A, I); }
+  if (exact && shoreEnd > shoreStart) SEAMS.buried(P.a, I, landEnd, shoreStart, shoreEnd);
   return { foot, rise, columns, ...edge, under: { pos: up.done(), idx: ui.done() }, ground: { pos: P.done(), nor: N.done(), mat: A.done(), ...LESS.squares(P.a, exact ? I.done() : new Uint32Array(0), mid.done()) }, paint: { strokes, pos: pp.done(), mat: pc.done(), idx: pi.done() }, bars: { pos: bp.done(), nor: bn.done(), at: bs.done(), idx: bi.done() }, railSeg, road, alley, rough, soft, wood, pier, fore };
 }
 

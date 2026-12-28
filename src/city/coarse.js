@@ -3,19 +3,47 @@
 // fine steps that wheels need are left out. Corners that hang together and share a cell become one. Inside one kind of surface,
 // away from its edge, the cells are larger.
 export { dabs } from './dabs.js'; export { blockOf, tipsOf } from './box.js'; export { trimmed } from './ledges.js'; export { shine } from './shine.js'; export { fill, streets } from './fill.js'; export { UP, brim, rims, seated, shift, skirts, under, upOf } from './flats.js'; export { MACHINE, standing, topOf } from './machines.js'; export { FAR, pieces, tuck } from './tuck.js'; export { bankOf, distant, foreOf, unpack } from './distant.js'; export { jointsOf } from './mouths.js';      // what packs all shapes comes along, with the boxes, ledges and shop lights of the buildings, so that the worker itself stays a small file
-// Puts the exact and the simpler triangles one after the other in memory, each ordered by 100 m squares of the tile, so that every square
-// can be drawn on its own. `part` holds for each square where its exact and its simpler triangles start and end, `box` its limits.
-// A triangle that lies across a border belongs to both sides: the two versions are cut differently, so where an exact square meets a
-// simpler one, slits would stay open between them, with the sea in sight below.
-export function squares(pos, ...lists) {
-  const part = new Uint32Array(16 * 4), box = new Float32Array(16 * 6), sorted = [], c = (v) => Math.min(3, Math.max(0, v / 100 | 0)); for (let k = 0; k < 96; k++) box[k] = k % 6 < 3 ? 1e9 : -1e9; let n = 0;
-  lists.forEach((a, l) => {
-    const size = new Uint32Array(17), each = (f) => { for (let t = 0; t < a.length; t += 3) { const p = a[t] * 3, q = a[t + 1] * 3, r = a[t + 2] * 3, X = pos[p], Y = pos[q], Z = pos[r], U = -pos[p + 2], V = -pos[q + 2], W = -pos[r + 2], x0 = c(Math.min(X, Y, Z) + .01), x1 = c(Math.max(X, Y, Z) - .01), y1 = c(Math.max(U, V, W) - .01); for (let y = c(Math.min(U, V, W) + .01); y <= y1; y++) for (let x = x0; x <= x1; x++) f(y * 4 + x, t, p, q, r); } };
-    const wide = (k, v) => { for (let e = 0; e < 3; e++) { const u = pos[v + e], b = k * 6 + e; if (u < box[b]) box[b] = u; if (u > box[b + 3]) box[b + 3] = u; } }; each((k, t, p, q, r) => { size[k + 1]++; wide(k, p); wide(k, q); wide(k, r); });
-    for (let k = 0; k < 16; k++) { size[k + 1] += size[k]; part[k * 4 + l * 2] = n + size[k] * 3; part[k * 4 + l * 2 + 1] = n + size[k + 1] * 3; }
-    const o = new Uint32Array(size[16] * 3); each((k, t) => { const i = size[k]++ * 3; o[i] = a[t]; o[i + 1] = a[t + 1]; o[i + 2] = a[t + 2]; }); sorted.push(o); n += o.length;
-  });
-  const idx = new Uint32Array(n); idx.set(sorted[0]); idx.set(sorted[1], sorted[0].length); return { idx: idx.subarray(0, sorted[0].length), mid: idx.subarray(sorted[0].length), part, box };
+// Each 100 m square has a range of exact triangles and one of simpler triangles. Its box covers both.
+// If a triangle crosses a border and has the very same corners in both versions, the first square can
+// draw it alone whichever detail its neighbours choose. Otherwise both sides must still be able to draw
+// it, or a change of detail opens a slit. Two neighbours in a row can share the end of one range as the
+// start of the next. Leave the simpler list in the same order: it also feeds the ground for afar.
+export function squares(pos, exact, mid) {
+  const part = new Uint32Array(16 * 4), box = new Float32Array(16 * 6), c = (v) => Math.min(3, Math.max(0, v / 100 | 0));
+  for (let k = 0; k < 96; k++) box[k] = k % 6 < 3 ? 1e9 : -1e9;
+  const wide = (k, v) => { for (let e = 0; e < 3; e++) { const u = pos[v + e], b = k * 6 + e; if (u < box[b]) box[b] = u; if (u > box[b + 3]) box[b + 3] = u; } };
+  const shared = new Set(), each = (a, fine, count, put) => {
+    for (let t = 0; t < a.length; t += 3) {
+      const p = a[t] * 3, q = a[t + 1] * 3, r = a[t + 2] * 3, X = pos[p], Y = pos[q], Z = pos[r], U = -pos[p + 2], V = -pos[q + 2], W = -pos[r + 2];
+      const x0 = c(Math.min(X, Y, Z) + .01), x1 = c(Math.max(X, Y, Z) - .01), y0 = c(Math.min(U, V, W) + .01), y1 = c(Math.max(U, V, W) - .01);
+      if (x0 > x1 || y0 > y1) continue;
+      if (count) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const k = y * 4 + x; wide(k, p); wide(k, q); wide(k, r); }
+      if ((x0 !== x1 || y0 !== y1) && exact.length) {
+        const key = `${p},${q},${r}`;
+        if (!fine && count) shared.add(key);
+        if (fine && shared.has(key)) { put(2 * (4 * y0 + x0), t); continue; }
+      }
+      for (let y = y0; y <= y1; y++) {
+        if (fine && x1 === x0 + 1) put(2 * (4 * y + x0) + 1, t);
+        else for (let x = x0; x <= x1; x++) put((fine ? 2 : 1) * (4 * y + x), t);
+      }
+    }
+  };
+  // Even slots hold the square itself, odd slots the triangles it shares with the next square.
+  const offsets = (a, fine) => {
+    const start = new Uint32Array(fine ? 33 : 17);
+    each(a, fine, true, (k) => { start[k + 1] += 3; });
+    for (let i = 1; i < start.length; i++) start[i] += start[i - 1];
+    return start;
+  };
+  const far = offsets(mid, false), near = offsets(exact, true), n = near[32], idx = new Uint32Array(n + far[16]);
+  for (let k = 0; k < 16; k++) {
+    part[4 * k] = near[Math.max(0, 2 * k - 1)]; part[4 * k + 1] = near[2 * k + 2];
+    part[4 * k + 2] = n + far[k]; part[4 * k + 3] = n + far[k + 1];
+  }
+  const write = (a, start, base, fine) => each(a, fine, false, (k, t) => { const i = base + start[k]; start[k] += 3; idx[i] = a[t]; idx[i + 1] = a[t + 1]; idx[i + 2] = a[t + 2]; });
+  write(exact, near, 0, true); write(mid, far, n, false);
+  return { idx: idx.subarray(0, n), mid: idx.subarray(n), part, box };
 }
 // every triangle just once: what lies across a border of two squares is listed in both, see squares()
 export const single = (idx, n) => { const seen = new Set(), out = []; for (let t = 0; t < idx.length; t += 3) { const k = (idx[t] * n + idx[t + 1]) * n + idx[t + 2]; if (!seen.has(k)) { seen.add(k); out.push(idx[t], idx[t + 1], idx[t + 2]); } } return new Uint32Array(out); };
