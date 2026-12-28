@@ -92,7 +92,7 @@ export function fowl() {
   return k.build();
 }
 export const FOWL = {
-  key: 'fowl', cap: 40, pars: NECK,
+  key: 'fowl', cap: 40, pars: NECK, reach: .64,      // m from its middle to the furthest tip over a whole wingbeat, times its size. tests/past.test.js measures it
   move: `const vec3 S_[7] = vec3[7](vec3(.125, 1., 1.), vec3(.118, .96, 1.), vec3(.092, 1.18, .74), vec3(.092, 1.12, .74), vec3(.088, 1.10, 1.0), vec3(.088, 1.06, .95), vec3(.222, .80, .78)); const float L_[7] = float[7](${LEGS.map((l) => l.toFixed(3)).join(', ')});
     int sp_ = int(tone.x + .1), zn_ = int(color.r + .5); vec3 k_ = S_[sp_]; float open_ = step(0., tone.w), land_ = step(2., tone.y), pose_ = tone.y - 4. * land_, down_ = max(pose_, 0.), nap_ = max(-pose_, 0.), side_ = sign(position.z);
     if (zn_ >= 1 && zn_ <= 4) {
@@ -140,7 +140,7 @@ export function heron() {
   return k.build();
 }
 export const HERON = {
-  key: 'heron', cap: 6, pars: NECK,
+  key: 'heron', cap: 6, pars: NECK, reach: 1.5,      // as above, but from its feet
   move: `int zn_ = int(color.r + .5); float open_ = step(0., tone.w), in_ = 1. - abs(clamp(tone.x, 0., 2.) - 1.), hit_ = clamp(tone.x - 1., 0., 1.), side_ = sign(position.z);
     if ((zn_ >= 1 && zn_ <= 4) || zn_ == 8) {
       vec2 b_ = vec2(.150, .672), h_ = mix(mix(vec2(.265, 1.085), vec2(.205, .845), min(tone.x, 1.)), vec2(.62, .10), hit_), n_ = mix(mix(vec2(.17, .06), vec2(.30, -.10), min(tone.x, 1.)), vec2(.20, -.02), hit_), m_ = mix(mix(vec2(-.07, .19), vec2(-.21, .10), min(tone.x, 1.)), vec2(.16, -.24), hit_); h_ = mix(h_, vec2(.300, .725), open_); n_ = mix(n_, vec2(.27, -.17), open_); m_ = mix(m_, vec2(-.13, .13), open_); float nod_ = mix(-.10 - .95 * hit_, .05, open_), yaw_ = tone.y * (1. - open_);

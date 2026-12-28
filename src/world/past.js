@@ -77,7 +77,32 @@ vec4 picturedAt(vec3 spot, float water, float soft, float way, float sure){
   vec3 c = drawnOut(u, log2(max(soft * way / b.w * length(size) * .2, over > 0. ? 6. : 2.)), inPast(e).y, size); if (uPastIs == 2.) c = undo(c); return vec4(c, smoothstep(0., .05, min(u.x, 1. - u.x)) * smoothstep(0., .02, u.y) * sure);
 }`;
 
-const COPY = `${UNDO} layout(location = 0) out vec4 o; void main(){ ivec2 i = ivec2(gl_FragCoord.xy) * 2, m = textureSize(tColour, 0) - 1; vec3 c = texture(tColour, (vec2(i) + 1.) / vec2(m + 1)).rgb; o = vec4(undo(c), min(far_(texelFetch(tDepth, min(i, m), 0).r), 6e4)); }`;
+export const COPY = `${UNDO} layout(location = 0) out vec4 o; void main(){ ivec2 i = ivec2(gl_FragCoord.xy) * 2, m = textureSize(tColour, 0) - 1; vec3 c = texture(tColour, (vec2(i) + 1.) / vec2(m + 1)).rgb; o = vec4(undo(c), min(far_(texelFetch(tDepth, min(i, m), 0).r), 6e4)); }`;
+
+export const LEVEL = { uSeaY: { value: 0 } }; Object.assign(U, LEVEL);              // the still water, set once by sealife.js
+// A bird in the air is smaller than the steps of the search: one ray met it and the next missed it, and white flecks jumped about in the water below it. So the copy
+// leaves out birds that fly. Whoever draws them says where they are: a place and how far the bird reaches from there (`reach` beside each animation). In the box around it, and
+// nowhere else, each dot that lies within this reach becomes far sky, so that the search goes on past it. Nothing else can stand in for it: what is seen beside a bird may be
+// another bird. The place of a dot follows from its distance, so what stands behind or before the bird stays.
+// Up to 25 cm above the water nothing is left out: a bird that takes off leaves its mirror image bit by bit. Nor is anything up to `low`, the height of what it flies over or
+// comes down on: a landing gull took a piece of the quay along with it.
+export class Aloft {
+  static all = [];
+  constructor() { this.at = []; this.low = []; Aloft.all.push(this); }
+  begin() { this.at.length = this.low.length = 0; }
+  put(x, y, z, reach, low = -1e9) { this.at.push(x, z, -y, reach); this.low.push(low + .05); }      // data coordinates: x east, y north, z up
+}
+// From where to where a ball reaches in the picture, -1 to 1, along one side of it: X metres beside the middle, w metres ahead, r its radius, lens: metres to the edge of the picture for each metre ahead. Towards the edge a ball is drawn wider than it is, and on a wide lens much wider
+export const span = (X, w, r, lens) => { const k = Math.sqrt(Math.max(X * X + w * w - r * r, 0)), a = w * k + X * r, b = w * k - X * r; return [a > 0 && k ? Math.max((X * k - w * r) / a / lens, -9) : -9, b > 0 && k ? Math.min((X * k + w * r) / b / lens, 9) : 9]; };
+const MANY = 512, ONE = 1 / 16, ALL = 1 / 8;      // boxes at most, and how much of the picture one of them and all together may cover, so that no bird costs much. One that needs more stays in, like everything large: a gull nearer than about 4 m
+const middle = new THREE.Vector3();
+export const AROUND = /* glsl */`in vec4 at_, box_; in float low_; flat out vec4 vAt; flat out float vLow; void main(){ vAt = at_; vLow = low_; gl_Position = vec4(mix(box_.xz, box_.yw, position.xy), 0., 1.); }`;
+export const WITHOUT = /* glsl */`flat in vec4 vAt; flat in float vLow; layout(location = 0) out vec4 o; uniform mat4 uTurn; uniform vec2 uSize; uniform float uSeaY; uniform vec3 uHorizon;
+void main(){
+  ivec2 i = ivec2(gl_FragCoord.xy) * 2, m = textureSize(tDepth, 0) - 1;      // the edge of a bird is softened over the next dot, so that one counts too
+  for (int k = 0; k < 16; k++) { ivec2 q = clamp(i + ivec2(k & 3, k >> 2) - 1, ivec2(0), m); vec3 p = cameraPosition + mat3(uTurn) * spot((vec2(q) + .5) / uSize, min(far_(texelFetch(tDepth, q, 0).r), 6e4)); if (distance(p, vAt.xyz) < vAt.w && p.y > uSeaY + .25 && p.y > vLow) { o = vec4(uHorizon, 6e4); return; } }
+  discard;
+}`;
 
 // While the start or a pause gets surfaces ready, a few things are drawn alone, by a camera on a layer of their own (only() in core/warm.js). The water would
 // mirror that nearly empty picture in the next one: boats and trees gone from it for a moment. So only a picture of the whole city is kept, as in core/kept.js.
@@ -89,11 +114,25 @@ export function screenCopy(renderer, w, h) { const t = new THREE.FramebufferText
 
 export class Past {
   constructor(renderer, finish) { this.r = renderer; this.f = finish; this.size = new THREE.Vector2(); if (finish) { this.mat = finish.make(finish.reads + COPY); finish.after = (c) => this.keep(c); } }
+  // the boxes around the birds that fly, drawn together with the copy. Is there anything to draw? The first time in any case: then its shader is ready before the first bird comes
+  birds(camera) {
+    const first = !this.boxes; if (first) {
+      const g = new THREE.InstancedBufferGeometry(), mat = this.f.make(this.f.reads + WITHOUT); mat.vertexShader = AROUND; g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0], 3)); g.setIndex([0, 1, 2, 2, 1, 3]);
+      for (const [k, size] of [['at_', 4], ['box_', 4], ['low_', 1]]) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(MANY * size), size).setUsage(THREE.DynamicDrawUsage)); this.boxes = new THREE.Mesh(g, mat); this.boxes.frustumCulled = false; this.boxes.renderOrder = 1; this.f.scene?.add(this.boxes);
+    }
+    const { f } = this, g = this.boxes.geometry, { at_: a, box_: b, low_: l } = g.attributes, P = camera.projectionMatrix.elements; let n = 0, all = 0;
+    for (const { at, low } of Aloft.all) for (let i = 0; i < at.length && n < MANY; i += 4) {
+      const r = at[i + 3]; middle.set(at[i], at[i + 1], at[i + 2]).applyMatrix4(camera.matrixWorldInverse); if (r - middle.z < .1) continue; const x = span(middle.x, -middle.z, r, 1 / P[0]), y = span(middle.y, -middle.z, r, 1 / P[5]); x[0] -= 6 / f.w; x[1] += 6 / f.w; y[0] -= 6 / f.h; y[1] += 6 / f.h;
+      const wide = Math.min(x[1], 1) - Math.max(x[0], -1), high = Math.min(y[1], 1) - Math.max(y[0], -1), part = wide * high / 4; if (wide <= 0 || high <= 0 || part > ONE || all + part > ALL) continue;
+      all += part; for (let k = 0; k < 4; k++) a.array[n * 4 + k] = at[i + k]; b.array.set([...x, ...y], n * 4); l.array[n] = low[i / 4]; n++;
+    }
+    g.instanceCount = n; if (n) for (const q of [a, b, l]) { q.clearUpdateRanges(); q.addUpdateRange(0, n * q.itemSize); q.needsUpdate = true; } return first || n > 0;
+  }
   aim(camera) { U.uPastFrom.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); }
   // right after the city was drawn into the buffer of finish.js
   keep(camera) {
     if (!whole(camera)) return; const f = this.f, w = Math.ceil(f.w / 2), h = Math.ceil(f.h / 2); if (!this.rt || this.rt.width !== w || this.rt.height !== h) { this.rt?.dispose(); this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapNearestFilter }); U.uPast.value = this.rt.texture; }
-    U.uPastLight.value = this.r.toneMappingExposure; f.pass(this.mat, this.rt); U.uPastIs.value = 1; this.aim(camera);
+    U.uPastLight.value = this.r.toneMappingExposure; this.aim(camera); const any = this.birds(camera); this.boxes.visible = any; f.pass(this.mat, this.rt); this.boxes.visible = false; U.uPastIs.value = 1;
   }
   // on a phone: right after the city was drawn to the screen
   copy(camera) {
