@@ -18,6 +18,16 @@ test('it speaks after a while without a sign of life, then offers a way on, and 
   p.press(1); assert.equal(p.reloads, 1); assert.equal(p.kept['tsc.light'], '1'); p.w.loading.done(); assert.equal(p.says, undefined); p.wait(100); assert.equal(p.says, undefined);
 });
 
+test('bytes alone cannot hide a stalled start, and the download may still finish', () => {
+  const p = page(), loading = p.w.loading; loading.awake(); loading.open(1);
+  const bytes = (n) => { while (n--) { p.wait(1); loading.beat(); } };
+  bytes(100); loading.beat(true);      // the progress bar moved
+  p.w.document.hidden = true; p.wait(200); p.w.document.hidden = false;
+  bytes(119); assert.equal(p.says, undefined);
+  bytes(1); assert.deepEqual(p.ways, ['Try again', 'Load a lighter city']); assert.equal(p.reloads, 0);
+  loading.open(-1); loading.done(); assert.equal(p.says, undefined);
+});
+
 test('a page in the background does not count the time, and a page without a connection says so', () => { const p = page({ online: false }); p.w.document.hidden = true; p.wait(99); assert.equal(p.says, undefined); p.w.document.hidden = false; p.wait(20); assert.match(p.says, /offline/); });
 
 test('files that a new version has replaced: the page opens itself afresh once, then it says so', () => {
