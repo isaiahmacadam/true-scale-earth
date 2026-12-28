@@ -6,6 +6,14 @@ test('a tap takes the next one, and only once', () => { const { did, held, let_ 
 test('held, the row stays open: arrows, numbers and the mouse move the mark, and letting go takes it', () => {
   for (const [go, want] of [[(p) => p.key('ArrowRight'), 'scooter'], [(p) => p.key('ArrowLeft'), 'walk'], [(p) => { p.key('ArrowRight'); p.key('ArrowRight'); }, 'walk'], [(p) => p.key('Digit3'), 'scooter'], [(p) => p.to(0), 'walk'], [(p) => p.slide(.4), 'scooter'], [(p) => p.click(2), 'scooter']]) { const { p, did, held, let_ } = choose(); held(1); assert.deepEqual(did, ['mark 1']); go(p); let_(); let_(); assert.equal(did.at(-1), want); assert.equal(did.at(-2), 'shut'); }
 });
+test('leaving boarding range while V is held cancels only the choice that is gone', () => {
+  for (const kind of ['seaplane', 'motorboat']) {
+    const list = ['walk', 'bike', 'seaplane', 'motorboat'], did = [];
+    const p = new Pick({ list: () => list.slice(), now: () => 'walk', take: (k) => did.push(k), show() {} });
+    p.press(); p.step(.4, true); p.to(list.indexOf(kind)); list.splice(2, 1); p.step(.1, false);
+    assert.deepEqual(did, kind === 'seaplane' ? [] : ['motorboat']); assert.ok(!p.open);
+  }
+});
 test('letting go without a choice changes nothing, nor does Escape, and other keys keep their meaning', () => {
   const { p, did, held, let_ } = choose(); held(1); assert.equal(p.key('KeyL'), false); let_(); assert.deepEqual(did, ['mark 1', 'shut']); held(1); p.key('ArrowRight'); assert.equal(p.key('Escape'), true); let_(); assert.equal(did.at(-1), 'shut'); assert.equal(p.key('ArrowLeft'), false, 'closed');
 });
