@@ -61,6 +61,7 @@ export class Drone extends Photo {
   // how fast, how high and where
   read(dt) {
     if ((this.told -= dt) > 0) return; this.told = .2; const { f, signs: s, g } = this, set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+    if (g.ui.open === 'sky' && g.state.cycle) g.ui.tick?.();      // the street's clock display rests during a flight
     const v = Math.hypot(...f.v) * 3.6; set(s.v, `${v < 3 ? 0 : Math.round(v)} km/h`);      // rocking in the wind is not flying
     set(s.h, `${Math.round(f.high())} m high`); set(s.at, g.hood(f.x, f.y));
   }
