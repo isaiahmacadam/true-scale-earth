@@ -1,6 +1,7 @@
 {
   "vancouver": {
     "show": "latest",
+    "firstVisit": { "month": 7, "date": 15, "hour": 20.5 },
     "checked": null,
     "areas": [
       {

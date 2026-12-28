@@ -658,7 +658,7 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
     const reach = this.reachU.value = Math.max(0, line - this.back);
     // Keep half a second of room in flight, inside the models we already have. The edge can move too.
     // Ease changes of speed or an entire row could change at once. Keep the closest trees fully modelled.
-    const now = U.uTime.value, dt = now - this.when || this.pausedStep;
+    const now = U.uTime.value, dt = now - this.when || Math.min(.1, this.pausedStep ?? 0);
     const motion = this.motion.value, rest = this.rest.value, shift = this.shift.value;
     const dx = this.x - x, dy = this.z - up, dz = y - this.y, dw = this.lastReach - reach;
     const moved = this.when === undefined ? Infinity : Math.hypot(dx, dy, dz) + Math.abs(dw), travel = moved <= 50 && dt > 0;

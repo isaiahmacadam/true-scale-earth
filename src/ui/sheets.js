@@ -55,8 +55,9 @@ export function sheet(p, ui, k, { el, esc, MONTH }, from) {
       const [wind, speed] = slide('Wind speed', 'windSpeed', { max: 20, step: 1 }), [rain, wet] = slide('Rainfall', 'rainAmount', { at: s.rainAmount ?? 1 });
       blown = () => { const v = s.windSpeed; winds(); wind.value = v ?? { calm: 1, windy: 12 }[s.wind] ?? 4; wind.ariaValueText = (speed.textContent = v == null ? '' : `${Math.round(v * 3.6)} km/h`) || 'Not set'; rain.closest('.one').hidden = s.weather !== 'rain'; rain.value = s.rainAmount ?? 1; rain.ariaValueText = wet.textContent = `${Math.round((s.rainAmount ?? 1) * 100)}%`; };
     }
-    turn('Let time pass', 'cycle');
-    ui.tick = () => { blown(); if (document.activeElement !== hour || s.cycle) hour.value = s.hour; if (+date.value !== s.day) date.value = s.day; const { rise, set } = D.light(s.day), t = rise === null || set === null ? '' : `Sunrise ${clock(rise)}, sunset ${clock(set)}`; if (now.textContent !== clock(s.hour)) now.textContent = clock(s.hour); if (that.textContent !== day(s.day)) { that.textContent = day(s.day); sun.textContent = t; days(); } }; ui.tick();
+    turn('Let time pass', 'cycle', { set: v => { on.set('cycle', v); ui.tick(); } });
+    const fast = turn('Fast time', 'fastTime').closest('.one');
+    ui.tick = () => { fast.hidden = !s.cycle; blown(); if (document.activeElement !== hour || s.cycle) hour.value = s.hour; if (+date.value !== s.day) date.value = s.day; const { rise, set } = D.light(s.day), t = rise === null || set === null ? '' : `Sunrise ${clock(rise)}, sunset ${clock(set)}`; if (now.textContent !== clock(s.hour)) now.textContent = clock(s.hour); if (that.textContent !== day(s.day)) { that.textContent = day(s.day); sun.textContent = t; days(); } }; ui.tick();
     // the evenings with fireworks, to go there at once, and fireworks on any night
     const m = on.moments?.(); if (m?.any) {
       const when = (r) => [[r.day && day(r.day), r.hour !== undefined && clock(r.hour)].filter(Boolean).join(', '), r.last && `Last held in ${r.last}`, r.note].filter(Boolean).join('. ');

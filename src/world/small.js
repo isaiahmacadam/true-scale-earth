@@ -130,14 +130,31 @@ export function boatBlock(geo) {
   if (box[1] > box[0]) { const [a, b, c, h] = box, q = c * .85, f = b - (h - deck) * .5, lo = [[a, deck, q], [b, deck, q], [b, deck, -q], [a, deck, -q]], hi = [[a, h, q * .85], [f, h, q * .85], [f, h, -q * .85], [a, h, -q * .85]]; for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; face('cabin', lo[i], lo[j], hi[j], hi[i]); } face('cabin', ...hi); }
   const g = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3], ['kit', kit, 4]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); g.setIndex([...Array(pos.length / 3).keys()]); g.computeBoundingSphere(); return g;
 }
-export function shadeNear(mesh) { const all = mesh.geometry.index.count; mesh.onBeforeShadow = (r, o, camera, light, g) => { first(g, cast(mesh, camera, light) ? all : 0); }; mesh.onAfterShadow = () => mesh.geometry.setDrawRange(0, all); return mesh; }
+// A sphere around a long row of houses can reach well into the picture while the row itself misses it.
+// Test the box in the model's own coordinates, leaving room for rounding in positions and rotations.
+// For separate copies even the box may straddle the entire view or shadow map. One hit keeps the whole draw.
+const frame = new THREE.Frustum(), view = new THREE.Matrix4(), copy = new THREE.Matrix4();
+export function inFrame(mesh, camera) {
+  view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld);
+  frame.setFromProjectionMatrix(view, camera.coordinateSystem, camera.reversedDepth);
+  const b = mesh.geometry.boundingBox;
+  if (!frame.intersectsBox(box.copy(mesh.boundingBox || b).expandByScalar(.25))) return false;
+  if (!mesh.isInstancedMesh) return true;
+  for (let i = 0; i < mesh.count; i++) {
+    mesh.getMatrixAt(i, copy);
+    if (frame.intersectsBox(box.copy(b).applyMatrix4(copy).expandByScalar(.25))) return true;
+  }
+  return false;
+}
+
+export function shadeNear(mesh) { const all = mesh.geometry.index.count; mesh.onBeforeShadow = (r, o, camera, light, g) => { first(g, cast(mesh, camera, light) && inFrame(mesh, light) ? all : 0); }; mesh.onAfterShadow = () => mesh.geometry.setDrawRange(0, all); return mesh; }
 // the same for something small that stays near the viewer, such as a part of the bike: it only goes into the map that shows its shadow
 export function shadeSmall(mesh, size) { const all = mesh.geometry.index.count; mesh.onBeforeShadow = (r, o, eye, light, g) => { const e = mesh.matrixWorld.elements; first(g, inMap(e[12], e[13], e[14], size, eye, light) ? all : 0); }; mesh.onAfterShadow = () => mesh.geometry.setDrawRange(0, all); return mesh; }
 
 // Many copies of something small are not drawn from where even the nearest of them would be less than half a dot long.
 export function dwindle(mesh, list) {
   const g = mesh.geometry, b = (g.computeBoundingBox(), g.boundingBox), long = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) * Math.max(...list.map(({ s = 1 }) => s.length ? Math.max(...s) : s));
-  mesh.onBeforeRender = (r, s, camera, now) => first(now, box.copy(mesh.boundingBox).applyMatrix4(mesh.matrixWorld).distanceToPoint(eye.setFromMatrixPosition(camera.matrixWorld)) * pixel(r, camera) * .5 < long ? now.index.count : 0); return mesh;
+  mesh.onBeforeRender = (r, s, camera, now) => first(now, box.copy(mesh.boundingBox).applyMatrix4(mesh.matrixWorld).distanceToPoint(eye.setFromMatrixPosition(camera.matrixWorld)) * pixel(r, camera) * .5 < long && inFrame(mesh, camera) ? now.index.count : 0); return mesh;
 }
 
 // Two simpler shapes for many copies of one, among the same corners: `plain` stands in from afar, `dark` throws the shadow. Gives back what switches between near (false) and afar (true).

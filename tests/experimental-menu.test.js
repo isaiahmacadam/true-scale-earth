@@ -60,3 +60,11 @@ test('each step of the draw distance has a name, and the last is XUltra', () => 
 test('after the game stopped, one short line says that they are off', () => {
   const [, line] = read('src/main.js').match(/if \(recovered\) setTimeout\(\(\) => ui\.hint\('([^']*)'/); assert.match(line, /^Experimental settings are off/); assert.ok(line.length <= 64, `${line.length} letters`);
 });
+test('Fast time follows Let time pass and remembers its setting while hidden', () => {
+  const { p, show, s } = open({ state: { cycle: true, fastTime: false } }); show('sky');
+  const pass = p.querySelector('[data-k=cycle]'), fast = p.querySelector('[data-k=fastTime]');
+  assert.ok(fast); const row = fast.closest('.one'), lines = p.querySelector('.lines').children;
+  assert.equal(lines[lines.indexOf(pass.closest('.one')) + 1], row); assert.equal(row.textContent, 'Fast time');
+  assert.ok(!row.hidden && !fast.checked); fast.click(); pass.click(); assert.ok(row.hidden && !s.cycle && s.fastTime);
+  pass.click(); assert.ok(!row.hidden && fast.checked && s.cycle); fast.click(); assert.equal(s.fastTime, false);
+});
