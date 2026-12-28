@@ -45,8 +45,8 @@ export class City extends Solid {
         if (data.alive) {
           globalThis.loading?.beat();
           if (data.open) { globalThis.loading?.open(data.open); w.open = (w.open || 0) + data.open; }
-          // A phone has one job. With two, only bytes of this tile, its column or the shared homes file count.
-          else for (const t of w.jobs) if (data.id === t.id || data.id === 'homes' || data.id === columnOf(t.i, data.shops) || !data.id && this.each === 1) { t.age = 0; t.received = performance.now(); }
+          // Only bytes of this tile, its column or the shared homes file count.
+          else for (const t of w.jobs) if (data.id === t.id || data.id === 'homes' || data.id === columnOf(t.i, data.shops)) { t.age = 0; t.received = performance.now(); }
           return;
         }
         if (data.news) { news.date = Math.max(news.date, data.news.date); news.missed += data.news.missed; return; }
@@ -95,9 +95,7 @@ export class City extends Solid {
     }
     // A worker can answer for its other tile all day. Time the job that holds up travel,
     // or free one place if every job ahead of it has stalled. Don't count a sleeping tab.
-    const t = this.blocked; if (!t) return;
-    this.waited += gap;
-    if (t.near) return;      // nobody has asked again since it came, as with the map open
+    const t = this.blocked; if (!t || t.near) return;      // nobody has asked again since it came, as with the map open
     if (!this.told && this.waited >= 500) { this.told = true; this.onWait?.(true); }
     if (!this.workers.length && !this.hiring && this.lost > 6 && this.waited >= this.retryAt) {
       this.retryAt = this.waited + STRANDED; this.hire();
@@ -264,8 +262,16 @@ export class City extends Solid {
     // A wall can still be on its way after the exact ground is in place.
     const far = Math.min(20, this.radius), missing = t => !t.near && !t.lost && this.dist(t, x, y) < far && (!this.tiles.has(t.id) || this.close(t, this.comes()));
     let t = this.index.find(missing);
-    // One stop has one deadline, even when the ground underfoot belongs to four tiles.
-    if (t && this.blocked && this.waited >= LONGEST) {
+    // Time the rider's requests, not the work that goes on while the map is open. A jump
+    // starts a new stop even within one tile. Four tiles underfoot still share one deadline.
+    if (t) {
+      const now = performance.now();
+      if (!this.blocked || Math.hypot(x - this.stopX, y - this.stopY) > 60) {
+        this.stopX = x; this.stopY = y; this.waited = 0; this.retryAt = 1000;
+      } else if (now - this.asked <= 2000) this.waited += now - this.asked;
+      this.asked = now;
+    }
+    if (t && this.waited >= LONGEST) {
       const left = this.index.filter(missing);
       this.queue = this.queue.filter(j => !left.includes(j));
       for (const w of [...this.workers]) if (w.jobs.some(j => left.includes(j)) && !w.jobs.some(j => j.received != null && !stalled(j))) this.lose(w, 'waiting for ground', true);
@@ -275,11 +281,8 @@ export class City extends Solid {
       }
       t = undefined;
     }
-    if (this.blocked !== t) {
-      if (!this.blocked || !t) this.waited = 0;
-      this.blocked = t; this.retryAt = 1000;
-      if (!t && this.told) { this.told = false; this.onWait?.(false); }
-    }
+    this.blocked = t;
+    if (!t && this.told) { this.told = false; this.onWait?.(false); }
     return !t;
   }
 }

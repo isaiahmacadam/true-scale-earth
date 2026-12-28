@@ -196,7 +196,7 @@ test('a phone downloads the ground once even when the bytes take 33 seconds', (t
   assert.equal(city.here(4200, 200, 0), false);
   const [w, m] = asked.shift(); assert.equal(m.id, '10_0');
   for (let i = 1; i <= 132; i++) {
-    tick(); if (i % 4 === 0) w.onmessage?.({ data: { alive: 1 } });
+    tick(); if (i % 4 === 0) w.onmessage?.({ data: { alive: 1, id: m.id } });
     city.update(4200, 200); assert.equal(city.here(4200, 200, 0), false);
   }
   assert.ok(city.workers.includes(w), 'a steady transfer keeps its worker');
@@ -219,7 +219,7 @@ test('the deadline releases the rider without cancelling a transfer that is stil
 test('the two jobs of a worker have separate clocks for download progress', (test) => {
   const tick = clock(test), { city } = world(); city.workers.length = 1;
   city.here(200, 200, 0); const [[w, first], [, other]] = asked;
-  const step = (id) => { tick(); w.onmessage?.({ data: { alive: 1, id } }); city.update(200, 200); };
+  const step = (id) => { tick(); w.onmessage?.({ data: { alive: 1, id } }); city.update(200, 200); assert.equal(city.here(200, 200, 0), false); };
   for (let n = 0; n < 40; n++) step(first.id);
   assert.ok(city.workers.includes(w), 'the ground is still coming');
   for (let n = 0; n < 31; n++) step(other.id);
@@ -244,6 +244,44 @@ test('one stop where four tiles meet has one deadline, even as the first tile ar
   }
 });
 
+test('ground arriving during 130 seconds on the map cannot release a jump to missing ground', (test) => {
+  const tick = clock(test), { city, settle } = world(true);
+  assert.equal(city.here(200, 200, 0), false);
+  for (let n = 0; n < 520; n++) { tick(); settle(200); }
+  assert.equal(city.here(6200, 200, 0), false);
+  assert.equal(city.failed, 0);
+});
+
+test('after 100 seconds a jump starts a new wait, even inside the same tile', (test) => {
+  const tick = clock(test);
+  for (const x of [6200, 320]) {
+    const { city } = world(true); assert.equal(city.here(200, 200, 0), false);
+    for (let n = 0; n < 400; n++) { tick(); city.update(200, 200); assert.equal(city.here(200, 200, 0), false); }
+    assert.equal(city.here(x, 200, 0), false);
+    for (let n = 1; n <= 480; n++) { tick(); city.update(x, 200); assert.equal(city.here(x, 200, 0), n === 480, `jump to ${x}, after ${n / 4} s`); }
+  }
+});
+
+test('a jump to ground already there ends the stop at once', (test) => {
+  const tick = clock(test), { city } = world(true, [[0, 0], [1, 0]]), waits = [];
+  city.onWait = (on) => waits.push(on); assert.equal(city.here(200, 200, 0), false);
+  const [w, m] = asked.find(([, m]) => m.id === '1_0'); w.onmessage({ data: answer(m) });
+  for (let n = 0; n < 4; n++) { tick(); city.update(200, 200); assert.equal(city.here(200, 200, 0), false); }
+  assert.ok(city.here(600, 200, 0)); assert.deepEqual(waits, [true, false]); assert.equal(city.failed, 0);
+});
+
+test('only time spent asking for the ground counts towards the deadline', (test) => {
+  const tick = clock(test), { city } = world(true);
+  assert.equal(city.here(200, 200, 0), false);
+  for (let n = 1; n <= 480; n++) {
+    if (n === 401) {
+      for (let k = 0; k < 520; k++) { tick(); city.update(200, 200); }
+      assert.equal(city.here(200, 200, 0), false, 'the map was open');
+    }
+    tick(); city.update(200, 200); assert.equal(city.here(200, 200, 0), n === 480);
+  }
+});
+
 test('a shop can ask again after the worker holding its fronts is replaced', async (test) => {
   const { Shops, lettering } = await import('../src/world/shops.js'), { buildShells, buildDetails } = await import('../src/city/shopfronts.js');
   await lettering(); const doc = globalThis.document; test.after(() => { globalThis.document = doc; });
@@ -257,7 +295,7 @@ test('a shop can ask again after the worker holding its fronts is replaced', asy
     const tile = city.tiles.get(first.id), stone = tile.stone;
     if (pending) { look(); assert.equal(tile.shell, 'asked'); }
     asked.length = 0; city.here(600, 200, 0);
-    for (let n = 0; n < 32; n++) { tick(); city.update(600, 200); }
+    for (let n = 0; n < 32; n++) { tick(); city.update(600, 200); assert.equal(city.here(600, 200, 0), false); }
     assert.ok(!city.workers.includes(old)); look();
     const knows = new Set();
     for (let n = 0; n < 12; n++) {
