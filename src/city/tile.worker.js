@@ -577,7 +577,17 @@ function buildBody(d, homes, signs, ox, oy, g, id, shells) {
 // the ground of one tile, with the rock that stands in it. tools/distant.mjs asks for it too, while the game is built
 export function lay(d, near, fineGrass = true) { const { x, y } = d.meta; T.crags = new Crags(); T.crags.add(x, y, d.crag); T.joints = new Joints(); if (!d.ft) d.joints = LESS.jointsOf(d, T, x, y, lift); T.joints.add(x, y, d.joints); return d.ft ? LESS.unpack(d, T, x, y) : buildGround(d, x, y, near, fineGrass); }
 
-let told = 0, dated = 0; globalThis.loading = { beat() { const now = performance.now(); if (now - told > 1000) { told = now; postMessage({ alive: 1 }); } }, open(n) { postMessage({ alive: 1, open: n }); } };      // tells the page that it is still at work, see public/guard.js
+// Report bytes for each file separately. A second download on this worker must not hide a stalled one.
+let told = 0, dated = 0; const heard = new Set();
+globalThis.loading = {
+  beat(url) {
+    const now = performance.now(); if (now - told >= 1000) { heard.clear(); told = now; }
+    if (heard.has(url)) return; heard.add(url);
+    const id = url.slice(url.lastIndexOf('/') + 1).split('.')[0];
+    postMessage({ alive: 1, id, shops: url.includes('/shops/') });
+  },
+  open(n) { postMessage({ alive: 1, open: n }); }
+};
 globalThis.onmessage = async ({ data }) => {
   if (data.init) { marked(data.init.mark); T = new Land(data.init.terrain, data.init.extent); SEA = data.init.sea; OWN = data.init.own || []; SHOPS = data.init.shops; ROOMS = data.init.rooms || []; TUCK = !!data.init.tuck; AFAR = data.init.distant; TURN = !!data.init.first; return fetchParts().catch(() => {}); }
   if (data.fronts) { const { fronts, ox, oy } = FRONTS.get(data.fronts) || {}; if (!fronts) return; if (data.what === 'list') { postMessage({ fronts }); return; } const mesh = data.what === 'shell' ? FRONT.buildShells(fronts) : FRONT.buildDetails(fronts.map((f) => ({ ...f, ground: (x, y) => f.floor ? f.floor - .02 * ((x - f.a[0]) * f.o[0] + (y - f.a[1]) * f.o[1]) : T.level(ox + x, oy + y) + KERB }))); postMessage({ detail: data.fronts, what: data.what, mesh }, [mesh.pos.buffer, mesh.nor.buffer, mesh.loc.buffer, mesh.kind.buffer, mesh.tint.buffer, mesh.idx.buffer]); return; }
