@@ -2,8 +2,9 @@
 // Road vehicles. The measures of each kind of car are in carkinds.js, the bus has its own here. Forward is +x, origin on the ground.
 import { BufferGeometry, CircleGeometry, Color, CylinderGeometry, Float32BufferAttribute, LatheGeometry, RingGeometry, Vector2 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { rank } from './rank.js';
 import { Kit, kitMaterial } from './kit.js';
-import { Skin, along, arc, outline, tub, lerp } from './carbody.js';
+import { Skin, along, arc, outline, tub, lerp, clamp } from './carbody.js';
 import { KINDS } from './carkinds.js';
 
 // Lamps carry a glow too faint to see. A parked car stays dark; drive.js knows the lamps of a moving car by these numbers.
@@ -34,7 +35,18 @@ function wheel(k, r, x, z, d, low, spokes = 5) {        // d: the side it faces
 }
 
 // One shape with the wheels at its end, so that a moving car can leave them out and turn its own: `body` counts the numbers before them.
-function joined(k, wheels) { const body = k.build(), w = new Kit(); wheels(w); const g = mergeGeometries([body, w.build()], false); g.userData.steps = []; g.userData.body = body.index.count; g.userData.lamps = [LAMP.front, LAMP.rear].map((l) => lampAt(g, l)); g.computeBoundingSphere(); return g; }
+// The body is always drawn whole. Keep its parts in construction order, so
+// at a depth tie the bus windows are drawn over the paint, then the bars.
+function joined(k, wheels) {
+  rank(k.parts);
+  const w = new Kit(); wheels(w);
+  const body = k.parts.reduce((n, p) => n + p.index.count, 0);
+  const g = mergeGeometries([...k.parts, w.build()], false);
+  g.userData.steps = []; g.userData.body = body;
+  g.userData.lamps = [LAMP.front, LAMP.rear].map((l) => lampAt(g, l));
+  g.computeBoundingSphere();
+  return g;
+}
 function lampAt(g, glow) { const p = g.attributes.position, q = g.attributes.kit; let x = 0, y = 0, z = 0, n = 0; for (let i = 0; i < p.count; i++) if (Math.abs(q.getZ(i) - glow) < 2e-4) { x = Math.abs(p.getX(i)) > Math.abs(x) ? p.getX(i) : x; y += p.getY(i); z += Math.abs(p.getZ(i)); n++; } return [x, z / n, y / n]; }      // how far to the front or back, to the side, and up
 
 // an invented number on a plate that looks along +x, or along -x with d = -1
@@ -44,6 +56,10 @@ function letters(k, c, x, y, d) {
 
 // The surfaces that the list of kinds names
 const FACE = { housing: gloss, lamp, lens, amber, red, dull, mesh, slat, line: seam, foot: black, trim: { c: '#8f9498', r: .35, m: .7 } }, OVER = { lamp: 2, amber: 2, lens: 2, red: 2, slat: 2, trim: 2 };
+// A narrow window bar can be too small for automatic ranking. Give each
+// whole strip a minimum rank in the same units as Kit (two per layer).
+const layer = (s, n) => ({ ...s, r: s.r + 2 * n });
+const surround = layer(gloss, 1), windowGlass = layer(glass, 2), post = layer(seam, 3);
 function car(c, low) {
   const k = new Kit(), rim = !low, half = c.L / 2, [fa, ra] = c.ax, arch = c.r + .055, p = c.square || 2, N1 = low ? 2 : N, wide = along(c.wide || [[-half, c.w * .97], [ra, c.w], [0, c.w * .982], [fa, c.w], [half, c.w * .9]]), [g0, g1] = c.glass || [.1, .91];
   const side = [.9, .3, -.4].filter((x) => c.ax.every((a) => Math.abs(x - a) > arch + .15)), turn = p > 2 ? [1, .97, .8, .45, 0, -.45, -.8, -.97, -1] : Array.from({ length: 9 }, (_, i) => Math.cos(i / 8 * Math.PI)), bend = low ? [1, .7, -.7, -1] : turn; for (const a of c.ax) side.push(...bend.map((t) => a + arch * t), a - arch - .02, a + arch + .02); side.sort((a, b) => b - a);
@@ -53,12 +69,15 @@ function car(c, low) {
   const { foot: [fx, bx, fw], roof: [rx, qx, rw], line, crown, bow, wall } = c.cab, roof = along(line), ring = (x0, x1, w, b, r) => { const a = outline({ x: x0, w, r, bow: b }, { x: x1, w, r, bow: b * .6 }, () => w, [], N1), i = N1 * 2 + 1, l = []; for (let q = 1; q < SIDE; q++) { const t = q / SIDE; l.push([wall ? lerp(wall, qx + .15, (q - 1) / (SIDE - 2)) : lerp(a[i - 1][0], a[i][0], t), w + Math.sin(t * Math.PI) * .03]); } return [...a.slice(0, i), ...l, ...a.slice(i)]; };
   const F = ring(fx, bx, fw, bow, .12), R = ring(rx, qx, rw, bow / 2, .1), cab = new Skin(F.length - 1, (i, v) => { const [x, z] = F[i], [X, Z] = R[i], b = Math.sin(v * Math.PI) * .025; return [lerp(x, X, v) + (i < 4 ? b : i > F.length - 5 ? -b : 0), lerp(top(x) - .02, roof(X), v ** .97), lerp(z, Z, v) + (i > 4 && i < F.length - 5 ? b : 0)]; }), m = cab.n, big = low ? .5 : 1, e = N1 * 2;
   cab.around(k, paint, low ? [0, 1] : [0, .5, 1]); cab.lid(k, c.cab.dark ? glass : paint, 1, crown, low ? [1, 0] : [1, .9, .5, 0]);
-  cab.patch(k, gloss, -e + .8 * big, e - .8 * big, Math.max(.01, g0 - .07), g1 + .04, .016, low ? 1 : 2, false, rim); cab.patch(k, glass, -e + 1.1 * big, e - 1.1 * big, g0, g1, .031, low ? 1 : 2, false);
+  cab.patch(k, surround, -e + .8 * big, e - .8 * big, Math.max(.01, g0 - .07), g1 + .04, .016, low ? 1 : 2, false, rim); cab.patch(k, windowGlass, -e + 1.1 * big, e - 1.1 * big, g0, g1, .031, low ? 1 : 2, false);
   if (c.gate === 'roll') { cab.back(k, shutter, m - 3.2 * big, .02, .84, .016, low ? 1 : 2, rim); if (!low) for (let i = 1; i < 7; i++) cab.back(k, groove, m - 3.2, .02 + i * .117, .029 + i * .117, .03, 1); }
-  else if (c.gate === 'doors') { const [a, b] = [m - 3.3 * big, m - .5 * big]; for (const [s, d, x, l, h, f] of [[gloss, .016, 0, .16, .84, rim], [glass, .031, .25 * big, .21, .79, false]]) cab.patch(k, s, a + x, b - x, l, h, d, 1, true, f); for (const q of [cab, body]) q.back(k, seam, q.n - .02, q === cab ? .02 : .3, .97, .016, 1); }
-  else { cab.back(k, gloss, m - e + .85 * big, .1, .93, .018, low ? 1 : 2, rim); cab.back(k, glass, m - e + 1.1 * big, .16, .88, low ? .036 : .033, low ? 1 : 2); }
-  // the side windows: glass in one dark frame, and the posts between the doors
-  const pane = c.pane.map(([x, a, b]) => [cab.find(x), a, b]), grown = pane.map(([u, a, b], i) => [u + (i ? i === pane.length - 1 ? .12 : 0 : -.12) * big, Math.max(.01, a - .06), b + .035]); cab.shape(k, gloss, grown, .016, low ? 1 : 3, rim); cab.shape(k, glass, pane, .031, low ? 1 : 2); for (const x of c.posts) cab.post(k, seam, x + .03, x - .02, .085, .07, .91, low ? .056 : .047, low ? 1 : 2);
+  else if (c.gate === 'doors') { const [a, b] = [m - 3.3 * big, m - .5 * big]; for (const [s, d, x, l, h, f] of [[surround, .016, 0, .16, .84, rim], [windowGlass, .031, .25 * big, .21, .79, false]]) cab.patch(k, s, a + x, b - x, l, h, d, 1, true, f); for (const q of [cab, body]) q.back(k, seam, q.n - .02, q === cab ? .02 : .3, .97, .016, 1); }
+  else { cab.back(k, surround, m - e + .85 * big, .1, .93, .018, low ? 1 : 2, rim); cab.back(k, windowGlass, m - e + 1.1 * big, .16, .88, low ? .036 : .033, low ? 1 : 2); }
+  // The same x can land halfway across a sloping windshield. Stop the side
+  // glass at the corners, before its surround runs over the front or back.
+  const pane = c.pane.map(([x, a, b]) => [clamp(cab.find(x), e - .5 * big, m - e + .5 * big), a, b]);
+  const grown = pane.map(([u, a, b], i) => [u + (i ? i === pane.length - 1 ? .12 : 0 : -.12) * big, Math.max(.01, a - .06), b + .035]);
+  cab.shape(k, surround, grown, .016, low ? 1 : 3, rim); cab.shape(k, windowGlass, pane, .031, low ? 1 : 2); for (const x of c.posts) cab.post(k, post, x + .03, x - .02, .085, .07, .91, low ? .056 : .047, low ? 1 : 2);
   // both faces
   const V = (y, u) => { const a = body.at(u, 0)[1], b = body.at(u, 1)[1]; return Math.min(.985, Math.max(0, (y - a) / (b - a))); };
   for (const [list, tail] of [[c.face, false], [c.rear, true]]) for (const [what, places, { fine } = {}] of list) {
@@ -102,18 +121,20 @@ function bus(low) {
   // the colours: a band along the foot that sweeps up at the back
   const sweep = (q) => lerp(.94, 2.86, Math.min(1, Math.max(0, (-1.9 - body.at(q, .5)[0]) / 2.4)) ** 1.3), wave = [u(-1.9), n]; body.patch(k, teal, 0, wave[0], V(.42), V(.93), .02, 2); body.patch(k, teal, ...wave, V(.42), V(sweep), low ? .03 : .026, low ? 4 : 8); body.patch(k, sun, u(5.4), wave[0], V(.95), V(1.01), .036);
   // one dark band of windows, the windshield, the sign above it, and two doors on the right
-  const room = { ...glass, glow: LAMP.inside }; body.patch(k, room, u(5.3), u(-5.2), V(1.42), V(2.42), .052, low ? 1 : 2); body.patch(k, glass, -c + .5, c - .5, V(1.02), V(2.4), .052, low ? 1 : 3, false); body.patch(k, gloss, -c + .7, c - .7, V(2.46), V(2.86), .052, 1, false); body.patch(k, room, n - c + 1.2, n, V(1.75), V(2.5), .052);
+  const room = layer({ ...glass, glow: LAMP.inside }, 2), door = layer({ ...gloss, glow: LAMP.inside }, 2);
+  const bar = layer(black, 3), jamb = layer(frame, 3);
+  body.patch(k, room, u(5.3), u(-5.2), V(1.42), V(2.42), .052, low ? 1 : 2); body.patch(k, glass, -c + .5, c - .5, V(1.02), V(2.4), .052, low ? 1 : 3, false); body.patch(k, gloss, -c + .7, c - .7, V(2.46), V(2.86), .052, 1, false); body.patch(k, room, n - c + 1.2, n, V(1.75), V(2.5), .052);
   const back = body.at(n, .2)[0];
-  for (const [a, b] of [[5.5, 4.4], [.1, -1.3]]) { body.patch(k, { ...gloss, glow: LAMP.inside }, u(a), u(b), V(.42), V(2.5), low ? .09 : .068, low ? 1 : 3, false); for (const x of [a - .03, (a + b) / 2, b + .03]) body.patch(k, frame, u(x + .025), u(x - .025), V(.44), V(2.48), low ? .115 : .084, low ? 1 : 3, false); }
+  for (const [a, b] of [[5.5, 4.4], [.1, -1.3]]) { body.patch(k, door, u(a), u(b), V(.42), V(2.5), low ? .09 : .068, low ? 1 : 3, false); for (const x of [a - .03, (a + b) / 2, b + .03]) body.patch(k, jamb, u(x + .025), u(x - .025), V(.44), V(2.48), low ? .115 : .084, low ? 1 : 3, false); }
   { const b = low ? 2 / 3 : 1; body.patch(k, gloss, c - 3.1 * b, c - .2 * b, V((u) => .64 + .05 * (c - u) / b / 3), V((u) => .84 + .05 * Math.max(0, 1 - (c - u) / b / 3)), .052); body.patch(k, lamp, c - 2.9 * b, c - .4 * b, V((u) => .8 + .05 * Math.max(0, 1 - (c - u) / b / 3)), V((u) => .825 + .05 * Math.max(0, 1 - (c - u) / b / 3)), .068);
     for (const [a, b2] of [[2.7, 2.1], [1.95, 1.35]]) body.patch(k, lens, c - a * b, c - b2 * b, V(.7), V(.785), .068); body.patch(k, amber, c - 1.15 * b, c - .45 * b, V(.69), V(.79), .068); body.patch(k, black, -c, c, 0, V(.41), .024, 1, false); const [px] = body.out(0, V(.56)(0), .04); k.box(.012, .15, .3, plate, px, .56, 0); }
   for (const z of [1, -1]) k.box(.05, .56, .18, dull, back - .035, 1.15, z * .98).box(.03, .2, .13, red, back - .07, 1.27, z * .98).box(.03, .1, .13, amber, back - .07, 1.0, z * .98);
-  for (const x of [2.75, 1.45, -2.3, -3.6]) body.patch(k, black, u(x + .035), u(x - .035), V(1.42), V(2.42), .068, low ? 1 : 2);
+  for (const x of [2.75, 1.45, -2.3, -3.6]) body.patch(k, bar, u(x + .035), u(x - .035), V(1.42), V(2.42), .068, low ? 1 : 2);
   k.box(.03, .6, 1.5, black, back - .025, .95, 0); for (let i = 0; i < 5; i++) k.box(.02, .035, 1.36, frame, back - .055, .75 + i * .1, 0); k.box(.012, .15, .3, plate, back - .035, 1.4, 0);
   for (const [x, l, w, h] of [[2.6, 1.9, 1.5, .2], [-2.6, 2.6, 1.7, .26]]) k.box(l, h, w, white, x, 3.07 + h / 2, 0).box(l * .7, .02, w * .6, frame, x, 3.08 + h, 0);
   for (const z of [1, -1]) k.box(.07, .42, .2, black, half + .16, 2.2, z * 1.24);
   if (!low) {
-    body.patch(k, black, u(4.2), u(.3), V(2.1), V(2.135), .068); body.patch(k, black, u(-1.5), u(-5.2), V(2.1), V(2.135), .068);
+    body.patch(k, bar, u(4.2), u(.3), V(2.1), V(2.135), .068); body.patch(k, bar, u(-1.5), u(-5.2), V(2.1), V(2.135), .068);
     for (const z of [1, -1]) { k.rod([half - .3, 2.6, z * 1.12], [half + .16, 2.42, z * 1.2], .018, black, 5).box(.012, .36, .16, chrome, half + .118, 2.2, z * 1.24); for (const a of ax) k.loft((z > 0 ? [0, 1] : [1, 0]).map((q) => Array.from({ length: 9 }, (_, i) => { const t = i / 8 * Math.PI; return [a + arch * Math.cos(t), .49 + arch * Math.sin(t), z * (q ? .75 : 1.24)]; })), black, { keep: true }); }
     // the rack for two bicycles, folded up
     const steel = { c: '#25282a', r: .5, m: .5 }, X = half + .1; for (const y of [.62, .86]) k.tube([[X - .14, y, -.75], [X + .06, y, -.7], [X + .06, y, .7], [X - .14, y, .75]], .018, steel, 12, 5); for (const z of [-.5, 0, .5]) k.rod([X + .06, .5, z], [X + .06, .98, z], .014, steel, 5);
