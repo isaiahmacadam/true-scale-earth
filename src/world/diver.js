@@ -10,8 +10,8 @@ import { RIPPLES } from './ripples.js';
 import { RUFFLE } from './ruffle.js';
 import { SWELL } from './swell.js';
 import { SEA } from './water.js';
+import { LEVEL } from './past.js'; export { LEVEL };
 
-export const LEVEL = { uSeaY: { value: 0 } };              // the still water, set once by sealife.js
 // The surface at a place given as (x, z), and a small step towards the eye, so that what lies on the water is not lost in it.
 export const ON_WATER = /* glsl */`uniform float uSeaY;
 float surfaceAt(vec2 p){ return uSeaY + swell(p, distance(p, uFine.xy)) + ripples(p).x; }

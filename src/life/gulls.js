@@ -85,7 +85,7 @@ export class Gulls {
     g.state = g.v > .02 ? 'walk' : 'stand'; if (g.off && g.open >= .98 && (g.v > LIFT || g.stuck)) this.lift(g, max(g.v, 1.4), 1.1);
   }
   // from here on it is in the air: `z` is the middle of its body now, which stays where it was
-  lift(g, v, vz) { const from = g.state; this.route(g); g.z += (from === 'swim' ? .035 : STAND) * g.size; g.state = 'rise'; g.v = v; g.vz = vz; g.power = 1; g.off = g.stuck = false; g.goal = null; g.head = 0; }
+  lift(g, v, vz) { const from = g.state; this.route(g); g.left = g.z; g.z += (from === 'swim' ? .035 : STAND) * g.size; g.state = 'rise'; g.v = v; g.vz = vz; g.power = 1; g.off = g.stuck = false; g.goal = null; g.head = 0; }
   land(g) {
     const kind = g.spot[3]; g.z -= (kind === 'water' ? .035 : STAND) * g.size; g.state = kind === 'water' ? 'swim' : 'stand'; g.firm = kind === 'perch' ? 0 : 1; g.glide = 0; g.wait = (kind === 'land' ? 25 : 12) + this.rnd() * 45; g.t = 1 + this.rnd() * 2; g.goal = null; g.off = false; if (kind !== 'land') g.v = 0; else g.state = 'walk';
   }
