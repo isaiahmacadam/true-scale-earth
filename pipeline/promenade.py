@@ -672,6 +672,11 @@ def behind(lines, runs, back=.2):
     new = []
     for q, *_ in runs: n = frame(q)[1]; new.append(shapely.LineString(q + n * back))
     if not new: return list(lines)
+    # A few short pieces of the ordinary cap can survive between sections of open beach.
+    joins = shapely.MultiLineString(shore.SPEC.get("sandJoins", [])).buffer(.04)
+    if not joins.is_empty:
+        shapely.prepare(joins)
+        lines = [l for l in lines if not joins.covers(l)]
     near = shapely.union_all(new).buffer(1.1, cap_style="flat"); shapely.prepare(near); out = []
     for l in lines: out += [k for k in shapely.get_parts(l.difference(near)) if k.length > .05] if near.intersects(l) else [l]
     return out + new
@@ -708,8 +713,6 @@ def sand_spits(sea, mapped, sand):
 def sand_end(a, sea, sand, mapped, holds, fore, origin, grid, ways):
     """The cut can run across a continuous beach. Bring its metre grid to the same height as
     the bank on both sides of the cut. The clearance under a path would leave a step here."""
-    from above_sea import level
-    from camber import walked
     # The end must cross the interior of the beach. Ignore a thin tip and sand on just one side.
     rim = sea.intersection(a.envelope.buffer(shore.OUTSIDE + 1))
     end = a.boundary.difference(rim.buffer(.01))
@@ -718,6 +721,21 @@ def sand_end(a, sea, sand, mapped, holds, fore, origin, grid, ways):
     back = shapely.shortest_line(end, mapped)
     if abs(back.length - shore.OUTSIDE) < .03 and rim.boundary.buffer(.03).covers(back):
         end = end.union(back)
+    meet(end, fore, origin, grid, ways, sand, holds)
+
+
+def sand_walk(fore, origin, meta, ways):
+    """Wait for the final shore grid. It fills in sand under a walk where only rock was known."""
+    from above_sea import unpack
+    grid = unpack(ways, meta["w"], meta["h"])
+    for line in shore.SPEC.get("sandJoins", []):
+        meet(shapely.LineString(line), fore, origin, grid, ways)
+
+
+def meet(end, fore, origin, grid, ways, sand=None, holds=()):
+    """Join the shore grid to dry sand, or to the paving where the beach runs up to a walk."""
+    from above_sea import level
+    from camber import walked
     x, y, u, v = end.bounds
     X, Y = np.meshgrid(np.arange(math.floor(x) - 3, math.ceil(u) + 4), np.arange(math.floor(y) - 3, math.ceil(v) + 4))
     j, i = (Y - origin[1]).astype(int), (X - origin[0]).astype(int)
@@ -734,6 +752,13 @@ def sand_end(a, sea, sand, mapped, holds, fore, origin, grid, ways):
     z = z[pad:-pad, pad:-pad]
     points = shapely.points(X, Y); d = shapely.distance(end, points)
     h = fore[j, i]; bank = (z + 1) * 100; old = (h & 1023).astype(float)
+    if sand is None:
+        # At a walk the ordinary clearance under the path would leave a 15 cm step.
+        # Hold the nearest posts 1 cm below the paving. A full diagonal of the metre
+        # grid reaches too far under a bend and sand can stand through the path.
+        use = (d <= 1.3) & (h & shore.SAND > 0) & (np.abs(bank - old) < 60)
+        fore[j[use], i[use]] = np.clip(np.round(bank[use]) - 1, 1, 1023).astype(np.uint16) | shore.SAND | shore.LEVEL
+        return
     # Only the corners of squares on the join may come out from under the bank.
     # Keep rock, pronounced drops and the clearance under a path or deck.
     join = d <= 1.5

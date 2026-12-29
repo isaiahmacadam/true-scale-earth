@@ -83,6 +83,24 @@ def sand_join():
     promenade.sand_end(tip, sea, tip, wall, [], h, (0, 0), high + 10, {})
     assert np.array_equal(h, before), "sand ends on one side of the cut"
 
+    # At a walk use the finished shore, after two passes that can fill missing sand.
+    import above_sea
+    h[:] = shore.SAND | shore.UNDER | 310
+    h[16, 28] = 310
+    h[18, 28] = shore.SAND | 180
+    cap = LineString([(28, 15), (28, 17)])
+    beyond = LineString([(28, 18), (28, 24)])
+    saved = shore.SPEC
+    try:
+        shore.SPEC = dict(sandJoins=[[[28, 12], [28, 20]]])
+        promenade.sand_walk(h, (0, 0), dict(w=11, h=11), dict(ways, ground=above_sea.packed(high)))
+        assert (h[15, 27:30] == shore.SAND | shore.LEVEL | 324).all(), "15 cm step at the walk"
+        assert h[15, 30] == shore.SAND | shore.UNDER | 310 and h[16, 28] == 310 and h[18, 28] == shore.SAND | 180
+        walls = promenade.behind([cap, beyond], [(np.array([(0., 1.), (0., 7.)]),)])
+        assert len(walls) == 2 and walls[0] == beyond, "lost a wall end or left an isolated cap in open sand"
+    finally:
+        shore.SPEC = saved
+
 sand_join()
 
 # a level crossing through a lower beach stays, however long the beach is, and so does nothing else of the land there

@@ -18,7 +18,7 @@ import common, overhead
 FILE = ROOT / "cities" / CITY / "seawall.json"; SPEC = json.loads(FILE.read_text()) if FILE.exists() else {}
 SEA = CFG.get("sea_level", .35); HARD = 2.6                    # metres either side of a path's middle that are level
 KERB = .15                                                     # m: paving over the land, as in src/city/tile.worker.js
-SAND, UNDER = 1024, 2048                                       # flags in the shore grid: sand, and hidden under the land
+SAND, UNDER, LEVEL = 1024, 2048, 4096                         # sand, hidden under land, and sand level with the walk
 parts = lambda g: [l for l in shapely.get_parts(shapely.line_merge(g)) if l.geom_type == "LineString" and l.length > .5] if not g.is_empty else []
 
 

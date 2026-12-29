@@ -8,6 +8,15 @@
     {"name": "Girl in a Wetsuit and the figurehead", "at": [-420, 1990], "reach": 240, "kind": "kerb"},
     {"name": "Third Beach", "at": [-2570, 2080], "reach": 220, "kind": "kerb"}
   ],
+  "_sandJoins": "Where sand meets the paving, keep the top edge of the beach level with the walk. Lines follow the land cut at the mapped walls (OpenStreetMap, December 2026) and the beach outline. Ends estimated from the 2018 and 2022 laser scans. No separate cap on these stretches.",
+  "sandJoins": [
+    [[-716.97, 2103.88], [-721.82, 2114.3], [-723.1, 2117.37], [-724.44, 2121.78], [-730.42, 2135.22], [-732.06, 2137.96]],
+    [[-2555.42, 2322.89], [-2556.43, 2328.2]],
+    [[-2558.9, 2336.2], [-2560.54, 2341.55], [-2564.39, 2340.36], [-2568.81, 2353.27], [-2565.71, 2354.55], [-2566.17, 2355.67], [-2566.28, 2361.88], [-2567.79, 2362.62], [-2569.05, 2363.8]],
+    [[-2603.08, 1944.24], [-2601.62, 1946.39]],
+    [[-2599.46, 1955.52], [-2598.06, 1954.84]],
+    [[-2098.56, 997.12], [-2097.84, 1002.35], [-2095.31, 1025.69], [-2095.44, 1027]]
+  ],
   "natural": [
     { "name": "Habitat Island and the shore behind it", "outline": [[662, -1392], [690, -1366], [745, -1343], [800, -1343], [806, -1362], [806, -1399], [775, -1424], [748, -1434], [700, -1436], [698, -1409], [690, -1400]], "seen": "slopes: federal laser scan 2016. Built of rock, cobble, gravel, sand and boulders, with logs to sit on: Christopher Cheung, Vancouver Courier, 14 September 2017, https://www.pwlpartnership.com/news/how-human-made-island-grew-organically-urban-oasis, read December 2026. Which stone lies where is a guess" },
     { "name": "English Bay, the bank between the steps to the beach and the wall further east", "outline": [[-1867.5, 620.8], [-1854.4, 613.0], [-1842.7, 607.4], [-1835.6, 606.4], [-1824.3, 600.7], [-1814.5, 590.9], [-1804.4, 575.7], [-1800.7, 571.2], [-1794.7, 570.5], [-1795.9, 561.5], [-1805.3, 562.8], [-1805.8, 563.4], [-1815.0, 565.6], [-1816.3, 567.5], [-1816.3, 569.8], [-1815.1, 571.7], [-1813.2, 572.6], [-1821.5, 585.1], [-1829.7, 593.3], [-1838.4, 597.6], [-1845.3, 598.6], [-1858.6, 605.0], [-1873.5, 613.8], [-1883.7, 626.6], [-1876.7, 632.2]], "seen": "no wall: the federal laser scan of 2018 and the one of 2022 by Metro Vancouver show a bank that rises 2 m over 2 to 4 m, where the walls on both sides of it are upright, and OpenStreetMap, read December 2026, draws the wall up to the steps and again from here on. Its outline was drawn by eye from the scans, so its ends and its edge may lie a few metres off. No open photo of it was found: what the bank is made of is a guess" }

@@ -7,7 +7,7 @@ Reads and changes only what 09_pack.py wrote. 18_beaches.py calls close_all() fi
 python pipeline/seams.py vancouver"""
 import json, pickle
 import numpy as np, shapely
-import camber, container, overhead, planks, promenade
+import camber, container, overhead, planks, promenade, shore
 from common import CACHE, OX, OY, X0, Y0
 from scipy import ndimage as ndi
 
@@ -158,6 +158,8 @@ def close_all(out, man, read, low, write):
             if not turn: h = pockets(h, low[a:b, x:d], top)
             q = close(L, W, h, g, top); v, u = slice(v.start, min(v.stop, b - a) + 1), slice(u.start, min(u.stop, d - x) + 1); new[a + v.start:a + v.stop, x + u.start:x + u.stop] = q[v, u]
         c.h = new
+    if shore.SPEC.get("sandJoins") and (out / "terrain.bin").exists():
+        promenade.sand_walk(new, (c.E0, c.N0), *read(out / "terrain.bin"))
     for (i, j), (x, y) in c.data.items():
         w = (slice(y, y + T + 1), slice(x, x + T + 1))
         if (new[w] == first[w]).all(): continue
