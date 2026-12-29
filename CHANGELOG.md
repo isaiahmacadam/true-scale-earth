@@ -8,6 +8,8 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - The whole seawall can be ridden in one go, from the Convention Centre around Stanley Park and False Creek to Kitsilano Beach, and back. Steps, gaps and mounds on the way are gone, the granite edge runs on, and the boardwalk on the south shore of False Creek meets the path at both ends.
 - Columns under bridges and decks are solid. You used to ride right through them.
 - Far fewer walls, roofs and boat windows flicker as you move.
+- Car windows keep their frames off the windshield, and the bars on buses sit above the glass.
+- Fog comes in and clears in the picture while the game is paused too.
 - The ride no longer stands still for good when a part of the city doesn't arrive. That part is fetched again, and after two minutes at the most you can go on.
 - Birds that fly over the water no longer leave flickering flecks in it.
 - Brockton Point has its three levels: the lighthouse stands on four open arches, with a lookout and two curved stairs. The terrace along the shore has its wall, its railing and all its benches, and you can walk under the tower and over the little bridge to its door. The number of steps is an estimate.
