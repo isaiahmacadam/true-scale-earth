@@ -45,10 +45,43 @@ def caps(room=.32):
     return z - room
 
 
+def beside_decks(h, top, sand, under, raw, wet):
+    """The fill beside a deck can carry its height right out to the submerged rim.
+    Where at least three of the four half-metre returns saw dry rock a metre
+    lower, follow that bank down into the water. Leave the deck itself alone."""
+    # The heights are centimetres above -1 m. Look for a fall from a metre
+    # above water to .75 m below it, within one more cell of the deck margin.
+    high, low, r = (WATER + 2) * 100, (WATER + .25) * 100, SIDE + 1
+    centre = h[r:-r, r:-r]; j, i = np.nonzero((centre >= high) & (centre & (sand | under) == 0)); j += r; i += r
+    rim = h[j[:, None] + [-1, 0, 0, 1], i[:, None] + [0, -1, 1, 0]]
+    face = ((rim > 0) & (rim <= low)).any(1); j, i = j[face], i[face]
+    reach = np.arange(-r, r + 1)
+    near = top[j[:, None, None] + reach[:, None], i[:, None, None] + reach].min((1, 2)) < NONE - 1
+    if not near.any(): return
+
+    # Read all nine posts together. One metre either side keeps the drop
+    # from simply moving back a row. Index 4 is the top of the drop itself.
+    y, x = np.mgrid[-1:2, -1:2].reshape(2, -1)
+    j, i = j[near, None] + y, i[near, None] + x
+    q = 2 * j[..., None] + [-1, -1, 0, 0], 2 * i[..., None] + [-1, 0, -1, 0]
+    a = raw[q]; dry = np.isfinite(a) & ~wet[q]; count = dry.sum(2)
+    highest = np.where(dry, a, -np.inf).max(2); old = h[j, i]; drop = old / 100 - 1 - highest
+    cut = (count[:, 4] >= 3) & (drop[:, 4] > 1)
+    # Keep small variations in the stones. At the submerged rim take only
+    # low returns, so a board or a railing cannot bring the rock back up.
+    use = cut[:, None] & (count >= 3) & (old > 0) & (old & (sand | under) == 0)
+    use &= (drop > .6) | ((old <= low) & (highest < WATER + 1))
+    z = np.where(dry, a, 0).sum(2)[use] / count[use]
+    h[j[use], i[use]] = np.clip(np.round((z + 1) * 100), 1, 1000)
+
+
 def rock(fore, sand, under):
     """The strip of the shore as shore.py wrote it, with its rock cut down to caps(). A beach may run up to a deck, and what lies `under`
     the land is not drawn. Where not even the deepest rock has room, there is none."""
-    h = np.array(fore); top = caps()[:h.shape[0], :h.shape[1]]; hit = (h > 0) & (h & (sand | under) == 0) & ((h & 1023) / 100 - 1 > top)
+    h = np.array(fore); top = caps()[:h.shape[0], :h.shape[1]]
+    raw, wet = CACHE / "dsm_raw.npy", CACHE / "wet.npy"
+    if raw.exists() and wet.exists(): beside_decks(h, top, sand, under, np.load(raw, mmap_mode="r"), np.load(wet, mmap_mode="r"))
+    hit = (h > 0) & (h & (sand | under) == 0) & ((h & 1023) / 100 - 1 > top)
     h[hit] = np.where(top[hit] < -.98, 0, np.round((top[hit] + 1) * 100)); print("rock below walkways and bridges, cut down", int(hit.sum()), "m2", flush=True); return h
 
 
