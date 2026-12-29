@@ -651,6 +651,26 @@ def behind(lines, runs, back=.2):
     return out + new
 
 
+def sand_spits(sea, mapped, sand):
+    """A cut by shore.outside can leave a tongue of the old beach connected at one end.
+    Its inside edge is the limit of the cut, exactly OUTSIDE metres from the mapped wall.
+    Where sand continues on the far side, keep the measured beach below it instead."""
+    edge = []; r = shore.OUTSIDE
+    shapely.prepare(mapped); shapely.prepare(sand)
+    for ring in shapely.get_parts(sea.boundary):
+        if not sand.intersects(ring): continue
+        p = np.asarray(ring.coords); mid = shapely.points((p[:-1] + p[1:]) / 2)
+        hit = shapely.dwithin(mapped, mid, r + .02) & ~shapely.dwithin(mapped, mid, r - .02) & shapely.dwithin(sand, mid, .02)
+        edge.extend(shapely.linestrings(np.stack([p[:-1][hit], p[1:][hit]], axis=1)))
+    for l in shapely.get_parts(shapely.line_merge(shapely.MultiLineString(edge))):
+        strip = l.buffer(1.5 * r, cap_style="flat")
+        for a in shapely.get_parts(strip.difference(sea)):
+            # A wider bank runs out of the strip. At a turn a sliver can approach the
+            # next length of wall. Keep everything within reach of the wall itself.
+            if not a.intersects(l) or a.distance(mapped) < r - ON or not l.buffer(1.5 * r - .02).covers(a): continue
+            if a.intersection(sand).area > a.area / 2: yield a
+
+
 def offshore(G, runs, wet, fore, origin):
     """Where shore.outside cut back to the mapped wall, the old ocean outline can leave thin islands.
     A rock there still has its scan heights, but no flat lawn or paving with a quay around it.
@@ -664,9 +684,10 @@ def offshore(G, runs, wet, fore, origin):
     other = mapped.difference(near).buffer(.45)
     holds = [G["paving"].b, G["pier"], G["road_deck"], *[G["final"][k] for k in ("road", "sidewalk", "path", "bike", "plaza")]]
     shapely.prepare(front); out = []
-    for ring in (r for s in shapely.get_parts(G["sea"]) for r in s.interiors if front.intersects(r)):
-        a = shapely.Polygon(ring)
-        if not outer.covers(a) or not a.buffer(-shore.OUTSIDE).is_empty or other.intersects(a) or any(g.intersection(a).area > .01 for g in holds): continue
+    islands = [shapely.Polygon(r) for s in shapely.get_parts(G["sea"]) for r in s.interiors if front.intersects(r)]
+    spits = [a for a in sand_spits(G["sea"], mapped, G["final"]["sand"]) if outer.intersects(a)]
+    for a in [a for a in islands if outer.covers(a)] + spits:
+        if not a.buffer(-shore.OUTSIDE).is_empty or other.intersects(a) or any(g.intersection(a).area > .01 for g in holds): continue
         out.append(a)
         # Expose the metre grid of the shore under the island. Fill missing samples from the bare scan.
         x, y, u, v = a.bounds
@@ -697,12 +718,13 @@ def off_rocks(x, y, cells, tris, rocks):
     return out
 
 
-def sides(lines, sea, rocks, front, other):
+def sides(lines, sea, rocks, front, other, sand=None):
     """Only an edge with land behind it needs a side. Where the outline doubles back over the water
     there is none. A bank facing the wall slopes down to the rock (2). A separate mapped wall on
     solid ground keeps the same masonry as a plain quay, marked 3 so we can tell the two apart."""
     for l, kind in lines:
-        if kind or not (front.dwithin(l, .36) or rocks.intersects(l)):
+        beach = sand is not None and sand.dwithin(l, shore.OUTSIDE) and other.dwithin(l, shore.OUTSIDE)
+        if kind or not (front.dwithin(l, .36) or rocks.intersects(l) or beach):
             yield l, kind
             continue
         p = np.asarray(l.coords); mid = (p[1:] + p[:-1]) / 2; t = np.diff(p, axis=0)
@@ -711,6 +733,12 @@ def sides(lines, sea, rocks, front, other):
         on = shapely.contains_xy(front, *mid.T)
         # Check one cap width past the end too, where an oblique flight interrupts the wall.
         drop = shapely.contains_xy(rocks, *mid.T) | (shapely.dwithin(front, shapely.points(mid), .36) & left & right)
+        # A mapped wall can run behind a beach where there are no fitted slabs. At the
+        # far edge of the cut a return stroke with water on both sides cannot support a cap.
+        if beach:
+            points = shapely.points(mid); r = shore.OUTSIDE
+            bare = shapely.dwithin(sand, points, r) & shapely.dwithin(other, points, r) & ~shapely.dwithin(other, points, r - ON)
+            drop |= bare & shapely.contains_xy(sea, *(mid + n * .15).T) & shapely.contains_xy(sea, *(mid - n * .15).T)
         bank = on & (left ^ right)
         tag = np.where(bank, np.where(shapely.contains_xy(other, *mid.T), 3, np.where(left, 2, -2)), 0)
         tag[drop] = -1

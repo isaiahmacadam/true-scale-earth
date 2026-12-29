@@ -247,7 +247,7 @@ if __name__ == "__main__":
     kerb = by_tile([q for l in kerb for q in (shapely.get_parts(l.difference(same)) if l.intersects(same) else [l]) if q.geom_type == "LineString" and q.length > .05])
     kerb = {k: [(l, t) for l, t in v if not wet.contains(l.interpolate(.5, normalized=True))] for k, v in kerb.items()}
     shore = promenade.behind(G["shore"], granite); slants = getattr(G["paving"], "slants", []); shore = by_tile(shore + slants, [0] * len(shore) + [2] * len(slants))
-    for k in shore: shore[k] = list(promenade.sides(shore[k], G["sea"], rocks, front, outer_wall))
+    for k in shore: shore[k] = list(promenade.sides(shore[k], G["sea"], rocks, front, outer_wall, G["final"]["sand"]))
     paint = list(tile_marks(G["marks"], tkey))
     marks = by_tile([g for _, g in paint], [k for k, _ in paint])
     del paint

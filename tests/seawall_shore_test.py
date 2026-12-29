@@ -23,6 +23,27 @@ assert sides(sea, outer.buffer(.45)) == [(outer, 3)], "a separate mapped retaini
 assert sides(sea, empty) == [(shapely.reverse(outer), 2)], "the bank should slope toward the sea"
 assert not sides(front, outer.buffer(.45)), "an edge with water on both sides still stands"
 assert list(promenade.sides([(outer, 0)], front, empty, empty, empty)) == [(outer, 0)], "changed an edge away from the seawall"
+
+# The fitted granite has ended but the mapped wall continues behind a beach. The old shoreline
+# runs out and back on the sand, with less land between the two strokes than half a cap.
+back = LineString([(0, 8), (100, 8)])
+beach = box(0, -20, 100, 8).difference(box(20, -.1, 80, 0))
+sand = box(20, -.1, 80, 0)
+assert not list(promenade.sides([(outer, 0)], beach, empty, empty, back.buffer(.45), sand)), "a false face at the foot of the beach"
+for water, known, patch in [(sea, back, sand), (beach, outer, sand), (beach, back, empty)]:
+    assert list(promenade.sides([(outer, 0)], water, empty, empty, known.buffer(.45), patch)) == [(outer, 0)], "lost a solid bank, a mapped wall or an edge away from sand"
+
+# A narrow piece of high sand can be attached at one end. Its long edge comes from the
+# eight-metre cut, a metre grid of beach already runs below it.
+tip = Polygon([(30, 0), (70, 0), (70, -5)])
+water = box(0, -20, 100, 8).difference(tip.union(box(70, -5, 100, 8)))
+assert shapely.union_all(list(promenade.sand_spits(water, back, tip))).equals(tip)
+# A turn at one end of the cut can bring the next length of wall closer to the sand.
+turn = LineString([(23.5, 0), (23.5, 8), (100, 8)])
+assert shapely.union_all(list(promenade.sand_spits(water, turn, tip))).equals(tip)
+assert not list(promenade.sand_spits(water, back, empty)), "removed a bank without sand"
+assert not list(promenade.sand_spits(water, mapped, tip)), "removed a bank away from the cut"
+assert not list(promenade.sand_spits(box(0, 0, 100, 8), back, box(0, -25, 100, 0))), "cut into a wide beach"
 assert shore.outside(sea, [mapped], read(3.8)).is_empty and shore.outside(sea, [mapped], read(np.nan)).is_empty, "level ground in front of a wall, or ground that the scan doesn't see, stays as the map draws it"
 
 # a level crossing through a lower beach stays, however long the beach is, and so does nothing else of the land there
