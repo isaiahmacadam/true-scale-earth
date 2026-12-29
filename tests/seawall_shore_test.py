@@ -55,6 +55,36 @@ assert not list(promenade.sand_spits(water, mapped, tip)), "removed a bank away 
 assert not list(promenade.sand_spits(box(0, 0, 100, 8), back, box(0, -25, 100, 0))), "cut into a wide beach"
 assert shore.outside(sea, [mapped], read(3.8)).is_empty and shore.outside(sea, [mapped], read(np.nan)).is_empty, "level ground in front of a wall, or ground that the scan doesn't see, stays as the map draws it"
 
+# Sand across the cut and its return to the wall. Leave room under the path, but no step in the beach.
+def sand_join():
+    tip = box(10, 6, 20, 16); beach = tip.union(box(10, 16, 40, 40)); sea = box(0, 0, 40, 40).difference(beach)
+    wall = LineString([(28, 16), (28, 0)]); path = box(27, 17, 30, 19)
+    high = np.full((11, 11), 2200, np.uint16); h = np.full((41, 41), shore.SAND | 300, np.uint16)
+    h[16:] |= shore.UNDER; h[15, 16] = 0; h[16, 13] = 300; h[16, 14] = shore.SAND | 200
+    final = dict(sand=beach, path=path, road=empty, sidewalk=empty, bike=empty, plaza=empty)
+    g = dict(sea=sea, final=final, paving=SimpleNamespace(b=empty), pier=empty, road_deck=empty)
+    layer, scan = promenade.layer, shore.scan
+    try:
+        promenade.layer = lambda name: [{"class": "wall", "geometry": wall}]
+        shore.scan = lambda x, y, bare=False: np.full(len(x), 2.)
+        promenade.offshore(g, [(np.array(wall.coords),)], np.zeros_like(h, bool), h, (0, 0), high, {})
+    finally:
+        promenade.layer, shore.scan = layer, scan
+    assert (h[15:18, 16] == shore.SAND | 315).all(), "a step or bare stone between two pieces of beach"
+    assert h[16, 24] == shore.SAND | 315, "the step continues along the return to the wall"
+    assert 300 < (h[14, 16] & 1023) < 315 and h[13, 16] == shore.SAND | 300, "the bank runs too far into the beach"
+    assert h[17, 28] == shore.SAND | shore.UNDER | 300 and h[16, 13] == 300 and h[16, 14] == shore.SAND | 200
+    # A wall profile takes precedence over the grid. It is encoded in twentieths of a metre.
+    ways = dict(wayn=np.array([2]), wayk=np.array([0]), way0=np.array([560, 0]), wayd=np.array([0, 0, 0, 640]),
+                wayz=np.array([2210, 2210]), wayf=np.array([63, 63]))
+    promenade.sand_end(tip, sea, beach, wall, [], h, (0, 0), high, ways)
+    assert h[16, 27] == shore.SAND | 325 and h[16, 16] == shore.SAND | 315
+    before = h.copy()
+    promenade.sand_end(tip, sea, tip, wall, [], h, (0, 0), high + 10, {})
+    assert np.array_equal(h, before), "sand ends on one side of the cut"
+
+sand_join()
+
 # a level crossing through a lower beach stays, however long the beach is, and so does nothing else of the land there
 cross = lambda x, y: np.where((np.asarray(y) > 6) | (np.abs(np.asarray(x) - 50) < 10), 4., 2.); wide = box(-10, -50, 110, 0); front = shore.outside(wide, [mapped], cross)
 assert front.intersection(box(42, 0, 58, 6)).is_empty and abs(front.area - 80 * 6) < 40, f"{front.area:.0f} m2 of beach on both sides of a crossing"

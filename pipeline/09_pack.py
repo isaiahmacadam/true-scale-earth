@@ -116,7 +116,7 @@ if __name__ == "__main__":
     stairs = ROOT / "cities" / CITY / "models" / "outdoor-stairs.json"
     down = [r for r in json.loads(stairs.read_text()).get("up", []) if r[2] == 3] if stairs.exists() else []
     brims.dry_paths(wet, G["final"]["path"], (LX, LY), down)
-    granite = promenade.wall(G, ride); rocks, front, outer_wall = promenade.offshore(G, granite, wet, fore, (LX, LY))
+    granite = promenade.wall(G, ride); rocks, front, outer_wall = promenade.offshore(G, granite, wet, fore, (LX, LY), q, proms)
     promenade.footing(fore, wet, granite, (LX, LY), G["sea"])
     promenade.sand_at_steps(fore, granite, (LX, LY), down)
     # decks: the difference to the cell before, else to the one in the row before, plus one, because 0 says that there is no deck. A third smaller

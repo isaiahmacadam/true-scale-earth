@@ -705,7 +705,50 @@ def sand_spits(sea, mapped, sand):
             if a.intersection(sand).area > a.area / 2: yield a
 
 
-def offshore(G, runs, wet, fore, origin):
+def sand_end(a, sea, sand, mapped, holds, fore, origin, grid, ways):
+    """The cut can run across a continuous beach. Bring its metre grid to the same height as
+    the bank on both sides of the cut. The clearance under a path would leave a step here."""
+    from above_sea import level
+    from camber import walked
+    # The end must cross the interior of the beach. Ignore a thin tip and sand on just one side.
+    rim = sea.intersection(a.envelope.buffer(shore.OUTSIDE + 1))
+    end = a.boundary.difference(rim.buffer(.01))
+    if end.length < 1 or not end.intersects(sand.intersection(a.envelope.buffer(1)).buffer(-.25)): return
+    # The same cut can continue straight across the old shore to the wall that made it.
+    back = shapely.shortest_line(end, mapped)
+    if abs(back.length - shore.OUTSIDE) < .03 and rim.boundary.buffer(.03).covers(back):
+        end = end.union(back)
+    x, y, u, v = end.bounds
+    X, Y = np.meshgrid(np.arange(math.floor(x) - 3, math.ceil(u) + 4), np.arange(math.floor(y) - 3, math.ceil(v) + 4))
+    j, i = (Y - origin[1]).astype(int), (X - origin[0]).astype(int)
+    if i.min() < 0 or j.min() < 0 or i.max() >= fore.shape[1] or j.max() >= fore.shape[0]: return
+    # Sample the land and its path profile at metre posts. Keep a rim for the nearby paths
+    # and shift their origins half a metre since walked samples the middle of each cell.
+    pad = 14
+    I, J = np.meshgrid(np.arange(i.min() - pad, i.max() + pad + 1), np.arange(j.min() - pad, j.max() + pad + 1))
+    z = level(grid, I, J) / 100 - 20 + .15
+    if "way0" in ways:
+        off = np.array([I.min(), J.min()]) - .5
+        local = dict(ways, way0=(ways["way0"].reshape(-1, 2) - np.round(20 * off).astype(int)).ravel())
+        z = walked(z, local, *(off + origin))
+    z = z[pad:-pad, pad:-pad]
+    points = shapely.points(X, Y); d = shapely.distance(end, points)
+    h = fore[j, i]; bank = (z + 1) * 100; old = (h & 1023).astype(float)
+    # Only the corners of squares on the join may come out from under the bank.
+    # Keep rock, pronounced drops and the clearance under a path or deck.
+    join = d <= 1.5
+    beach = (h & shore.SAND > 0) & (np.abs(bank - old) < 40)
+    use = beach & (join | ((d < 3) & (h & shore.UNDER == 0)))
+    use |= join & (h == 0) & shapely.contains_xy(sand, X, Y)
+    use &= shapely.dwithin(sand, points, 1.1)
+    for g in holds: use &= ~shapely.dwithin(g, points, 1.5)
+    # Ease back to the scan on the exposed beach over the next metre and a half.
+    w = np.clip((3 - d) / 1.5, 0, 1)
+    height = np.where(h == 0, bank, old + (bank - old) * w)
+    fore[j[use], i[use]] = np.clip(np.round(height[use]), 1, 1023).astype(np.uint16) | shore.SAND
+
+
+def offshore(G, runs, wet, fore, origin, grid, ways):
     """Where shore.outside cut back to the mapped wall, the old ocean outline can leave thin islands.
     A rock there still has its scan heights, but no flat lawn or paving with a quay around it.
     Keep any island with a second mapped wall, building, deck or walk."""
@@ -731,8 +774,12 @@ def offshore(G, runs, wet, fore, origin):
         inside = (j >= 0) & (j < wet.shape[0]) & (i >= 0) & (i < wet.shape[1])
         j, i = j[inside], i[inside]
         z = shore.scan(X[inside], Y[inside], bare=True)
-        fore[j, i] = np.where(fore[j, i], fore[j, i] & (shore.UNDER - 1), np.clip(np.round((z + 1) * 100), 0, 1023))
+        bare = np.clip(np.round((z + 1) * 100), 0, 1023).astype(np.uint16)
+        beach = a in spits
+        if beach: bare[(bare > 0) & shapely.contains_xy(G["final"]["sand"], X[inside], Y[inside])] |= shore.SAND
+        fore[j, i] = np.where(fore[j, i], fore[j, i] & (shore.UNDER - 1), bare)
         wet[j, i] = True
+        if beach: sand_end(a, G["sea"], G["final"]["sand"], mapped, holds, fore, origin, grid, ways)
     rocks = shapely.union_all(out).buffer(.02)       # the land vertices are rounded to centimetres
     for g in (rocks, other, G["sea"]): shapely.prepare(g)
     return rocks, front, other
