@@ -54,3 +54,8 @@ test('a request that nothing answers is given up and sent again, and a file that
   let n = 0, none = 0; const s = createServer((q, r) => { if (q.url === '/none') { none++; r.writeHead(404).end(); return; } if (++n === 1) return; if (n === 2) { r.writeHead(200, { 'content-length': 20 }); r.write('{"a"'); return; } r.end('{"a":1}'); }).listen(0); await new Promise((go) => s.once('listening', go)); const at = `http://localhost:${s.address().port}`;
   await assert.rejects(get(`${at}/a`, null, {}, 60), /no answer/); await assert.rejects(get(`${at}/a`, null, {}, 60).then((r) => r.json()), /no answer/); assert.deepEqual(await json(`${at}/a`), { a: 1 }); await assert.rejects(json(`${at}/none`), (e) => e.missing); assert.equal(none, 1); s.closeAllConnections(); s.close();
 });
+
+test('a trickle that moves the bar by less than a hundredth is no way forward', async () => {
+  const before = globalThis.loading, told = []; globalThis.loading = { beat: (on) => told.push(on) };
+  try { const { way } = await import('../src/intro/way.js'); for (let i = 1; i <= 100; i++) way.set('map', i / 1e4); assert.equal(told.length, 100); assert.ok(told.every((on) => !on)); for (let i = 1; i <= 100; i++) way.set('map', .01 + i / 1e3); assert.equal(told.filter(Boolean).length, Math.floor(way.p * 100)); } finally { globalThis.loading = before; }
+});
