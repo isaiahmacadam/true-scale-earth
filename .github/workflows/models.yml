@@ -12,7 +12,7 @@ concurrency:
 jobs:
   compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60           # with every kind of model changed, 30 were not enough
     steps:
       - uses: actions/checkout@v7
         with:
