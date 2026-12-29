@@ -16,9 +16,10 @@ export class Homeward {
     const to = Math.atan2(h.y - g.y, h.x - g.x), you = Math.atan2(me.y - g.y, me.x - g.x), off = Math.atan2(Math.sin(to - you), Math.cos(to - you)); g.off = true; g.spot = [g.x, g.y, g.z, g.state === 'swim' ? 'water' : f.floor(g.x, g.y) === null ? 'perch' : 'land']; g.aim = f.open({ ...g, a: Math.abs(off) > .9 || hypot(me.x - g.x, me.y - g.y) > 3 ? to : you + (off < 0 ? -.9 : .9) });
   }
   get flies() { return ['rise', 'glide', 'land'].includes(this.g.state); }
-  // its place, or a few steps beside it if that is where you stand
+  // its place, or if that is where you stand, a few steps beside it, on the side it comes from
   place() {
-    const h = this.home(), { me } = this, f = this.flock(), free = (x, y) => hypot(x - me.x, y - me.y) > ROOM; if (free(h.x, h.y)) return [h.x, h.y]; for (const d of [3.5, 5]) for (let k = 0; k < 8; k++) { const x = h.x + Math.cos(k * Math.PI / 4) * d, y = h.y + Math.sin(k * Math.PI / 4) * d; if (free(x, y) && f.floor(x, y) !== null) return [x, y]; } return [h.x, h.y];
+    const { g, me } = this, h = this.home(), f = this.flock(), free = ([x, y]) => hypot(x - me.x, y - me.y) > ROOM, far = ([x, y]) => hypot(x - g.x, y - g.y), at = [h.x, h.y]; if (free(at)) return at;
+    return [3.5, 5].flatMap((d) => Array.from({ length: 8 }, (_, k) => [h.x + Math.cos(k * Math.PI / 4) * d, h.y + Math.sin(k * Math.PI / 4) * d])).filter((p) => free(p) && f.floor(...p) !== null).sort((a, b) => far(a) - far(b))[0] || at;
   }
   aim() { const { g } = this, [x, y] = this.place(); g.spot = g.to = [x, y, this.flock().floor(x, y) ?? this.home().z, 'land']; g.tilt = null; }
   there() { const { g } = this, h = this.home(), [x, y] = this.place(); this.on = false; this.set = true; Object.assign(g, { x, y, z: this.flock().floor(x, y) ?? h.z, a: h.a, v: 0, vz: 0, state: 'stand', open: 0, legs: 1, tread: 1, power: 0, bank: 0, pitch: 0, patter: 0, firm: 1, tilt: null, spot: null, off: false }); }
@@ -26,7 +27,8 @@ export class Homeward {
   step(dt) {
     const { g, me } = this, h = this.home(), trip = hypot(me.x - this.was[0], me.y - this.was[1]) > TRIP; this.was = [me.x, me.y]; this.t += dt;
     if (trip || (!this.sees(g.x, g.y, g.z) && (this.t > LONG || !this.sees(h.x, h.y, h.z)))) return this.there();
-    if (this.flies && g.spot && hypot(g.to[0] - me.x, g.to[1] - me.y) < ROOM && hypot(g.to[0] - g.x, g.to[1] - g.y) > 5) this.aim(); this.flock().step(g, dt, { x: me.x, y: me.y, z: me.z, v: 0, kin: true }, false, 0);
+    if (this.flies && g.spot && hypot(g.to[0] - me.x, g.to[1] - me.y) < ROOM) this.aim();      // also in the last metre
+    this.flock().step(g, dt, { x: me.x, y: me.y, z: me.z, v: 0, kin: true }, false, 0);
     if (!this.flies) { if (!g.off) { this.on = false; g.spot = null; } } else if (!g.spot) this.aim();
   }
 }
