@@ -17,12 +17,14 @@ export class Shouts {
     const s = P.scenes.on.find((o) => o.event?.what === 'run' && !o.over && o.cast?.length > 2); if (!s) { this.on = null; queue.length = 0; return false; }
     const away = s.away(me), v = abs(me.v); if (this.on !== s || (this.met && (away > AWAY || (this.time += dt) > AGAIN))) this.start(s); if (away > AWAY) return false; this.met = true;
     if (chat.talk || P.says || v > 13 || (me.ghost && (me.high > 2.5 || v > 2))) return false;
-    if (queue.length) { const q = queue[0]; if ((q.left -= dt) < 0) { queue.length = 0; return false; } const p = this.rest >= q.wait && this.voice(q.by, me); if (!p) return false; queue.shift(); return this.say(p, q.text, q.long); }
+    // The tail can be well behind the pack. Keep a bike warning alive
+    // across the gap while the bike is still coming up behind them.
+    if (queue.length) { const q = queue[0]; if ((q.left -= dt) < 0 && (q.by !== 'up' || !s.bike)) { queue.length = 0; return false; } const p = this.rest >= q.wait && this.voice(q.by, me); if (!p) return false; queue.shift(); return this.say(p, q.text, q.long); }
     if (this.left < 1 || this.rest < 1) return false;
     if (s.bike > 0 && !this.rang) { const p = this.voice('back', me), l = p && this.call('bike', p, me, when); if (l) { this.rang = this.called = true; return this.pass(p, l, 'up'); } }
     if (!this.goose && this.geese(s)) { const p = this.voice('front', me); if (p) { this.goose = true; const l = this.call('goose', p, me, when); if (l) { this.called = this.seen = true; return this.pass(p, l, 'down'); } } }
     if (!this.seen && this.walker(s, me)) { const p = this.voice('front', me); if (p) { this.seen = true; const l = this.warns && this.call('walker', p, me, when); if (l) { this.called = true; return this.pass(p, l, 'down'); } } }
-    if (!this.sided && s.side && this.seen && !this.called) { const p = this.voice('front', me); if (p) { this.sided = true; const l = P.rnd() < .5 && this.call(s.side, p, me, when); if (l) { this.called = true; return this.pass(p, l, 'down', this.late(s.side, me, when), 1); } } }
+    if (!this.sided && s.side && this.seen && !this.called) { const p = this.voice('front', me); if (p) { this.sided = true; const l = P.rnd() < .5 && this.call(s.side, p, me, when); if (l) { this.called = true; chat.heard(l.say); return this.pass(p, l, 'down', this.late(s.side, me, when), 1); } } }
     if (!this.called) { const p = this.voice('front', me); if (p) { this.called = true; const l = this.pick(p, 'pack', me, when); if (l) return this.shout(p, l); } }
     if (this.alone) { const p = this.voice('last', me); if (p) { this.alone = false; const l = this.pick(p, 'last', me, when); if (l) return this.shout(p, l); } } return false;
   }
@@ -40,13 +42,19 @@ export class Shouts {
     } return best;
   }
   // somebody on foot whom the first of them is about to reach: you, or one of the others
-  walker(s, me) { const h = s.cast[0], c = cos(h.a), n = sin(h.a), ahead = (x, y) => { const f = (x - h.x) * c + (y - h.y) * n; return f > 2 && f < 13 && abs((x - h.x) * n - (y - h.y) * c) < 1.4; }; return (me.walk && !me.ghost && ahead(me.x, me.y)) || this.chat.people.list.some((q) => q.run === undefined && q.v > .3 && ahead(q.x, q.y)); }
+  // Look as far as the first greeting carries. Otherwise both lines can
+  // be spoken for before the walker ahead is close enough to call out.
+  walker(s, me) { const h = s.cast[0], c = cos(h.a), n = sin(h.a), ahead = (x, y) => { const f = (x - h.x) * c + (y - h.y) * n; return f > 2 && f < NEAR && abs((x - h.x) * n - (y - h.y) * c) < 1.4; }; return (me.walk && !me.ghost && ahead(me.x, me.y)) || this.chat.people.list.some((q) => q.run === undefined && q.v > .3 && ahead(q.x, q.y)); }
   // geese on their way, a little ahead of the first of them
   geese(s) { const h = s.cast[0], c = cos(h.a), n = sin(h.a); return !!this.chat.people.geese?.list.some((g) => { const f = (g.x - h.x) * c + (g.y - h.y) * n; return f > 2 && f < 15 && abs((g.x - h.x) * n - (g.y - h.y) * c) < 1.8; }); }
   now(p, who, me, when) { const s = this.on, n = this.chat.moment(p, me, when); if (p.held && p.v < .6) n.near.add('light'); if (s.climbs?.(p)) n.near.add('hill'); return Object.assign(n, { who: [who], two: true, time: 99 }); }
   // "On your left!" belongs to all runners, so a club takes the short ones of those who run alone. What the last one says to it comes from their own lines
   late(side, me, when) { const p = this.on.cast.at(-1), n = this.now(p, 'last', me, when); n.near.add(side); return this.chat.choose(this.chat.lines.filter((q) => q.who?.includes('last') && q.near?.includes(side) && fits(q, n)))?.say; }
-  call(what, p, me, when) { const side = what === 'left' || what === 'right', n = this.now(p, side ? 'jog' : 'pack', me, when); n.near.add(what); const l = this.chat.lines.filter((q) => (side ? q.say.length < 18 && q.who?.includes('jog') : q.pass) && q.near?.includes(what) && fits(q, n)); return l[Math.floor(this.chat.people.rnd() * l.length)]; }
+  call(what, p, me, when) { const side = what === 'left' || what === 'right', n = this.now(p, side ? 'jog' : 'pack', me, when); n.near.add(what); const l = this.chat.lines.filter((q) => (side ? q.say.length < 18 && q.who?.includes('jog') : q.pass) && q.near?.includes(what) && fits(q, n));
+    // The optional passing remark is said once. Warnings relayed down the
+    // line must still be available every time somebody is in the way.
+    return side ? this.chat.choose(l) : l[Math.floor(this.chat.people.rnd() * l.length)];
+  }
   pick(p, who, me, when) {
     const n = this.now(p, who, me, when), { event } = this.on, own = (n.quiet ? [] : (who === 'last' ? event.behind : event.lines) || []).map((q) => q.say ? q : { say: q }), all = this.chat.lines.filter((q) => q.who?.includes(who) && !q.pass && fits(q, n)), long = (q) => answers(q).length > 1;
     if (this.chant && who === 'pack' && abs(me.v) < 3.5) { this.chant = false; const l = this.chat.choose(all.filter(long)); if (l) return l; }

@@ -23,6 +23,7 @@ const GROWS = { lavender: [[.085, .062, .17], [.075, .085, .10]], rose: [[.62, .
 
 export function garden(s, F, { steel, clear }) {
   const z = GARDEN, tile = (u0, v0, u1, v1, nu, nv) => { const du = (u1 - u0) / nu, dv = (v1 - v0) / nv; for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = u0 + i * du, b = v0 + j * dv; F.flat([[a, b], [a + du, b], [a + du, b + dv], [a, b + dv]].map((q) => [...spot(...q), z]), (i + j) % 2 ? basalt : granite); } };
+  F.stand([[0, NEAR], [FAR, NEAR], [FAR, 7.5], [50, 7.5], [50, 15], [10, 15], [10, 7.5], [0, 7.5]].map((q) => spot(...q)), z);
   tile(0, NEAR, FAR, 7.2, 50, 6); F.flat([[0, 7.2], [FAR, 7.2], [FAR, 7.5], [0, 7.5]].map((q) => [...spot(...q), z]), granite); tile(10, 7.5, 50, 15, 33, 6);
   for (const [u0, v0, u1, v1, what] of BEDS) {
     box(s, [u0, v0, u1, v1], z, z + .5, edge, edge); box(s, [u0 + .14, v0 + .14, u1 - .14, v1 - .14], z + .4, z + .55, soil);

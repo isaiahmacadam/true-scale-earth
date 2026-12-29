@@ -36,6 +36,9 @@ Hospitals keep their names, they are public places. Shops and malls carry invent
 | Mall under blue glass offices, Cambie Street and West Broadway | `parts/blue-glass-mall.js` in `broadway-and-cambie.js` | both glass blocks, the roof garden | the lane and 8th Avenue |
 | 2220 to 2290 Cambie Street | `parts/cambie-parking-roof.js` in `broadway-and-cambie.js` | the parking roof with its trees, the round roof | the shop fronts |
 | Mall with a green dome, East Broadway and Kingsway | `green-dome-mall.js` | parking roof, ramp, dome | the side to 10th Avenue |
+| 710 Granville Street and 650 West Georgia Street | `granville-corner.js` | diagonal wall, two canopy levels and the 9.5 m arc of the leading edge, tower setbacks, roof levels and 3.58 m window pitch | individual shop widths, entrance details, long window divisions, signs, lighting, roof fittings and rear walls |
+
+The corner and the office tower share a base. Both map records are needed. The [28 August 2018 scan](https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/BC/Lower_Mainland_2016/bc_092g025_3_4_2_xyes_8_utm10_2018.copc.laz) is from Natural Resources Canada, CanElevation, under the Open Government Licence – Canada. Compare the [2015 outline](https://opendata.vancouver.ca/explore/assets/building-footprints-2015/) with the [storefront inventory](https://opendata.vancouver.ca/explore/assets/storefronts-inventory/) for 2025 and 2026, records 2389, 2390 and 2392, City of Vancouver, Open Government Licence – Vancouver. The three addresses share a parcel point. The scan sees very little beneath the glass canopy.
 
 ## Photos and texts
 
@@ -61,5 +64,12 @@ Only looked at, never copied into the project.
 | [W broadway Vancouver canada - panoramio](https://commons.wikimedia.org/wiki/File:W_broadway_Vancouver_canada_-_panoramio.jpg) | bynyalcin | CC BY 3.0 | both malls at Broadway and Cambie Street |
 | [Cambie 10th 01 - panoramio](https://commons.wikimedia.org/wiki/File:Cambie_10th_01_-_panoramio.jpg) | Dracunculus | CC BY-SA 3.0 | the mall with homes on its roof, 515 West 10th Avenue |
 | [West Broadway Vancouver BC 2018](https://commons.wikimedia.org/wiki/File:West_Broadway_Vancouver_BC_2018.jpg) | Wpcpey | CC BY-SA 4.0 | four office buildings in `street/fairview.json` |
+| [Granville from Georgia, 2015-06-05](https://commons.wikimedia.org/wiki/File:Scotia_Tower_Vancouver_2015.jpg) | Klaus Johansson | CC BY-SA 4.0 | Thirty rows, dark bronze glass, pale ends, upper screen, diagonal panel and metal cap |
+| [Granville at night, 2018-07](https://commons.wikimedia.org/wiki/File:Granville_Street_night_view_2018.jpg) | Wpcpey | CC BY-SA 4.0 | Blue blade and separate yellow outline, curved brackets, lamps, glazed shop fronts |
+| [The tower above 736, 2026-08-17](https://commons.wikimedia.org/wiki/File:Vancouver_Block_736_Granville_Street_Vancouver_BC_V6Z_1G3_Canada.jpg) | Spudgun67 | CC0 | Nine internal mullions across the short face, colours of glazing and pale strips |
+| [The step at the clock building, 2012-09-22](https://commons.wikimedia.org/wiki/File:Vancouver_Block_03.JPG) | Xicotencatl | CC BY-SA 3.0 | Dark slot above the stepped base and the return at 736 |
+| [Granville at dusk, 2012-05-08](https://commons.wikimedia.org/wiki/File:Granville_str_vancouver_may_2012_-_panoramio.jpg) | bynyalcin | CC BY 3.0 | Red high signs and irregular office lights at dusk |
+| [Across the station, 2019-02-09](https://commons.wikimedia.org/wiki/File:Vancouver-City_Centre_station.jpg) | Northwest | CC BY-SA 4.0 | Panel joints, blade brackets, transom and displays, groups of windows on the long face |
+| [Georgia and Seymour, 2006-08-31](https://commons.wikimedia.org/wiki/File:2006-08_Georgia_and_Seymour.jpg) | Hinto | CC BY-SA 3.0 | Glazed curved corner and projecting cover at Seymour |
 
 The research centre is described in words only: [Spacing Vancouver](https://spacing.ca/vancouver/?p=27964) (68 round windows on the north and south side, half covered by level blinds, the glass stair on Heather Street) and [Canadian Consulting Engineer](https://canadianconsultingengineer.com/features/b-c-cancer-research-centre) (laboratory and office wing, two office floors for each laboratory floor, fans on the roof). An openly licensed photo of it would settle the colours.

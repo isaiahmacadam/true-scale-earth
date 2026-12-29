@@ -11,8 +11,13 @@
     { "name": "Second Beach", "at": [-2137, 1050], "reach": 170, "slope": 0.035, "guess": true },
     { "name": "Third Beach", "at": [-2615, 2130], "reach": 220, "slope": 0.04, "guess": true }
   ],
-  "_walls": "Low granite walls between path and sand: middle and radius of the stretch. The line itself follows the edge of the path. top: metres above the path, by eye from a photo of 4 August 2018, https://commons.wikimedia.org/wiki/File:Strand%20im%20Vancouver%20Stanley%20Park%20%2830851962898%29.jpg. gaps: an opening of 3 m every so many metres, a guess.",
-  "walls": [{ "name": "Third Beach", "at": [-2572, 2120], "reach": 205, "top": 0.55, "gaps": 44 }],
+  "_walls": "Low granite walls between path and sand: middle and radius of the stretch. lines: where they stand, from OpenStreetMap, read December 2026. Each ends where it really does, for steps or a ramp to the sand, and in the federal laser scan the land drops by 0.7 to 1 m right at these lines. Without lines the wall follows the edge of the path. North of (-2561, 2220) the map draws no wall and the scan shows an even slope. top: metres above the path, by eye from a photo of 4 August 2018, https://commons.wikimedia.org/wiki/File:Strand%20im%20Vancouver%20Stanley%20Park%20%2830851962898%29.jpg. The scan saw only about 0.3 m, on a grid of half a metre that a narrow wall does not fill.",
+  "walls": [{ "name": "Third Beach", "at": [-2572, 2120], "reach": 205, "top": 0.55, "lines": [
+    [[-2561.0, 2219.9], [-2568.0, 2213.5], [-2569.3, 2211.9], [-2570.2, 2208.8], [-2570.0, 2206.2], [-2569.4, 2204.1], [-2567.8, 2200.6], [-2564.6, 2197.8]],
+    [[-2574.5, 2204.2], [-2569.9, 2197.1], [-2568.7, 2193.8], [-2568.7, 2190.5], [-2568.2, 2140.1], [-2568.2, 2119.9], [-2568.9, 2101.8], [-2569.7, 2089.3], [-2571.2, 2076.1], [-2571.8, 2075.2], [-2572.4, 2075.0], [-2575.2, 2075.5], [-2576.0, 2075.7]],
+    [[-2573.8, 2067.2], [-2575.8, 2067.3], [-2576.3, 2067.1], [-2576.9, 2066.6], [-2577.1, 2065.9], [-2578.2, 2057.6], [-2578.0, 2056.7], [-2577.3, 2056.1], [-2576.5, 2055.8], [-2574.3, 2055.6]],
+    [[-2577.9, 2052.0], [-2574.6, 2051.5], [-2574.0, 2051.0], [-2573.6, 2050.0], [-2575.9, 2045.6], [-2579.7, 2027.8], [-2584.5, 2005.0], [-2587.6, 1991.2], [-2592.4, 1972.8], [-2594.6, 1964.5]]
+  ] }],
   "_summer": "What stands on the beaches only from the first to the last day with lifeguards, read by src/world/beach.js. Days: City of Vancouver, 16 May to 7 September 2026, https://vancouver.ca/news-calendar/ready-set-splash-outdoor-pool-and-beach-season-begins-may-2026.aspx. rafts: OpenStreetMap, place and size; turned along the shore, the slide after a photo of 4 August 2018, https://commons.wikimedia.org/wiki/File:English%20Bay%20Beach%20Vancouver%20%2842912670420%29.jpg. posts: a lifeguard's chair, a rowboat and two flags. The rowboats are reported by CBC, https://amp.cbc.ca/lite/story/1.4252406. Where the chairs stand and what they look like is a guess, one for each beach.",
   "summer": {
     "from": [5, 16], "to": [9, 7],

@@ -5,6 +5,8 @@
 import { lay } from '../src/city/tile.worker.js';
 import { Terrain } from '../src/city/terrain.js';
 import { Crags } from '../src/city/profile.js';
+import { Joints, lift } from '../src/city/joints.js';
+import { jointsOf } from '../src/city/mouths.js';
 import { areas } from './paint-area.mjs';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -28,7 +30,7 @@ for (const [i, j] of tiles) {
   const d = raw('tiles/' + name), marks = [];
   if (!d.markn.length) continue;
   const { x, y } = d.meta;
-  T.crags = new Crags(); T.crags.add(x, y, d.crag);
+  T.crags = new Crags(); T.crags.add(x, y, d.crag); T.joints = new Joints(); T.joints.add(x, y, jointsOf(d, T, x, y, lift));
   const low = (a, b) => T.level(x + a, y + b), high = (a, b) => T.deck(x + a, y + b);
   const drawing = markings(d, low, high, (index, mark) => (marks[index] ||= []).push(mark));
   const { ground, paint } = lay(d, true, false);

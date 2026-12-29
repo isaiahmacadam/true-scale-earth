@@ -67,7 +67,7 @@ export function edgeBank(man, terrain, early, land, across) {
     const height = (i) => terrain.ground(within(ox + dx * i, x0, x1), within(oy + dy * i, y0, y1));
     let start = -1;
     for (let i = 0; i < top.length; i++) {
-      const h = i + 1 < top.length && !covered(ox + dx * (i + .5), oy + dy * (i + .5)) ? height(i + .005) : sea;
+      const h = i + 1 < top.length && !covered(ox + dx * (i + .5), oy + dy * (i + .5)) ? height(i + .005) : -Infinity;
       // A sea-level entry in the Float32 outline can round down below sea.
       if (h > sea && h > low[i]) {
         top[i] = Math.max(top[i], h + KERB);
@@ -81,11 +81,14 @@ export function edgeBank(man, terrain, early, land, across) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Int8BufferAttribute(nor, 3)); g.setIndex(idx);
-  // The two colours of the far land, sampled along the bank and up it.
-  const mat = patch(new THREE.MeshStandardMaterial({ roughness: 1 }), {
+  // Give a house wall flush with the cut the nearer depth. Sample the two
+  // colours of the far land along the bank and up it.
+  const mat = patch(new THREE.MeshStandardMaterial({ roughness: 1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), {
     key: 'edgeBank', noCityShadow: true, fColor: `
       vec2 bank_ = vec2(vW.x + vW.z, vW.y);
       diffuseColor.rgb = mix(vec3(.055, .078, .038), vec3(.135, .13, .12), fbm(bank_ * .08)) * mix(1., .75, uWet);`,
   });
-  return new THREE.Mesh(g, mat);
+  g.computeBoundingSphere();
+  const bank = new THREE.Mesh(g, mat); bank.updateMatrixWorld(); bank.matrixAutoUpdate = false;
+  return bank;
 }

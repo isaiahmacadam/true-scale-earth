@@ -26,6 +26,14 @@ assert kinds(flat(2.), flat(1.5), dry) == [17, 8, 35], "a railing and a boulder 
 assert len(kinds(flat(2.5), flat(0), dry)) == 5, "a railing at the foot of a ramp stays, and so does a boulder far below it"
 P = np.array([[19, x + 10, y + 1.8, 0]], float); left, tops = overhead.things(P, flat(2.), flat(0), sea(-50, 2, 50, 50)); assert len(left) == 1 and np.allclose(tops, [[x + 10, y + 1.8, 2.5]]), "a railing on the outer edge of a walkway stays and stands on it"
 assert overhead.things(P, flat(2.), flat(0), sea(-50, -50, 50, 0.5))[0].size == 0, "but none stands where the walkway goes on over the water"
+# A narrow notch of water at the corner is visible in only one of the eight
+# compass directions. The panel faces it, while a panel across the ramp does not.
+corner = sea(9.4, 2, 10.6, 5)
+bar = np.array([[19, x + 10, y + 1.8, np.pi / 2]])
+left, tops = overhead.things(bar, flat(2.), flat(0), corner)
+assert len(left) == len(tops) == 1 and abs(tops[0, 2] - 2.5) < .01
+assert overhead.things(P, flat(2.), flat(0), corner)[0].size == 0
+assert overhead.things(bar, flat(2.), flat(0), sea(9.4, 2, 10.6, 3.5))[0].size == 0
 Folder.__truediv__ = lambda self, name: Here() if name == "walks.json" else Path("/nowhere"); top = overhead.caps(); assert abs(top[101, 110] - 2.18) < .1 and top[150, 150] > 90, "rock ends a foot below the ramp"
 h = np.zeros((200, 200), np.uint16); h[101, 110], h[101, 112], h[150, 150] = 400, 400 + 1024, 400; r = overhead.rock(h, 1024, 2048); assert abs(r[101, 110] - 318) < 10 and r[101, 112] == 1424 and r[150, 150] == 400, "rock is cut down, a beach is not"
 h = np.zeros((60, 60), np.uint16); h[5:50, 5:50] = 40; h[10, 10:12] = 250; h[20:23, 5:50] = 120; h[21, 20:22] = 300; h[30:35, 30:35] = 250; h[49, 40:42] = 250 + 1024; low = np.full((59, 59), -.65); low[50:] = 2.; r = overhead.lone(h, low)

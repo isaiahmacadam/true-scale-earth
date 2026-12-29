@@ -34,22 +34,24 @@ function rest(R) {
   ARMS.forEach((g, i) => { const s = i ? 'R' : 'L', up = bone('arm' + s); let fix = [0, 0, 0, 1];
     for (let j = g; j < g + 10; j++) { const now = times(chest, 0, q, j * 4), k = j - g; if (k === 1 || k === 2) fix = lean(turn(now, 0, dir(j, j + 1)), way(JOINT[up + k - 1], JOINT[up + k])); r[j] = times(fix, 0, now, 0); if (!k) fix = [0, 0, 0, 1]; } });
   LEGS.forEach((g, i) => { const b = bone('thigh' + (i ? 'R' : 'L')); for (const k of [0, 1]) r[g + k] = lean(dir(g + k, g + k + 1), way(JOINT[b + k], JOINT[b + k + 1])); });
-  known.set(R, r); return r;
+  // where a foot touches the ground: its heel, its ball, and the back of the heel when somebody lies on theirs
+  r.under = LEGS.map((_, i) => [...R.foot[i], [0, .035 - R.low[i], -.09]]); known.set(R, r); return r;
 }
 const q_ = [], c_ = [], d_ = [], put = (Q, j, q) => { for (let k = 0; k < 4; k++) Q[j * 4 + k] = q[k]; };
 const LIMB = (s) => [bone('arm' + s), bone('fore' + s), bone('hand' + s)], ARM = [LIMB('L'), LIMB('R')], LEG = ['L', 'R'].map((s) => [bone('thigh' + s), bone('shin' + s), bone('foot' + s)]);
 
-// The whole body. Q: the turns of all joints, at: where the hips and the lower back are, feet: where the ankles belong and how they are turned
+// The whole body. Q: the turns of all joints, at: where the hips and the lower back are, feet: where the ankles belong and how they are turned.
+// Says how high the table has the joint of the hip
 export function body(R, m, Q, at, feet) {
   const r = rest(R), J = R.joint, set = (j, b) => put(Q, j, times(read(m, b, q_), 0, r[j], 0, d_));
   set(PELVIS, 0); set(SPINE, 1); set(CHEST, 2); for (let k = 0; k < 4; k++) q_[k] = Q[SPINE * 4 + k] + Q[CHEST * 4 + k] * (Q[SPINE * 4] * Q[CHEST * 4] + Q[SPINE * 4 + 1] * Q[CHEST * 4 + 1] + Q[SPINE * 4 + 2] * Q[CHEST * 4 + 2] + Q[SPINE * 4 + 3] * Q[CHEST * 4 + 3] < 0 ? -1 : 1); { const l = 1 / hypot(...q_); put(Q, 2, q_.map((v) => v * l)); }
   set(NECK, 3); set(HEAD, 4); set(HEAD + 1, 4);
   ARMS.forEach((g, i) => { set(g, 2); for (let k = 1; k < 10; k++) set(g + k, ARM[i][min(k, 3) - 1]); });
   LEGS.forEach((g, i) => { set(g, LEG[i][0]); set(g + 1, LEG[i][1]); set(g + 2, LEG[i][2]); set(g + 3, LEG[i][2]); });
-  // The hips are as high as the table has them, for legs as long as these: then a seat is a seat for everybody
-  const hip = spot(m, 0, [0, .92, 0], c_), k = J[LEGS[0]][1] / .92; at[0] = hip[0]; at[1] = hip[1] * k; at[2] = hip[2]; turn(Q, PELVIS * 4, J[SPINE].map((v, n) => v - J[PELVIS][n]), d_); at[3] = d_[0]; at[4] = d_[1]; at[5] = d_[2];
-  // and a sole touches the ground where the table's sole does
-  LEGS.forEach((g, i) => { const f = LEG[i][2], a = spot(m, f, JOINT[f], feet[i]), under = (pts, turned) => min(...pts.map(turned)), old = under([-.06, .13], (x) => spot(m, f, [JOINT[f][0] + x, 0, JOINT[f][2]], c_)[1]), now = under(R.foot[i], (p) => a[1] + turn(Q, (g + 2) * 4, p, c_)[1]); a[3] = max(0, 1 - max(0, old) / .5); a[1] += old - now; });
+  // The hips are as high as the table has them, for legs as long as these. On a seat person-seat.js puts them where the skin meets the wood
+  const hip = spot(m, 0, [0, .92, 0], c_), k = J[LEGS[0]][1] / .92, high = hip[1]; at[0] = hip[0]; at[1] = hip[1] * k; at[2] = hip[2]; turn(Q, PELVIS * 4, J[SPINE].map((v, n) => v - J[PELVIS][n]), d_); at[3] = d_[0]; at[4] = d_[1]; at[5] = d_[2];
+  // and a sole touches the ground where the table's sole does, or the back of the heel when somebody lies on theirs
+  LEGS.forEach((g, i) => { const f = LEG[i][2], a = spot(m, f, JOINT[f], feet[i]), [x, , z] = JOINT[f], o = f * 12, sole = m[o + 6] * z + m[o + 7], old = sole + min(m[o + 4] * (x - .06), m[o + 4] * (x + .13)); let now = 9; for (const p of r.under[i]) now = min(now, a[1] + turn(Q, (g + 2) * 4, p, c_)[1]); a[3] = max(0, 1 - max(0, old) / .5); a[1] += old - now; }); return high;
 }
 // Only an arm (side 0 the left one, 1 the right one) or the head, on whatever the chest does. k: how much
 export function part(R, m, Q, what, k) {

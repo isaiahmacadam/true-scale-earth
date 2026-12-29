@@ -8,6 +8,7 @@
 // and the inside of the terminal. The boat is our own design with no operator's marks. The terminal on the other shore isn't built.
 import * as THREE from 'three';
 import { Crossing } from '../../../src/life/ferry.js';
+import { plate, skin } from '../../../src/world/boats.js';
 import { Kit } from '../../../src/world/kit.js';
 import { hitch } from '../../../src/world/hitch.js';
 import { Shape, float } from '../../../src/world/decks.js';
@@ -98,7 +99,19 @@ export function boat() {
   // the plan of the deck: half widths along the boat, and the cabin above it in bands [height, moved in by]
   const plan = [[-16.6, 3.6], [-15.4, 5.3], [-13.2, 6.1], [-8, 6.2], [8, 6.2], [13.2, 6.1], [15.4, 5.3], [16.6, 3.6]], band = (y0, i0, y1, i1, m) => { for (const e of [1, -1]) k.loft(plan.map(([x, w]) => [[x * (1 - i0 * .05), y0, e * (w - i0)], [x * (1 - i1 * .05), y1, e * (w - i1)]]), m); for (const e of [1, -1]) { const [x, w] = plan.at(-1); k.loft([[[e * x * (1 - i0 * .05), y0, -(w - i0)], [e * x * (1 - i1 * .05), y1, -(w - i1)]], [[e * x * (1 - i0 * .05), y0, w - i0], [e * x * (1 - i1 * .05), y1, w - i1]]], m); } }, lid = (y, i, m) => k.loft(plan.map(([x, w]) => [[x * (1 - i * .05), y, -(w - i)], [x * (1 - i * .05), y, w - i]]), m);
   lid(1.2, .1, rubber); band(1.2, .1, 1.2, -.12, rubber); band(1.2, -.12, 1.75, -.12, rubber); lid(1.75, -.12, deck); band(1.75, .25, 2.55, .25, white); band(2.52, .16, 2.68, .16, yellow); band(2.67, .25, 3.72, .32, pane); band(3.72, .3, 4.5, .42, white); band(3.9, .2, 4.2, .23, navy); lid(4.5, .42, white);
-  for (const e of [1, -1]) { for (const x of [-10.4, -6.2, -2.1, 2.1, 6.2, 10.4]) { k.box(1.7, 1.98, .06, navy, x, 2.76, e * 5.93); k.box(1.3, 1.2, .06, pane, x, 2.95, e * 5.97); } for (let x = -12.4; x < 12.6; x += 2.06) k.box(.1, 1.08, .05, white, x, 3.2, e * 5.93); for (const z of [-2.4, 0, 2.4]) k.box(.05, 1.0, .1, white, e * 16.42, 3.2, z); k.box(.06, .22, .5, { c: '#f4f6ff', r: .2, glow: 1 }, e * 16.45, 2.2, 0); }
+  // Each door has a real opening. The uprights stop at the doors, where a solid
+  // blue panel and a white post used to take turns showing through the glass.
+  for (const e of [1, -1]) {
+    const doors = [-10.4, -6.2, -2.1, 2.1, 6.2, 10.4], out = [0, 0, e];
+    for (const x of doors) {
+      const rim = (w, bottom, top, z) => [[-w, bottom], [-w, top], [w, top], [w, bottom], [-w, bottom]].map(([u, y]) => [x + u, y, e * z]);
+      const edge = rim(.85, 1.77, 3.75, 6), glass = rim(.65, 2.35, 3.55, 6.04);
+      skin(k, [edge, glass], out, navy);
+      plate(k, glass.slice(0, 4), out, pane);
+      k.loft([rim(.85, 1.77, 3.75, 5.9), edge], navy, { flat: true });
+    }
+    for (let x = -12.4; x < 12.6; x += 2.06) if (!doors.some((d) => Math.abs(d - x) < .85)) k.box(.1, 1.08, .05, white, x, 3.2, e * 5.93);
+    for (const z of [-2.4, 0, 2.4]) k.box(.05, 1.0, .1, white, e * 16.42, 3.2, z); k.box(.06, .22, .5, { c: '#f4f6ff', r: .2, glow: 1 }, e * 16.45, 2.2, 0); }
   // the bridge in the middle, with windows all round, and what stands on the roof
   k.box(6.4, .75, 5, white, 0, 4.85, 0); k.box(6.1, 1.1, 4.7, pane, 0, 5.75, 0); for (const x of [-3.1, -1.05, 1.05, 3.1]) for (const z of [-2.4, 2.4]) k.box(.12, 1.12, .12, white, x, 5.75, z); k.box(7, .2, 5.6, white, 0, 6.38, 0); k.cyl(.07, .1, 2.6, 8, white, 0, 7.7, 0); k.box(.2, .14, 1.7, white, .3, 7.5, 0); k.ball(.1, { c: '#ffffff', r: .2, glow: 1 }, 0, 9.05, 0, 8);
   for (const e of [1, -1]) { k.box(3.4, .7, 2.6, deck, e * 8.6, 4.82, 0); k.box(1.1, .9, 1.1, white, e * 12, 4.9, 1.4); for (const z of [-4.4, 4.4]) k.box(9, .05, .05, white, e * 8.5, 5.4, z); for (const z of [-4.4, 4.4]) for (const x of [4, 7, 10, 13]) k.box(.05, .9, .05, white, e * x, 4.95, z); k.box(.1, .16, .1, { c: e > 0 ? '#2ee07a' : '#ff3b30', r: .2, glow: 1 }, 0, 6.6, e * 2.8); } return k.build();

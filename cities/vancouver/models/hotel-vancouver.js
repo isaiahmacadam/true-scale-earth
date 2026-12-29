@@ -67,7 +67,7 @@ function wings(F) {
     for (const i of [0, out, 2]) rooms(F, x[i], 66.9, 86.2, 10 * n + 4 + i); const g = x[inner], cut = side ? [q[3] - 40.7, q[3] - 15.9] : [15.9 - q[1], 40.7 - q[1]];
     for (const [u0, u1] of [[0, cut[0]], [cut[1], g.l]]) { F.grid(g, u0, u1, 46.9, 86.2, even(u1 - u0).map((u) => u + u0), rows(47.6, 86.2), { wall: stone, panes, w: 1.1, id: 8 + n, rail, sill: smooth }); cornice(F, g, u0, u1, 85.65); }
     const y = w[inner]; for (const [u0, u1] of side ? [[0, p[3] - q[3]], [p[3] - q[1], y.l]] : [[0, q[1] - p[1]], [q[3] - p[1], y.l]]) F.rect(y, u0, 46.9, u1, L + .9, 0, stone);
-    const o = side ? [q[2], p[2]] : [p[0], q[0]], flat = (r, z) => F.flat(plan(box(...r)).map((c) => [...c, z]), tar); flat(q, ROOF); flat([p[0], back[0], p[2], back[1]], L); flat([p[0], back[2], p[2], back[3]], L); flat([o[0], v0, o[1], v1], mid - .9); flat([o[0], back[1], o[1], v0], L); flat([o[0], v1, o[1], back[2]], L);
+    const o = side ? [q[2], p[2]] : [p[0], q[0]], flat = (r, z) => F.roof(plan(box(...r)).map((c) => [...c, z]), tar); flat(q, ROOF); flat([p[0], back[0], p[2], back[1]], L); flat([p[0], back[2], p[2], back[3]], L); flat([o[0], v0, o[1], v1], mid - .9); flat([o[0], back[1], o[1], v0], L); flat([o[0], v1, o[1], back[2]], L);
     F.parapet(plan(box(...q)), ROOF, 86.2, smooth, stone); F.parapet(plan(box(...p)), L, L + .9, smooth, stone, { skip: [inner] }); F.parapet(plan(box(o[0], v0, o[1], v1)), mid - .9, mid, smooth, stone, { skip: [side ? 3 : 1] });
     for (const u of [p[0] + .8, p[2] - .8]) for (const v of [p[1] + .8, p[3] - .8]) figure(F, [u, v], L + .9);
   });

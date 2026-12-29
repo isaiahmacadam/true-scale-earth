@@ -41,9 +41,10 @@ export function simple(g, cell = CELL) {
   index.forEach((v, i) => { let q = to.get(v); if (q === undefined) { to.set(v, q = to.size); pos.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); look.push(L[v * 2], L[v * 2 + 1]); } index[i] = q; }); return { pos, look, index };
 }
 // The simple shape behind the full one, among the same corners: that takes a third of the memory. `far` in its userData says where it lies (see lighten), and `far.next` where
-// an even simpler one does, for a dot that covers most of a larger cube.
-export function aside(g, cell = CELL) {
-  const I = g.index.array, n = I.length, one = coarse(g, cell), two = coarse(g, cell * WIDE, one?.length); if (!one?.length && !two?.length) return g; const parts = [[one, OFF], [two, OFF * WIDE]].filter(([p]) => p?.length), both = new I.constructor(parts.reduce((s, [p]) => s + p.length, n)); both.set(I);
+// an even simpler one does, for a dot that covers most of a larger cube. `most`: how large those cubes are; a building of thin walls and narrow strips says `s.cubes = 1` in its
+// model and does without them, or it would be torn open.
+export function aside(g, cell = CELL, most = cell * WIDE) {
+  const I = g.index.array, n = I.length, one = coarse(g, cell), two = most > cell ? coarse(g, most, one?.length) : null; if (!one?.length && !two?.length) return g; const parts = [[one, OFF], [two, OFF * WIDE]].filter(([p]) => p?.length), both = new I.constructor(parts.reduce((s, [p]) => s + p.length, n)); both.set(I);
   let at = n, far; for (const [p, off] of parts) { both.set(p, at); const s = { start: at, count: p.length, off }; if (far) far.next = s; else far = s; at += p.length; } g.setIndex(new THREE.BufferAttribute(both, 1)); g.userData.far = far; return g;
 }
 

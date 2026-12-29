@@ -104,7 +104,7 @@ function arch(s, F, { c, cut: [look, tall] }) {
 function crown(s, F) {
   const tier = (run, z0, z1, d) => { const up = (p) => z1 + .7 * (p.rise ?? 0); for (let i = 0; i < run.length - 1; i++) { const p = run[i], q = run[i + 1], a = inward(p, d), b = inward(q, d); F.quad([...a, z0], [...b, z0], [...b, up(q)], [...a, up(p)], screen); s.rod([...a, z0], [...a, up(p)], .075, bright, 4); } s.kit.add(band(run, 0, (p) => [.85 + .35 * (p.rise ?? 0), .55, up(p) + .3]), white); };
   tier(outline(TOP)[0], TOP + .5, TOP + 2.7, .2);
-  for (const { c, high } of SIDES) if (high) { const n = 40, run = Array.from({ length: n + 1 }, (_, i) => { const a = i / n * 2 * Math.PI, nx = Math.cos(a), ny = Math.sin(a), off = Math.atan2(c[1] - O[1], c[0] - O[0]); return { x: c[0] + nx * (R - 1.5), y: c[1] + ny * (R - 1.5), nx, ny, rise: .5 + .5 * Math.cos(a - off) }; }); tier(run, TOP + .2, TOP + 6, .1); F.flat(run.slice(0, -1).map((p) => [p.x, p.y, TOP + 3.3]), roofing); }
+  for (const { c, high } of SIDES) if (high) { const n = 40, run = Array.from({ length: n + 1 }, (_, i) => { const a = i / n * 2 * Math.PI, nx = Math.cos(a), ny = Math.sin(a), off = Math.atan2(c[1] - O[1], c[0] - O[0]); return { x: c[0] + nx * (R - 1.5), y: c[1] + ny * (R - 1.5), nx, ny, rise: .5 + .5 * Math.cos(a - off) }; }); tier(run, TOP + .2, TOP + 6, .1); F.roof(run.slice(0, -1).map((p) => [p.x, p.y, TOP + 3.3]), roofing); }
   s.box(O[0], O[1], TOP, 13, 7, 4.6, stone, .77); s.box(O[0] + 1, O[1] - 1, TOP + 4.6, 6, 4, 1.4, roofing, .77);
 }
 

@@ -71,13 +71,14 @@ function materials(table, layers) {
   return {mat,depth};
 }
 export class Batch {
-  constructor(scene, layers) {
+  constructor(scene, layers, light = false) {
     const geo=this.geo=new THREE.BufferGeometry();
     // One stock of corners shared between tiers. It holds five people from close by, eleven more with their pictures and 48 far away,
     // and what they carry.
     // Everybody keeps their place in it for as long as they are drawn, so walking past a crowd sends nothing to the graphics card again.
-    const n=42000,indices=172000;
-    this.slots=Array.from({length:104},(_,row)=>({row,start:0,offset:0}));
+    // On phones two close and six middle shapes share the space with distant people and props.
+    const n=light?20000:42000,indices=light?80000:172000;
+    this.slots=Array.from({length:light?40:104},(_,row)=>({row,start:0,offset:0}));
     function attr(name,T,size,normalized=false) {
       geo.setAttribute(name,new THREE.BufferAttribute(new T(n*size),size,normalized).setUsage(THREE.DynamicDrawUsage));
     }
@@ -92,13 +93,23 @@ export class Batch {
     m.castShadow=true; m.customDepthMaterial=depth;
     scene.add(m);
   }
+  warm(renderer,camera,scene){
+    const colour=renderer.compileAsync(this.mesh,camera,scene);
+    // Shadow maps use a different program from the screen. Restore the target before waiting.
+    const was=renderer.getRenderTarget(),target=new THREE.WebGLRenderTarget(1,1);
+    try {
+      renderer.setRenderTarget(target);
+      const depth=renderer.compileAsync(new THREE.Mesh(this.geo,this.mesh.customDepthMaterial),camera,scene);
+      return Promise.all([colour,depth]);
+    } finally { renderer.setRenderTarget(was); target.dispose(); }
+  }
   begin(){
     this.next=this.vertices=this.indices=0;
     for(const s of this.slots)s.used=false;
   }
-  fits(model){
-    return this.next<this.slots.length && this.vertices+model.n<=this.geo.attributes.position.count &&
-      this.indices+model.index.length<=this.geo.index.count;
+  fits(model,held){
+    return this.next+(held?2:1)<=this.slots.length && this.vertices+model.n+(held?.n||0)<=this.geo.attributes.position.count &&
+      this.indices+model.index.length+(held?.index.length||0)<=this.geo.index.count;
   }
   put(level,p,model,variant){
     if(!this.fits(model))return;

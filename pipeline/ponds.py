@@ -259,6 +259,18 @@ def blunt(d, x0, y0, tip, arc):
     """The arrays of a tile, corner x0, y0, with land where the tip was. None where something else begins or ends there"""
     import mapbox_earcut as earcut
     o, near = np.array([x0, y0]), []; v = d["shore"].reshape(-1, 2) / 50 + o; at = np.cumsum([0, *d["shoren"]]); shore = [v[a:b] for a, b in zip(at, at[1:])]; new = [rounded(l, tip, arc) for l in shore]
+    # A change of bank material may split the shore exactly at this corner.
+    # Round a single, unambiguous continuation and keep the split on the
+    # first tangent, where round_tips leaves the old bank index.
+    ends = [i for i, line in enumerate(new) if line is None]
+    if len(ends) == 2:
+        i, j = ends
+        if np.hypot(*(shore[j][-1] - tip)) < .06: i, j = j, i
+        if np.array_equal(shore[i][-1], shore[j][0]) and np.hypot(*(shore[i][-1] - tip)) < .06:
+            joined = rounded(np.vstack([shore[i], shore[j][1:]]), tip, arc)
+            if joined is not None:
+                split = np.argmin(np.hypot(*(joined - arc[0]).T))
+                new[i], new[j] = joined[:split + 1], joined[split:]
     if any(l is None for l in new) or all(len(l) == len(m) for l, m in zip(shore, new)): return None
     g = d["gv"].reshape(-1, 2) / 100 + o; cut = shapely.LineString([arc[0], tip, arc[-1]]); nv, ni = np.cumsum([0, *d["gnv"]]), np.cumsum([0, *d["gni"]]); beside = tip + (tip - arc[[0, -1]].mean(0)) / np.hypot(*(tip - arc[[0, -1]].mean(0))) * .4; mats = []
     for k in range(len(d["gmat"])):

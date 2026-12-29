@@ -52,7 +52,7 @@ function flag(k, x, y) {                                   // red, white, red, o
 }
 // the wall below the windows: one colour, or squares in the colours of the rainbow
 function wall(k, U, foot, sill, { wall: s, squares }, low, floor_) {
-  const n = U.length - 1, down = (x) => (floor_ === undefined ? foot(x) - .2 : floor_ - .02), put = (P, c) => { const a = P.map(([x, z]) => [x, down(x), z]), b = P.map(([x, z]) => [x, sill, z]), q = P.map(([x, z]) => [x * .985, sill, z * .96]), r = P.map(([x, z]) => [x * .985, down(x), z * .96]); band(k, a, b, c, 1, false); band(k, r, q, lining, -1, false); band(k, b, q, white, 2, false); };
+  const n = U.length - 1, down = (x) => (floor_ === undefined ? foot(x) - .13 : floor_ - .02), put = (P, c) => { const a = P.map(([x, z]) => [x, down(x), z]), b = P.map(([x, z]) => [x, sill, z]), q = P.map(([x, z]) => [x * .985, sill, z * .96]), r = P.map(([x, z]) => [x * .985, down(x), z * .96]); band(k, a, b, c, 1, false); band(k, r, q, lining, -1, false); band(k, b, q, white, 2, false); };
   if (!squares) return put(U, s); for (let i = 0; i < n; i++) put(U.slice(i, i + 2), RAINBOW[(U[n >> 1][0] > 0 ? n - 1 - i : i) % 7]);
 }
 

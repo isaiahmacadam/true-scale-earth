@@ -8,3 +8,15 @@ export const lawn = (m) => m === 2 || m === 10, paved = (m) => !lawn(m) && m !==
 export function foot(tiles, man, x, y) { const S = man.tile, e = man.grid || man.extent, i = Math.floor((x - e[0]) / S), j = Math.floor((y - e[1]) / S); return tiles.get(`${i}_${j}`)?.foot?.[Math.min(399, y - e[1] - j * S | 0) * 400 + Math.min(399, x - e[0] - i * S | 0)]; }
 // How far the lawn is drawn above the land's own height in the square metre i, j, in metres, and null where no grass is: its triangles cut corners
 export function rise(tiles, man, i, j) { const S = man.tile, e = man.grid || man.extent, a = Math.floor((i - e[0]) / S), b = Math.floor((j - e[1]) / S), v = tiles.get(`${a}_${b}`)?.rise?.[(j - e[1] - b * S) * 400 + i - e[0] - a * S] ?? -128; return v === -128 ? null : v / 500; }
+
+// Which quarters of a metre have grass. Between edges it is all or none, as recorded at the centre.
+export function quarters(tiles, man, x, y) {
+  const S = man.tile, e = man.grid || man.extent, i = Math.floor((x - e[0]) / S), j = Math.floor((y - e[1]) / S), t = tiles.get(`${i}_${j}`);
+  if (!t?.foot) return 0;
+  const k = Math.floor(y - e[1] - j * S) * 400 + Math.floor(x - e[0] - i * S);
+  if (t.masks) {
+    let l = 0, r = t.masks.length / 2;
+    while (l < r) { const m = (l + r) >> 1, v = t.masks[m * 2]; if (v === k) return t.masks[m * 2 + 1]; if (v < k) l = m + 1; else r = m; }
+  }
+  return lawn(t.foot[k]) ? 65535 : 0;
+}

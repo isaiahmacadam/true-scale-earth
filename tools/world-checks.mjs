@@ -6,20 +6,22 @@ import { checkStanding, sayStanding } from './check-standing.mjs';
 import { checkDoors, sayDoor } from './check-doors.mjs';
 import { checkAfloat, sayAfloat } from './check-afloat.mjs';
 import { checkThrough, sayThrough } from './check-through.mjs';
-import { checkAutopilot } from './check-autopilot.mjs'; import { checkCareful, KINDS } from './check-careful.mjs';
+import { checkAutopilot } from './check-autopilot.mjs'; import { checkCareful, KINDS } from './check-careful.mjs'; import { checkStoplines } from './check-stoplines.mjs';
 import { checkOverlap, sayOverlap } from './check-overlap.mjs';
 import { checkBent, sayBent } from './check-bent.mjs';
 import { checkWalls } from './check-walls.mjs';
 import { checkHanging, sayHanging } from './check-hanging.mjs';
 import { checkBelow, sayBelow } from './check-below.mjs'; import { checkColumns, sayColumn } from './check-columns.mjs';
-import { checkSlits } from './check-slits.mjs';
+import { checkSlits } from './check-slits.mjs'; import { checkPoking, sayPoking } from './check-poking.mjs';
 import { checkFlicker } from './check-flicker.mjs';
 import { checkRoofs, sayRoof } from './check-roofs.mjs';
 import { checkBalconies, sayBalcony } from './check-balconies.mjs';
 import { checkMachines, sayMachine } from './check-machines.mjs';
+import { checkBumps, sayBump } from './check-bumps.mjs';
 import { checkQuays } from './check-quays.mjs';
 import { checkHumps, sayHump } from './check-humps.mjs';
 import { checkWaves, sayWaves } from './check-waves.mjs';
+import { checkBorders, sayBorder, borderSummary } from './check-borders.mjs';
 import { checkPaving } from './check-paving.mjs';
 import { checkMeetings, places } from './check-meetings.mjs';
 import { checkPonds, sayPond } from './check-ponds.mjs';
@@ -90,6 +92,12 @@ export const JOBS = {
   async paths(city) {
     const LIMIT = limitsOf(city), all = await checkPaths(city); atMost(`${city} places where grass stands on paving or a lawn stays bare, 3 m² or more`, all.length, LIMIT.paths); for (const o of all.slice(0, 10)) console.log(`      ${sayPath(o)}`);
   },
+  ...Object.fromEntries([0, 1, 2, 3, 4, 5].map((k) => [`borders-${k + 1}`, async (city) => {
+    const result = await checkBorders(city, [k, 6]);
+    console.log(`      ${city} part ${k + 1} of 6: ${borderSummary(result)}`);
+    if (!result.found.length) report(true, `${city} tile borders and corners meet, part ${k + 1} of 6`);
+    for (const o of result.found) report(false, sayBorder(city, o));
+  }])),
   async paving(city) {
     const LIMIT = limitsOf(city), { found } = await checkPaving(city, 1); for (const [kind, what] of [['hole', 'holes in the ground'], ['buried', 'places where grass, soil or rock lies over paving'], ['step', 'places where two pieces of ground meet at different heights, without a curb or a wall']]) { const all = found.filter((f) => f.kind === kind); atMost(`${city} ${what}`, all.length, LIMIT.paving[kind]); if (all.length > LIMIT.paving[kind]) for (const f of all.slice(0, 10)) console.log(`      ${f.x}, ${f.y}: ${f.what}`); }
   },
@@ -103,6 +111,13 @@ export const JOBS = {
   async shore(city) {
     for (const [ok, text] of sayShore(checkShore(city))) report(ok, `${city} ${text}`);
     const { metres, places } = await checkWaterside(city); atMost(`${city} looks from the water in below the land, along ${(metres / 1000).toFixed(0)} km of shore`, Math.round(places.reduce((n, o) => n + o.long, 0)), OPEN, ' m'); for (const o of places.slice(0, 6)) console.log(`      ${sayWaterside(o)}`);
+  },
+  async bumps(city) {
+    const ride = await checkBumps(city); if (!ride) return;
+    atMost(`${city} abrupt ground changes, blocked cycle crossings or long flights on nine rides along ${ride.km.toFixed(2)} km of seawall`, ride.bad.length, 0);
+    for (const b of ride.bad.slice(0, 12)) console.log(`      ${sayBump(b)}`);
+    // Single curbs elsewhere may be real. Keep their locations in the ride log.
+    for (const b of ride.all) if (b.right === 0 && b.speed === 45 && b.curb >= .12 && !ride.bad.includes(b)) console.log(`      Check curb on the route at ${sayBump(b)}`);
   },
   async quays(city) {
     const quays = await checkQuays(city); atMost(`${city} seawall rides that stop halfway, of ${quays.length}`, quays.filter((r) => !r.done).length, 0); for (const r of quays.filter((r) => !r.done)) console.log(`      ${r.name} ${r.how}, ${r.way}, at ${r.at}`);
@@ -118,6 +133,7 @@ export const JOBS = {
   },
   async slits(city) {
     const slit = (await checkSlits(city)).filter((r) => r.spots.length > r.may); atMost(`${city} landmarks with a new slit between two walls`, slit.length, 0); for (const r of slit) console.log(`      ${r.name}: ${r.spots.length} slits, ${r.may} may; at ${r.spots.map((o) => o.at.map((q) => q.toFixed(0)).join(', ')).join('; ')}`);
+    const poke = (await checkPoking(city)).filter((r) => r.spots.length > r.may); atMost(`${city} landmarks with a part that comes out through their own wall`, poke.length, 0); for (const r of poke) console.log(`      ${sayPoking(r)}`);
   },
   async roofs(city) {
     const LIMIT = limitsOf(city); const { parts, spots } = await checkRoofs(city); atMost(`${city} roofs with a hole or a gap above the walls, of ${parts}`, spots.length, LIMIT.roofs); for (const r of spots.slice(0, 10)) console.log(`      ${sayRoof(r)}`);
@@ -139,6 +155,9 @@ export const JOBS = {
   },
   async autopilot(city) {
     const alone = await checkAutopilot(city, 3); atMost(`${city} autopilot rides that get lost or fall in, of ${alone.length}`, alone.filter((r) => r.lost + r.wet).length, 0);
+  },
+  async stoplines(city) {
+    const LIMIT = limitsOf(city), all = checkStoplines(city); atMost(`${city} lights where cars wait past the painted line, of ${all.count}`, all.past, LIMIT.stoplines.past); atMost(`${city} lights where they wait well before it`, all.early, LIMIT.stoplines.early); for (const o of all.spots.slice(0, 5)) console.log(`      ${o.x.toFixed(0)}, ${o.y.toFixed(0)}: ${o.past.toFixed(1)} m past the line`);
   },
   // the same among traffic and people: what it touches, and whether it stops for the lights
   async careful(city) {

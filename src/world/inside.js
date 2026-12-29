@@ -11,6 +11,7 @@ import { FINISHES, clearGlass } from './site.js';
 import { WILD } from './wild.js';
 import { slim } from './slim.js';
 import { U } from '../core/shared.js';
+import { SEAT } from '../life/gait.js';
 import { Inlight } from './inlight.js';
 
 const { hypot, min, max, abs, cos, sin, PI, ceil } = Math, UP = new THREE.Vector3(0, 1, 0), n4 = (x) => (+x).toFixed(4);
@@ -152,8 +153,8 @@ export class Inside {
     if (this.bare) return this; let l = this.kinds.get(name); if (!l) { const kit = new Kit(); make(kit); this.kinds.set(name, l = { kit, place: [] }); } const [x, y] = this.at(u, v);
     l.place.push({ k, m: new THREE.Matrix4().compose(new THREE.Vector3(x, this.levels[k] + h, -y), new THREE.Quaternion().setFromAxisAngle(UP, this.H.a + turn), new THREE.Vector3(...size)) }); return this;
   }
-  // a place to sit on storey k, looking along `way` (0 is along u, a quarter turn along v); up: where you stand afterwards
-  seat(k, u, v, high, way, up) { const [x, y] = this.at(u, v); this.seats.push({ x, y, z: this.levels[k], a: this.H.a + way, high, half: .4, up: this.at(...up), key: `${x.toFixed(1)},${y.toFixed(1)},${k}` }); return this.seats.length - 1; }
+  // a place to sit on storey k, looking along `way` (0 is along u, a quarter turn along v); up: where you stand afterwards; back: how far behind that place its back begins, if it has one; table: how high the top of a table before it is
+  seat(k, u, v, high, way, up, back, table) { const [x, y] = this.at(u, v); this.seats.push({ x, y, z: this.levels[k], a: this.H.a + way, high, back, table, half: .4, up: this.at(...up), key: `${x.toFixed(1)},${y.toFixed(1)},${k}` }); return this.seats.length - 1; }
   // light from a place where the lamps themselves are hidden or too small to count, such as a cornice. power 1 lights a small room
   lamp(k, u, v, h, power = 1) { this.lamps.push([...this.at(u, v), this.levels[k] + h, power]); return this; }
   // somebody who belongs here: { k, u, v, way, clip, high (of the seat), seat (its number), hours: [from, to], role, out: true under the open sky, where nobody stays in rain or cold }
@@ -194,7 +195,7 @@ export class Inside {
 // The walls of the landmark inside its gate step aside. Returns how to close them again
 function part(city, inside) {
   const was = [], { gate: G } = inside, us = G.map((p) => p[0]), vs = G.map((p) => p[1]), within = (x, y) => { const [u, v] = inside.own(x, y); let c = false; for (let i = 0, j = G.length - 1; i < G.length; j = i++) if ((G[i][1] > v) !== (G[j][1] > v) && u < (G[j][0] - G[i][0]) * (v - G[i][1]) / (G[j][1] - G[i][1]) + G[i][0]) c = !c; return c; }, seen = new Set();
-  for (let u = min(...us); u < max(...us) + 8; u += 8) for (let v = min(...vs); v < max(...vs) + 8; v += 8) for (const s of city.wallsNear(...inside.at(u, v))) if (!seen.has(s)) { seen.add(s); if (s.id === 'model' && within(s.ax, s.ay) && within(s.bx, s.by)) { was.push([s, s.top]); s.top = -1e9; } }
+  for (let u = min(...us); u < max(...us) + 8; u += 8) for (let v = min(...vs); v < max(...vs) + 8; v += 8) for (const s of city.wallsNear(...inside.at(u, v), true)) if (!seen.has(s)) { seen.add(s); if (s.id === 'model' && s.top > -1e9 && within(s.ax, s.ay) && within(s.bx, s.by)) { was.push([s, s.top]); s.top = -1e9; } }
   return () => { for (const [s, top] of was) s.top = top; };
 }
 
@@ -222,7 +223,7 @@ export class Insides {
     if ((this.wait -= dt) < 0) { this.wait = .25; for (const r of this.list) { const { at: [x, y], r: wide } = r.spec, d = hypot(x - w.x, y - w.y) - wide; if (r.state === 'away' && d < REACH) this.build(r); else if (d > GONE && r.state !== 'away' && r.state !== 'broken') this.leave(r); if (r.state === 'here') this.host(r, w); } }
     for (const r of this.list) {
       if (r.state !== 'here') continue; r.b.around(this.camera.position.y); const { b } = r, [u, v] = b.own(w.x, w.y), k = b.level?.(u, v, w.z) ?? -1, here = this.rider.walk && k >= 0; r.life?.(dt, w, here, this.crowd()?.people); if (here && this.here !== r) { this.here = r; this.sound.around.room = 1; this.seats.extra = b.seats; } else if (!here && this.here === r) this.out();
-      if (w.playing && !this.rider.walk && !r.told && abs(this.rider.v) < 4) { const door = b.walk?.find((p) => p[2] !== undefined); if (door && hypot(u - door[0], v - door[1]) < 16) { r.told = true; this.hint(`${r.spec.name} is open. ${this.touch() ? 'Tap the round vehicle button to get off' : 'Press F to get off'} and walk in.`, 5000); } }
+      if (w.playing && !this.rider.walk && !r.told && abs(this.rider.v) < 4) { const door = b.walk?.find((p) => p[2] !== undefined); if (door && hypot(u - door[0], v - door[1]) < 16) { r.told = true; this.hint(`${r.spec.name} is open. ${this.touch() ? 'Tap the vehicle button to get off' : 'Press F to get off'} and walk in.`, 5000); } }
       if (here && !this.seats.on) for (const m of b.movers) if (u > m.u0 && u < m.u1 && v > m.v0 && v < m.v1 && abs(w.z - m.h(u)) < .7) { const s = m.d * SPEED * min(dt, .1); this.rider.x += cos(b.H.a) * s; this.rider.y += sin(b.H.a) * s; break; }
     }
   }
@@ -231,7 +232,7 @@ export class Insides {
     const P = this.crowd()?.people, { b } = r; if (!P || P.level === 'none' || !P.near) { r.folk = []; return; } r.folk = r.folk.filter((p) => P.list.includes(p)); const eye = this.camera.position, hour = w.hour;
     b.people.forEach((s, i) => {
       const is = r.folk.find((p) => p.spec === i), [x, y] = b.at(s.u, s.v), z = b.levels[s.k], d = hypot(x - eye.x, -y - eye.z, (z + 1.5 - eye.y) * 2.4), on = (!s.hours || (hour >= s.hours[0] && hour < s.hours[1])) && d < (is ? 40 : 34) && !(s.out && (P.rain > .1 || P.temp < 9)); if (is && !on) is.gone = true;
-      if (is || !on || (s.seat !== undefined && this.seats.on?.s.key === b.seats[s.seat].key)) return; const p = P.settled(s, x, y, z + (s.high ? s.high - .47 : 0), b.H.a + s.way); if (!p) return; p.spec = i; if (s.seat !== undefined) { p.key = b.seats[s.seat].key; p.along = 0; } r.folk.push(p);
+      if (is || !on || (s.seat !== undefined && this.seats.on?.s.key === b.seats[s.seat].key)) return; const p = P.settled(s, x, y, z + (s.high ? s.high - SEAT : 0), b.H.a + s.way); if (!p) return; p.spec = i; p.high = s.step ?? s.high; if (s.seat !== undefined) { p.on = b.seats[s.seat]; p.key = p.on.key; p.along = 0; } r.folk.push(p);
     });
   }
 }

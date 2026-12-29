@@ -80,7 +80,17 @@ def things(P, land, shore, sea):
     x, y, k = P[:, 1], P[:, 2], P[:, 0].astype(int); up = at(lowest(0), x, y) - land(x, y); over = at(lowest(1), x, y) - shore(x, y); rail = np.isin(k, RAILS) & (up > .1) & (up < 1.6)
     tall = np.array([BOULDERS.get(int(q), 0) * 1.34 for q in k]); hit = (tall > 0) & (over > 0) & (over < tall + .1); D = Decks(); a = np.arange(8) * math.pi / 4; b = np.flatnonzero((tall > 0) & (at(lowest(2), x, y) < NONE)); X, Y = x[b, None] + np.cos(a) * tall[b, None] * .5, y[b, None] + np.sin(a) * tall[b, None] * .5
     o = D.height(X.ravel(), Y.ravel()).reshape(X.shape) - shore(x[b], y[b])[:, None]; hit[b[((o > 0) & (o < tall[b, None] + .1)).any(1)]] = True; r = np.flatnonzero(rail); X, Y = x[r, None] + np.cos(a) * 1.2, y[r, None] + np.sin(a) * 1.2
-    wet, way = shapely.contains_xy(sea, X, Y), np.isfinite(D.height(X.ravel(), Y.ravel())).reshape(X.shape); edge = ((wet & ~way).sum(1) >= 3) & ~(wet & way).any(1); on = D.height(x[r], y[r]); hit[r[~edge & (up[r] > .3)]] = True
+    wet, way = shapely.contains_xy(sea, X, Y), np.isfinite(D.height(X.ravel(), Y.ravel())).reshape(X.shape); edge = ((wet & ~way).sum(1) >= 3) & ~(wet & way).any(1); on = D.height(x[r], y[r])
+    # At an inside corner the deck itself hides most of the eight directions.
+    # Check across the face of the panel too. Keep it only on a deck, with
+    # open water straight ahead and to both sides, near and a stride farther.
+    i = np.flatnonzero(~edge & np.isfinite(on) & (k[r] < 20))
+    if len(i):
+        q = r[i]; a = P[q, 3, None]; c, s = np.cos(a), np.sin(a)
+        out, side = np.repeat([1.2, 2.], 3), np.tile([-.45, 0., .45], 2)
+        X = x[q, None] + out * c - side * s; Y = y[q, None] + out * s + side * c
+        edge[i] = shapely.contains_xy(sea, X, Y).all(1) & ~np.isfinite(D.height(X.ravel(), Y.ravel())).reshape(X.shape).any(1)
+    hit[r[~edge & (up[r] > .3)]] = True
     lift = edge & np.isfinite(on); print("railings and boulders in a walkway, left out", int(hit.sum()), "| railings that stand on the edge of one", int(lift.sum()), flush=True); return P[~hit], np.column_stack([x[r], y[r], on])[lift]
 
 

@@ -27,7 +27,7 @@
     },
     {
       "what": "run", "name": "Wrong Turn Run Club", "town": true, "hours": [[7, 9], [11.5, 13.5], [17, 20.5]], "chance": 0.4, "rain": true, "people": [10, 16],
-      "places": [{ "name": "Robson Street", "at": [-208, -53] }, { "name": "Robson Street West", "at": [-605, 314] }, { "name": "Water Street", "at": [1005, -58] }, { "name": "West Hastings Street", "at": [150, 353] }, { "name": "Burrard Street", "at": [34, 42] }, { "name": "Davie Street", "at": [-480, -713] }, { "name": "Denman Street", "at": [-1170, 656] }, { "name": "Mainland Street", "at": [93, -950] }],
+      "places": [{ "name": "Robson Street", "at": [-208, -53] }, { "name": "Robson Street West", "at": [-605, 314] }, { "name": "Water Street", "at": [1005, -58] }, { "name": "West Hastings Street", "at": [150, 353] }, { "name": "Burrard Street", "at": [34, 42] }, { "name": "Davie Street", "at": [-480, -713] }, { "name": "Denman Street", "at": [-1170, 656] }, { "name": "Mainland Street", "at": [83, -940] }],
       "lines": ["Left at the bakery. No, the other bakery.", "We're not lost. This is the scenic route.", "Coming through! Sorry! Thank you! Sorry!"],
       "behind": ["We've passed four patios. I counted."],
       "source": "Run clubs do meet downtown. This one, its days and its routes are invented, and it is out more often than a real one would be."

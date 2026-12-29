@@ -214,7 +214,8 @@ export function facade(F, D, s, f, u0, u1, { lo, z, top }, L, id, { m0 = 0, m1 =
   F.rect(f, u0 + edge, g + n * fh, u1 - edge, roof, 0, wall); if (L.dia && !plain) diamonds(D, f, u0 + edge, b, bays, g, fh, L);
   if (pier) for (const [k0, k1, tone] of piersOf(L)) for (let i = 0; i <= bays; i++) { const c = u0 + edge / 2 + (w - edge) * i / bays, p = tone ? st(tone, { r: .9, finish: WALL[L.fin || 'brick'] }) : wall, z1 = k1 === n ? top - .1 : g + k1 * fh; F.block(f, c - pier / 2, g + k0 * fh, c + pier / 2, z1, 0, .13, p, { top: k1 < n, under: true }); D.block(f, c - pier / 2 - .06, z1 - .45, c + pier / 2 + .06, z1, .1, .22, trim); }
   if (plain) {                                                                    // a ledge above the ground floor, stepped bricks under the roof edge, drainpipes
-    const pipe = st('#4a4d4c', { r: .6, m: .3 }); F.block(f, u0, g - .1, u1, g + .08, 0, .08, wall).block(f, u0, roof - .75, u1, roof - .5, 0, .07, wall).block(f, u0, roof - .5, u1, roof - .1, 0, .14, wall).block(f, u0, roof - .1, u1, roof + .06, -.35, .2, trim);
+    const pipe = st('#4a4d4c', { r: .6, m: .3 }); if (!above) F.block(f, u0, g - .1, u1, g + .08, 0, .08, wall);
+    F.block(f, u0, roof - .75, u1, roof - .5, 0, .07, wall).block(f, u0, roof - .5, u1, roof - .1, 0, .14, wall).block(f, u0, roof - .1, u1, roof + .06, -.35, .2, trim);
     for (let u = u0 + .5; u < u1 - 1; u += .95) D.block(f, u, roof - .98, u + .36, roof - .75, 0, .07, wall); for (let k = 0, m = Math.max(1, Math.round(w / 17)); k < m; k++) { const u = u0 + .75 + k * w / m; D.block(f, u - .06, lo, u + .06, roof - .8, .08, .2, pipe, { back: true }).block(f, u - .16, roof - 1.1, u + .16, roof - .78, .06, .3, pipe, { ends: true }); }
   } else if (!cor) F.block(f, u0, roof - .1, u1, roof + .03, -.35, .05, trim);
   else {
@@ -333,7 +334,7 @@ function house(F, f, z, [, d0, deep, h, c, r]) {
   const wall = st(c, { r: .9 }), roof = st(r, { r: .95 }), m = f.l / 2, a = -d0, b = -d0 - deep, z0 = z - .9;
   for (const [d, l, q] of [[a, .35, f.l - .35], [b, f.l - .35, .35]]) F.quad(f(l, z0, d), f(q, z0, d), f(q, z, d), f(l, z, d), wall).tri(f(l, z, d), f(q, z, d), f(m, z + h, d), wall);
   if (h > 2) { F.rect(f, m - .62, z + .2, m + .62, z + 1.72, a + .03, st('#e6e2d8', { r: .8 })); F.rect(f, m - .5, z + .32, m + .5, z + 1.6, a + .05, PANES[1]); }
-  for (const [u, t] of [[f.l - .1, 1], [.1, -1]]) { const e = z - .3 * h / m, P = (k, d) => k ? f(m, z + h + .12, d) : f(u, e, d), [p, q] = t > 0 ? [a + .4, b - .3] : [b - .3, a + .4]; F.quad(P(0, p), P(0, q), P(1, q), P(1, p), roof); F.quad(P(0, q), P(0, p), P(1, p), P(1, q), roof); }
+  for (const [u, t] of [[f.l - .1, 1], [.1, -1]]) { const e = z - .3 * h / m, P = (k, d) => k ? f(m, z + h + .12, d) : f(u, e, d), [p, q] = t > 0 ? [a + .4, b - .3] : [b - .3, a + .4]; F.quad(P(0, p), P(0, q), P(1, q), P(1, p), roof); }      // once: it is seen from both sides
 }
 
 // One tall window with a round top that takes in several floors: b.big = [wall, where along it, width, foot, spring of the arch]
@@ -363,12 +364,38 @@ function nooks(F, D, f, strips, lo, top, skin) {
 // b.l: the look, or a list of looks that share the main front, each with its part `p` of the width, from left to right.
 export function building(F, D, d, b, id) {
   WAYS.length = 0; const [lo, z, top] = b.z, N = b.o.length, wall = (i) => frame(b.o[i], b.o[(i + 1) % N]), all = EXTRA.sprayed?.(b) ? [].concat(b.l).map((l) => ({ ...l, sprayed: true })) : [].concat(b.l), main = all.length > 1 ? b.main ?? b.e.reduce((m, e, i) => e === 'f' && (m < 0 || len(b.o[i], b.o[(i + 1) % N]) > len(b.o[m], b.o[(m + 1) % N])) ? i : m, -1) : -1, bend = (i, j) => { const p = b.o[i], q = b.o[j], r = b.o[(j + 1) % N], x = (q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0]); return x / (len(p, q) * len(q, r)); };
+  const joins = b.low && new Map();
   for (let i = 0; i < N; i++) {
     const f = wall(i), e = b.e[i], shops = b.shops?.[i], L = open_({ ...all[i === main ? 0 : b.end?.[i] ?? 0], ...b.own?.[i] }, shops), prev = (i + N - 1) % N, next = (i + 1) % N, turn = (a, c) => { const t = bend(a, c); return t > .05 ? t / (1 + Math.sqrt(Math.max(0, 1 - t * t))) : 0; };
     const open = (j) => b.e[j] === 'f' || b.e[j] === 'u';
     if (open(i) && f.l > .8) { const m0 = open(prev) ? turn(prev, i) : 0, m1 = open(next) ? turn(i, next) : 0; if (i === main && all.length > 1) { let u = 0; all.forEach((K, k) => { const v = k === all.length - 1 ? f.l : u + K.p * f.l; facade(F, D, d, f, u, v, { lo, z, top: top + (K.up || 0) }, open_(K, between(shops, u / f.l, v / f.l)), id * 10 + k, { m0: k ? 0 : m0, m1: k === all.length - 1 ? m1 : 0 }); if (K.up) F.rect(f, u, top, v, top + K.up, -6, wallOf(K)); u = v; }); } else { const y = b.s?.[i] ?? z; facade(F, D, d, f, 0, f.l, { lo, z: y, top }, y === z ? L : { ...L, fall: b.fall?.[i], n: Math.max(1, L.n + Math.round((z - y) / ((top - z - (L.g || 4.6)) / Math.max(1, L.n)))) }, id * 10 + 5 + i, { m0, m1, above: e === 'u' }); } }
-    else if (e === 'r' && f.l > 3) facade(F, D, d, f, 0, f.l, { lo, z, top }, { ...L, c: L.back || L.c, fin: L.fin === 'stone' ? 'brick' : L.fin }, id * 10 + 5 + i, { plain: true });
-    else { const from = typeof e === 'number' ? e : lo - .4, roof = top + (L.par ?? .9); if (roof > from) { F.rect(f, 0, from, f.l, roof, 0, st(L.back || L.c, { r: .9, finish: WALL[L.fin === 'stone' || !L.fin ? 'brick' : L.fin] })); F.block(f, 0, roof - .1, f.l, roof + .03, -.35, .03, TAR); } }
+    else if (e === 'r' && f.l > 3) {
+      // A lower wing against the whole back wall replaces the yard below
+      // the first row of windows. Draw that wall once, up to the same sill.
+      const sill = z + (L.g || 4.6);
+      const joined = b.low?.find(([o, h, free = []]) => h >= sill && h <= top && o.some((p, j) => {
+        if (free.includes(j) || len(p, b.o[next]) || len(o[(j + 1) % o.length], b.o[i])) return false;
+        joins.set(p, sill);
+        return true;
+      }));
+      facade(F, D, d, f, 0, f.l, { lo: joined ? joined[1] : lo, z, top }, { ...L, c: L.back || L.c, fin: L.fin === 'stone' ? 'brick' : L.fin }, id * 10 + 5 + i, { plain: true, above: !!joined });
+    }
+    else {
+      const from = typeof e === 'number' ? e : lo - .4, roof = top + (L.par ?? .9);
+      if (roof > from) {
+        const skin = st(L.back || L.c, { r: .9, finish: WALL[L.fin === 'stone' || !L.fin ? 'brick' : L.fin] });
+        F.rect(f, 0, from, f.l, roof, 0, skin);
+        // Close the parapet down to the roof on the inside. Without it the
+        // back of this wall and the neighbour's paint both show from the roof.
+        F.block(f, 0, roof - .1, f.l, roof + .03, -.35, .03, TAR);
+        if (roof > top) {
+          // At an acute corner the inside edge meets the next wall sooner.
+          const trim = a => Math.sin(a) > 0 ? Math.max(0, -.35 / Math.tan(a)) : 0;
+          const left = trim(f.a - wall(prev).a), right = f.l - trim(wall(next).a - f.a);
+          if (right > left) F.quad(f(right, top, -.35), f(left, top, -.35), f(left, roof + .03, -.35), f(right, roof + .03, -.35), skin);
+        }
+      }
+    }
     if (b.bare) nooks(F, D, f, b.bare.filter((q) => q[0] === i), lo - .4, Math.min(e, top), st(L.back || L.c, { r: .9, finish: WALL[L.fin === 'stone' || !L.fin ? 'brick' : L.fin] }));
     if (b.tags || b.walk) EXTRA.tags?.(F, D, f, i, b, id, L);
     if (d && b.patio?.[0] === i) patio(D, d, f, 0, f.l, z, b.patio);
@@ -377,7 +404,7 @@ export function building(F, D, d, b, id) {
   if (b.crown) crown(F, D, b, top + (all[0].par ?? .9), id); else F.flat(b.o.map(([x, y]) => [x, y, top]), ROOF);
   for (const [o, roof, free = []] of b.low || []) {
     const skin = st(all[0].back || all[0].c, { r: .9, finish: FINISH.brick }), K = { ...all[0], c: all[0].back || all[0].c, fin: all[0].fin === 'stone' ? 'brick' : all[0].fin, par: .3, g: 4.4, n: Math.max(0, Math.round((roof - z - 4.4) / 3.9)) };
-    F.flat(o.map(([x, y]) => [x, y, roof]), ROOF); o.forEach((p, i) => { const f = frame(p, o[(i + 1) % o.length]); free.includes(i) && roof - z > 4 ? facade(F, D, d, f, 0, f.l, { lo, z, top: roof }, K, id * 10 + 40 + i, { plain: true }) : F.rect(f, 0, lo - .4, f.l, roof, 0, skin); });
+    F.flat(o.map(([x, y]) => [x, y, roof]), ROOF); o.forEach((p, i) => { const f = frame(p, o[(i + 1) % o.length]); free.includes(i) && roof - z > 4 ? facade(F, D, d, f, 0, f.l, { lo, z, top: roof }, K, id * 10 + 40 + i, { plain: true }) : F.rect(f, 0, lo - .4, f.l, joins.get(p) ?? roof, 0, skin); });
   }
   if (b.giant) EXTRA.giant?.(F, D, wall, b);
   if (b.gable) house(F, wall(b.gable[0]), top + (all[0].par ?? .9), b.gable);

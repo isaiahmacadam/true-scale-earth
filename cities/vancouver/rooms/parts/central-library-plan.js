@@ -43,6 +43,9 @@ export const GARDEN = 59.25, CROWN = 63.5, NEAR = .4, FAR = 61.2, MAPLES = [1.6,
 export const EIGHT = [[0, NEAR], [FAR, NEAR], [FAR, 36], [WIDE[1], 36], [WIDE[1], WEST], [WIDE[0], WEST], [WIDE[0], 36], [0, 36]];
 export const NINE = [[0, 7.5], [10, 7.5], [10, 15], [50, 15], [50, 7.5], [FAR, 7.5], [FAR, 36], [0, 36]];
 export const YARD = [[0, NEAR], [FAR, NEAR], [FAR, 7.5], [50, 7.5], [50, 15], [10, 15], [10, 7.5], [0, 7.5]], SHELF = [[WIDE[0], 36], [WIDE[1], 36], [WIDE[1], WEST], [WIDE[0], WEST]];
+// The floors of all storeys, and the top of the uppermost. level: on which of them somebody is, or -1 outside. Up on the roof one is outside again
+export const STOREYS = [...LEVELS, GARDEN, 63.3];
+export const level = (u, v, z) => { if (v < -22 || v > 56 || u < -17 || u > 78 || z < FLOOR - .5 || z > STOREYS[8] - .5) return -1; for (let k = 7; k >= 0; k--) if (z > STOREYS[k] - 1) return v < -.2 ? (u > -5 && u < 66 && !k ? 0 : -1) : k; return -1; };
 // the block and the light well together: where the roof of the galleries ends
 export const OPEN = [[0, NEAR], [FAR, NEAR], [FAR, 36], [ENDS[1], SIDE], ...brim(...ENDS), [ENDS[0], SIDE], [0, 36]];
 // the lifts, a shaft beside the escalators, the opening from level 8 to level 9 with its stair, and the skylights above

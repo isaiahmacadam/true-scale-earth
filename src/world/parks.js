@@ -6,7 +6,7 @@ import { ahead, distance, height, LEAD, priority, range } from './approach.js';
 import * as THREE from 'three';
 import { patch } from '../core/shared.js';
 import { Kit, kitMaterial } from './kit.js';
-import { packing, slimming } from './slim.js'; import { little, whole } from '../core/bits.js'; import { fileOf } from '../city/format.js';
+import { packing, slimming } from './slim.js'; import { little, soon, whole } from '../core/bits.js'; import { fileOf } from '../city/format.js';
 
 export const KINDS = ['play', 'courts', 'basketball', 'soccer', 'hockey', 'rugby', 'ball', 'cricket', 'bowls'];
 const NEAR = 260, FAR = 380, CELL = 3;                 // metres: from where on a place is built, from where on it is given back, and the size of a piece that follows the ground
@@ -127,7 +127,7 @@ export class Stand {
   seesaw(f, c) { this.rod(f, [0, 0, 0], [0, 0, .5], .07, steel, 8); this.box(f, 2.9, .07, .2, { c: c[0], r: .5 }, 0, 0, .54, .13); for (const s of [-1, 1]) { this.box(f, .32, .05, .3, black, s * 1.3, 0, .6 + s * .17); this.rod(f, [s * 1.02, -.17, .8 + s * .13], [s * 1.02, .17, .8 + s * .13], .016, steel); this.rod(f, [s * 1.02, 0, .55 + s * .13], [s * 1.02, 0, .8 + s * .13], .016, steel); } }
   rider(f, c) { const s = { c: c[2], r: .45 }; for (let i = 0; i < 12; i++) { const [t, w] = [i, i + 1].map((j) => j / 4 * Math.PI * 2); this.rod(f, [Math.cos(t) * .08, Math.sin(t) * .08, i * .032], [Math.cos(w) * .08, Math.sin(w) * .08, (i + 1) * .032], .012, black, 4); } this.box(f, .72, .3, .06, s, 0, 0, .58); this.box(f, .26, .3, .06, s, .34, 0, .84, .3); this.box(f, .3, .04, .24, black, -.1, 0, .75); this.rod(f, [.24, -.17, .88], [.24, .17, .88], .014, steel); }
   spinner(f, c) { this.k.cyl(1.05, 1.05, .07, 20, { c: c[1], r: .5 }, ...this.p(f, 0, 0, .2)); this.rod(f, [0, 0, 0], [0, 0, .95], .05, steel, 8); for (let i = 0; i < 4; i++) { const t = i * Math.PI / 2, a = [Math.cos(t) * .95, Math.sin(t) * .95]; this.rod(f, [...a, .2], [...a, .9], .02, steel, 5); this.rod(f, [...a, .9], [0, 0, .93], .02, steel, 5); } this.block(f, 0, 0, 1.3, 1.3, .9); }
-  bench(f) { for (const v of [-.72, .72]) this.box(f, .45, .42, .07, black, 0, v, .21); for (let i = 0; i < 3; i++) this.box(f, .12, .04, 1.8, timber, -.15 + i * .15, 0, .44); for (const h of [.62, .78]) this.box(f, .04, .12, 1.8, timber, -.24, 0, h); }
+  bench(f) { for (const v of [-.72, .72]) { this.box(f, .53, .42, .07, black, -.04, v, .21); this.box(f, .04, .42, .07, black, -.28, v, .63); } for (let i = 0; i < 3; i++) this.box(f, .12, .04, 1.8, timber, -.15 + i * .15, 0, .44); for (const h of [.62, .78]) this.box(f, .04, .12, 1.8, timber, -.24, 0, h); }
 }
 
 const PAINT = [['#c9402e', '#2f6fb0', '#e0a92b'], ['#2f7f4f', '#e0a92b', '#c9402e'], ['#2f6fb0', '#d9762b', '#3f9a5a'], ['#5c4a8a', '#3f9a8a', '#e0a92b']];      // own mixes of the usual bright colours
@@ -203,17 +203,23 @@ export class Parks {
   async more(url) { const r = await fetch(fileOf(url)).catch(() => null); if (r?.ok) { const { Sites } = await import('./sites.js'); this.sites = new Sites(...this.own).take(await r.json()); } return this; }
   update(x, y, up = 0, reach = 1) {
     if (this.sites) { this.sites.rush = this.rush; this.sites.update(x, y, up, reach); }
+    // Somebody is nearly there: its walls and nets can't wait, whatever else is in line (`soon`, bits.js). That is always far inside of what is kept.
+    for (const [i, p] of this.list.entries()) if (!p.made && Math.abs(p.x - x) < p.rx + soon.m && Math.abs(p.y - y) < p.ry + soon.m && up - (p.z ??= this.ground(p.x, p.y)) < 40 + soon.m) {
+      if (this.working === p) { this.job.go(true); this.job = this.working = null; } else whole(this.make(p, i));
+    }
+    // How far it reaches now. Another graphics setting changes that while a job is still running.
+    const q = Math.min(1.2, reach), high = height(this.terrain, x, y, up);
+    // Braking removes the forecast, never the margin for keeping what it prepared.
+    const near = range(this.city, NEAR * q, high), keep = Math.max(FAR * q, near + (this.city.high ? LEAD + 8 : 0));
     // Finish a small job across pictures, but never finish the previous neighbourhood after a jump.
     if (this.job) {
-      if (distance(this.working, x, y, up) >= this.keep) this.job.work.return();
+      if (distance(this.working, x, y, up) >= keep) this.job.work.return();
       else if (!this.job.go(this.rush)) return;
       this.job = this.working = null; this.at = [1e9, 1e9];
     }
     if (Math.hypot(x - this.at[0], y - this.at[1], up - (this.up || 0)) < 8 && reach === this.reach) return;
     this.at = [x, y]; this.up = up; this.reach = reach;
-    const q = Math.min(1.2, reach), [px, py] = ahead(this.city, x, y), high = height(this.terrain, x, y, up);
-    // Braking removes the forecast, never the margin for keeping what it prepared.
-    const near = range(this.city, NEAR * q, high), keep = this.keep = Math.max(FAR * q, near + (this.city.high ? LEAD + 8 : 0));
+    const [px, py] = ahead(this.city, x, y);
     let next, score = Infinity, index;
     for (let i = 0; i < this.list.length; i++) {
       const p = this.list[i];
@@ -224,10 +230,10 @@ export class Parks {
         if (d > keep) this.drop(p);
         else if (p.made.kit) p.made.kit.castShadow = !this.low && d < 90;
       } else {
-        const soon = Math.min(d, distance(p, px, py, up));
-        if ((this.city.high ? soon : d) >= near) continue;
+        const then = Math.min(d, distance(p, px, py, up));
+        if ((this.city.high ? then : d) >= near) continue;
         if (this.rush) whole(this.make(p, i));
-        else { const rank = priority(d, soon, p.rx + p.ry); if (rank < score) { score = rank; next = p; index = i; } }
+        else { const rank = priority(d, then, p.rx + p.ry); if (rank < score) { score = rank; next = p; index = i; } }
       }
     }
     if (next) {

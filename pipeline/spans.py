@@ -6,6 +6,8 @@ import math
 import numpy as np, shapely, shapely.ops
 from scipy import ndimage as ndi
 from scipy.signal import savgol_filter
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 from shapely import LineString, Point, Polygon, box
 from common import *
@@ -18,6 +20,36 @@ SEAM = 1.1      # metres: a deck and a terrace that differ by less go on into on
 LAMPS = (8, 11, 22, 23, 24, 25, 26, 38)      # the lamps in src/world/props.js
 EDGES = (16, 17, 18, 19, 20, 21, 30)     # railings, granite blocks and timber kerbs, as in pipeline/brims.py
 RANK = ("motorway", "trunk", "primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "service", "standard_gauge", "subway", "light_rail")
+
+
+def low_walk(top, fit, bed):
+    """Keep a mapped low bridge where the raw scan shows its floor in two separate stretches.
+    Each cross section needs three adjacent half-metre returns level across the walk and close to the fit."""
+    bands = np.lib.stride_tricks.sliding_window_view(top, 3, axis=1)
+    floor = bands.mean(axis=2)
+    level = (np.ptp(bands, axis=2) < .15) & (floor - bed[:, None] > .35) & (np.abs(floor - fit[:, None]) < .35)
+    clear = level.any(axis=1) & (fit - bed > .35)
+    pairs = np.flatnonzero(clear[1:] & clear[:-1])
+    return len(pairs) >= 2 and pairs[-1] - pairs[0] >= 3
+
+
+def crown(z, seen, step, grade=.2):
+    """Recover a short hump lost to smoothing. A tree or a higher crossing is not
+    evidence: require a coherent rise and fall across three narrow bands of returns.
+    Keep both landings and let a correction run out at the existing grade limit."""
+    if len(z) < 5: return z
+    mid = seen[:, 1]
+    clear = (seen[:, 2] - seen[:, 0] < .35) & (mid > z + .6) & (mid < z + 2.8)
+    rise = grade * step
+    out = z.copy()
+    for i in range(2, len(z) - 2):
+        if not clear[i - 1:i + 2].all(): continue
+        if not all(.2 <= mid[i] - mid[j] <= rise for j in (i - 1, i + 1)): continue
+        for j in (i - 1, i, i + 1):
+            height = min(mid[j], z[0] + j * rise, z[-1] + (len(z) - 1 - j) * rise)
+            out = np.maximum(out, height - np.abs(np.arange(len(z)) - j) * rise)
+    out[0], out[-1] = z[0], z[-1]
+    return out
 
 
 def tip(g, end, by, left, right):
@@ -69,6 +101,37 @@ def landing(line, end, scan, ground, up=1.2, near=.6, most=18.):
         level, lost = v[k], 0
         if room[k] < near: return float(s[k])
     return 0.
+
+
+def floors(ways, scan, street, off=.6, true=.35, run=6., link=2.5, rise=.2):
+    """Where walkways beside a street have a floor of their own. They mostly share the height of that street, and the scan of a sidewalk is full of lamps and people. But where the
+    scan shows a floor that is even across the way and goes on evenly along it for `run` metres, at another height than the street, the walkway lies there: one that runs on
+    level beside a falling street was pulled down to it, and climbed back to its bridge as a ramp that nobody has built. Ways that join count as one, however
+    short their pieces are: else one piece kept its floor, the next was too short to tell, and a step was left between them. `scan(c, nx, ny)`: scanned heights across the way, one
+    row for each point, `street(i, t, c, z)`: height of the street beside way `i` at `t` metres, NaN where there is none. Returns points, their heights and which belong together."""
+    P, Z, L = [np.zeros((0, 2))], [np.zeros(0)], [np.zeros(0)]
+    for i, g in enumerate(ways):
+        n = max(2, int(round(g.length)) + 1); t = np.linspace(0, g.length, n); c = shapely.get_coordinates(shapely.line_interpolate_point(g, t)); d = np.gradient(c, axis=0); d /= np.maximum(np.hypot(*d.T), 1e-6)[:, None]
+        seen = scan(c, -d[:, 1], d[:, 0]); z = seen[:, 1]
+        with np.errstate(invalid="ignore"): on = (np.abs(seen - z[:, None]).max(1) < true) & (np.abs(street(i, t, c, z) - z) > off)
+        with np.errstate(invalid="ignore"): same = np.r_[False, on[1:] & on[:-1] & (np.abs(np.diff(z)) < .1 + rise * g.length / (n - 1)), False]; on &= same[1:] | same[:-1]      # a floor goes on to at least one side
+        P.append(c[on]); Z.append(z[on]); L.append(np.full(on.sum(), g.length / n))
+    P, Z, L = np.vstack(P), np.concatenate(Z), np.concatenate(L)
+    if not len(P): return P, Z, np.zeros(0, int)
+    e = cKDTree(P).query_pairs(link, output_type="ndarray"); e = e[np.abs(Z[e[:, 0]] - Z[e[:, 1]]) < .1 + rise * np.hypot(*(P[e[:, 0]] - P[e[:, 1]]).T)]
+    n, part = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(P),) * 2), directed=False); keep = np.bincount(part, L, n)[part] >= run
+    return P[keep], Z[keep], part[keep]
+
+
+def spot(p):
+    """The same key for two ends that meet."""
+    return round(float(p[0]) * 5), round(float(p[1]) * 5)
+
+
+def on_floor(floor, c, z, near=2., true=.35):
+    """Which points `c` of a way at the heights `z` lie on one of these floors."""
+    if not len(floor[0]): return np.zeros(len(c), bool)
+    return np.array([any(abs(floor[1][k] - h) < true for k in ks) for ks, h in zip(cKDTree(floor[0]).query_ball_point(c, near), z)], bool)
 
 
 def alongside(hit, after):
@@ -327,6 +390,20 @@ def outlines(decks, sea):
     """The floor of all of them together: measured where the scan shows it, otherwise as wide as the map says."""
     out = measured(decks, sea); wide = lambda d: d["g"].buffer(max(d["w"], 1.6) + .3, cap_style="flat"); print("footbridges over the water:", len(out), "measured", [(round(d[0]["g"].centroid.x), round(d[0]["g"].centroid.y), round(p.area)) for p, d in out if p is not None], "guessed", [(round(d[0]["g"].centroid.x), round(d[0]["g"].centroid.y)) for p, d in out if p is None])
     return shapely.union_all([g for p, d in out for g in [*([p] if p is not None else []), *map(wide, d)]]).buffer(.4).buffer(-.4)
+
+
+def landings(edges, onto):
+    """Mark just the edges where paving reaches a deck. A footbridge (4)
+    has its own railing, but needs the same height joint as any other deck."""
+    out = []
+    for line, kind in edges:
+        if kind not in (0, 4, 11) or not onto.intersects(line):
+            if line.length > .05: out.append((line, kind))
+            continue
+        for g, flag in ((line.intersection(onto), 64), (line.difference(onto), 0)):
+            pieces = shapely.line_merge(g) if g.geom_type == "MultiLineString" else g
+            out.extend((q, kind | flag) for q in shapely.get_parts(pieces) if q.geom_type == "LineString" and q.length > .05)
+    return out
 
 
 def edge_of(deck, spans):

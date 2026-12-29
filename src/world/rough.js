@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { Kit, kitMaterial } from './kit.js';
 import { AROUND } from './litter.js';
-import { slimming } from './slim.js'; import { little } from '../core/bits.js';
+import { slimming } from './slim.js'; import { little, soon } from '../core/bits.js';
 import { lighten } from './small.js';
 import { spray } from './graffiti.js';
 export { sprayMaterial } from './graffiti.js';      // for soon.js
@@ -81,9 +81,12 @@ export class Rough {
   drop(p) { this.scene.remove(p.mesh); p.mesh.geometry.dispose(); this.city.dropWalls(p.keys, p.id); p.mesh = p.keys = null; }
   // Can somebody at x, y see into the alley at this piece? Along it, or right beside it, or from above the roofs
   seen(p, x, y, high) { const [a, b, c, e] = p.box, dx = Math.max(a - x, 0, x - c), dy = Math.max(b - y, 0, y - e), d = Math.hypot(dx, dy); return d < FAR && (d < 34 || high || Math.min(dx, dy) < 9); }
+  away({ box: [a, b, c, e] }, x, y) { return Math.hypot(Math.max(a - x, 0, x - c), Math.max(b - y, 0, y - e)); }
   update(x, y, up) {
-    const [a, b, c, e] = this.all, near = x > a - 200 && x < c + 200 && y > b - 200 && y < e + 200; if (!near && !this.here) return; this.here = near; const high = up - this.t.ground(x, y) > 9; let one = this.rush ? 99 : 1; if (this.job && little(this.job, this.rush)) this.job = null;
+    const [a, b, c, e] = this.all, near = x > a - 200 && x < c + 200 && y > b - 200 && y < e + 200; if (!near && !this.here) return; this.here = near; const high = up - this.t.ground(x, y) > 9; let next = null, least = 1e9; if (this.job && little(this.job, this.rush)) this.job = null;
     if (near) this.fill(); if (near && !this.paint && this.d.paint?.length) this.paint = spray(this.scene, this.d.paint); if (this.paint) this.paint.visible = near;
-    for (const p of this.pieces.values()) { const see = near && this.seen(p, x, y, high); if (see && !p.mesh && !this.job && one-- > 0) { const job = this.build(p); if (!little(job, this.rush)) this.job = job; } else if (p.mesh && !see && !this.seen(p, x + 25, y, high) && !this.seen(p, x - 25, y, high) && Math.hypot(p.box[0] - x, p.box[1] - y) > FAR + 70) this.drop(p); if (p.mesh) p.mesh.visible = see; }
+    for (const p of this.pieces.values()) if (near && !p.mesh && this.away(p, x, y) < soon.m) { const own = this.job && this.of === p; little(own ? this.job : this.build(p), true); if (own) this.job = null; }      // whoever is nearly there would ride through the bins
+    for (const p of this.pieces.values()) { const see = near && this.seen(p, x, y, high); if (see && !p.mesh) { if (this.rush) little(this.build(p), true); else if (this.away(p, x, y) < least) { least = this.away(p, x, y); next = p; } } else if (p.mesh && !see && !this.seen(p, x + 25, y, high) && !this.seen(p, x - 25, y, high) && Math.hypot(p.box[0] - x, p.box[1] - y) > FAR + 70) this.drop(p); if (p.mesh) p.mesh.visible = see; }
+    if (next && !this.job) { const job = this.build(next); if (!little(job)) { this.job = job; this.of = next; } }      // the nearest first, and one at a time
   }
 }

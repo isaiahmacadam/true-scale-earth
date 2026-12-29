@@ -38,7 +38,7 @@ function tower(s, F) {
   W.forEach((w, i) => { if (i === 2) F.rect(w, 0, FOOT, w.l, TOP, 0, band); else { curtain(w, 11 + i); F.rect(w, 0, ROOF, w.l, TOP, 0, band); } });
   F.flat(plan.map((p) => [...p, ROOF]), roof).parapet(plan, ROOF, TOP, line, band, { t: .3 }).flat(plan.map((p) => [...p, FOOT]), ceiling, false);
   near(s, pt(62, 3), 330, (d) => { const E = new Front(d); W.forEach((w, i) => { if (i === 2) return; const n = Math.round(w.l / 3.2); for (let k = 0; k <= n; k++) E.bar(w, Math.min(w.l - .06, Math.max(.06, k * w.l / n)) - .05, FOOT, Math.min(w.l - .06, Math.max(.06, k * w.l / n)) + .05, TOP, -.01, .2, line); for (let k = 1; k <= 18; k++) E.bar(w, 0, FOOT + k * 4.0444 - .05, w.l, FOOT + k * 4.0444 + .05, -.01, .07, line); }); E.done(); });
-  F.prism(box(56, -20, 71, 12), ROOF, 119, shell, roof).prism(box(58.5, 1.5, 66, 16.5), ROOF, 121.6, shell, roof);
+  F.prism(box(56, -20, 71, 12), ROOF, 119, shell, roof).box(box(58.5, 1.5, 66, 16.5), ROOF, 121.6, shell, roof);
 
   // two boxes that stand out of it, open at their fronts: slabs above and below, glass set back between them
   const pushed = (s0, t0, s1, t1, z0, z1) => { F.prism(box(s0, t0, s1, t1), z0, z0 + .9, shell, roof, true).prism(box(s0, t0, s1, t1), z1 - 1, z1, shell, roof, true); };
@@ -66,7 +66,7 @@ function truss(s, F) {
   const out = T1 + .32, bay = 9.4; for (const z of [LOW + .45, RAIL - .45]) { beam(F, [[S0 - .35, out, z], [46.8, out, z]], .9, .66, steel, y); beam(F, [[S0 - .33, T0, z], [S0 - .33, out, z]], .9, .66, steel, x); }
   for (let i = 0; i < 5; i++) { const a = S0 + i * bay; beam(F, [[a, out, LOW + .9], [a, out, RAIL - .9]], .62, .6, steel, y); beam(F, [[a + .5, out, LOW + .8], [a + bay - .3, out, RAIL - .8]], .55, .5, steel, y); } beam(F, [[S0 - .33, T0 + .3, LOW + .9], [S0 - .33, T0 + .3, RAIL - .9]], .6, .6, steel, x);
   // the stub that comes out on the other side of the tower
-  const stub = box(79, T0, 85.2, T1); F.flat(stub.map((p) => [...p, LOW]), shell, false).flat(stub.map((p) => [...p, DECK]), roof); [wall(79, T0, 85.2, T0), wall(85.2, T0, 85.2, T1), wall(85.2, T1, 79, T1)].forEach((w, i) => { face(w, 55 + i, i === 1 ? 6 : 2); F.rect(w, 0, DECK + .3, w.l, RAIL, 0, steel); }); F.parapet(stub, DECK, RAIL, steel, steel, { skip: [3], t: .3 });
+  const stub = box(79, T0, 85.2, T1); F.flat(stub.map((p) => [...p, LOW]), shell, false).roof(stub.map((p) => [...p, DECK]), roof); [wall(79, T0, 85.2, T0), wall(85.2, T0, 85.2, T1), wall(85.2, T1, 79, T1)].forEach((w, i) => { face(w, 55 + i, i === 1 ? 6 : 2); F.rect(w, 0, DECK + .3, w.l, RAIL, 0, steel); }); F.parapet(stub, DECK, RAIL, steel, steel, { skip: [3], t: .3 });
   // underside with coloured light, roof garden
   F.flat(box(S0, T0, 46.8, T1).map((p) => [...p, LOW]), shell, false); for (let i = 0; i < 6; i++) F.flat(box(S0 + .9 + i * .98, 1, S0 + 1.8 + i * .98, 15).map((p) => [...p, LOW - .02]), i % 2 ? cobalt : amber, false);
   const deck = box(S0, T0, 46.8, T1); F.flat(deck.map((p) => [...p, DECK]), roof).parapet(deck, DECK, RAIL, steel, steel, { skip: [1], t: .35 }); s.roofs.push(DECK, 1, 4, ...deck.flat(), 0);

@@ -3,17 +3,20 @@
 // lots end is a fact, what stands on their edges is a guess (pipeline/16_gardens.py). Everything is drawn as copies of a few shapes,
 // only near the viewer. Source: own design, after the older neighbourhoods of the west side.
 // 3D made with: Claude Opus 5.6
-import { ahead, height, priority, range } from './approach.js';
+import { ahead, height, priority, range, steady, waiting } from './approach.js';
 import * as THREE from 'three';
 import { U, patch } from '../core/shared.js';
 import { load } from '../city/format.js';
 import { Kit, kitMaterial } from './kit.js';
 import { Pool } from './scatter.js';
 import { blades, leafMaterial } from './undergrowth.js';
-import { slim } from './slim.js';
+import { slim } from './slim.js'; import { Patches } from '../city/patches.js'; import { soon } from '../core/bits.js';
 import { green } from './greenery.js';
 
+export const SLAB = .03, UNDER = .15, TWIST = 4;      // m that a walk lies above the lawn, that it reaches down into the ground, and that .5 in the number of a slab stands for
 export const KINDS = ['hedge', 'cedar', 'boards', 'pickets', 'stone', 'concrete', 'walk', 'bed'], THINGS = ['bush', 'bloom', 'ball', 'grasses', 'bin', 'flowers', 'thicket', 'flowering'];
+// Half the width of each of them over its height, as update() draws it, and the slope that is drawn as bare rock: 50 degrees, between what a lawn and what a forest floor allow (`crag` in src/core/materials.js)
+const HALF = [.625, .625, .625, .55, 0, .75, .69, .69], ROCK = 1.2, THICKET = 6, SINK = .06;
 const FAR = 270, PLANTS = 130, LEAVES = 20, WIRES = 210, POLE = 10.4, PIECE = 4;      // metres: how far things are drawn, the length of a piece that follows the ground, and how high a pole is
 const chance = (x, y, k = 0) => { const v = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
 const WIDE = [.62, .8, .05, .05, .3, .2, 0, 0];
@@ -101,7 +104,7 @@ const loose = (far) => leafMaterial(far, {
 function solid() {
   return patch(new THREE.MeshStandardMaterial({ roughness: .9 }), {
     key: 'gardenbox', shadowAt: 'vW + vec3(0., 1.2, 0.)', vPars: 'attribute vec4 tone; varying vec4 vT; varying vec3 vB, vS, vU;', fPars: 'varying vec4 vT; varying vec3 vB, vS, vU;',
-    vMain: 'vT = tone; vS = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vB = position * vS; vU = objectNormal;',
+    vMain: 'vT = tone; vS = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vB = position * vS; vU = objectNormal; if (tone.a > 2.5 && tone.a < 3.5) transformed += (tone.a - 3.) * TWIST * position.x * position.z * vec3(instanceMatrix[0].y / dot(instanceMatrix[0], instanceMatrix[0]), instanceMatrix[1].y / dot(instanceMatrix[1], instanceMatrix[1]), 0.);'.replace('TWIST', TWIST.toFixed(1)),      // a slab's number also says how far it is twisted: how much more one end rises to the right than the other. It is twisted straight up, not along its own leaning axis, so its corners stay above the same spot
     fColor: `float k_ = floor(vT.a + .5), g_ = 1.; diffuseColor.rgb = vT.rgb; float px_ = fwidth(vB.x);
       if (k_ < 1.) { float b_ = vB.x / .145, i_ = floor(b_), e_ = abs(fract(b_) - .5) * 2.; float cap_ = step(vS.y - .07, vB.y); g_ = mix(1. - smoothstep(.86, .94, e_) * .72 * (1. - cap_), .9, smoothstep(.02, .09, px_)); diffuseColor.rgb *= (.8 + .4 * h11(i_ + floor(vW.x) * .0)) * (.82 + .36 * vnoise(vec2(vB.x * 34., vB.y * 2.2 + i_ * 9.))); diffuseColor.rgb *= mix(.62, 1., smoothstep(.0, .35, vB.y)); }
       else if (k_ < 2.) { vec2 q_ = vec2(vB.x + vB.z, vB.y) * vec2(2.6, 4.6); q_.x += h11(floor(q_.y)) * 7.; vec2 f_ = abs(fract(q_) - .5) * 2.; float w_ = max(f_.x, f_.y); g_ = 1. - smoothstep(.84, .97, w_) * .6 * (1. - smoothstep(.02, .08, px_)); diffuseColor.rgb *= .7 + .6 * h21(floor(q_)); diffuseColor.rgb *= .85 + .3 * vnoise(vW.xz * 23. + vW.y * 19.); }
@@ -114,6 +117,8 @@ function solid() {
 
 export const surfaces = () => [leafy(), solid(), loose({ value: 1 })];
 
+// how far a tile reaches: a long fence begins in it and ends up to 84 m outside
+function reach({ lx, ly, lu, lv }, x, y, S, u, l, L) { let a = 0, b = 0, c = S / u, e = c; for (let i = l; i < L; i++) { const p = lx[i] + lu[i], q = ly[i] + lv[i]; if (p < a) a = p; else if (p > c) c = p; if (q < b) b = q; else if (q > e) e = q; } return [x + a * u, y + b * u, x + c * u, y + e * u]; }
 // A bed and its plants can be in neighbouring tiles. Check what got a place in the pools this time,
 // including on phones without individual blades of grass. A piece of soil is at most 1.35 m long.
 const cell = (x, y) => Math.floor(x / 2) * 65536 + Math.floor(y / 2);
@@ -129,11 +134,19 @@ function planted(places, o) {
   }
   return false;
 }
-const tileDistance = (t, x, y) => Math.hypot(Math.max(t.x - x, 0, x - t.x - t.S), Math.max(t.y - y, 0, y - t.y - t.S));
+// The height of a slab at a part e of its length and r of its width, from both corners of each end: two triangles, as three.js cuts the top of a box
+export const slab = (p, q, u, v, e, r) => e + r <= 1 ? p + (q - p) * r + (u - p) * e : v + (u - v) * (1 - r) + (q - v) * (1 - e);
+// The slabs of a tile as they are drawn, for the feet. Only where somebody walks
+function paving(lines) {
+  const on = new Patches(); for (const o of lines) if (o.k === 6) {
+    const c = Math.cos(o.a) * o.l / 2, s = Math.sin(o.a) * o.l / 2, C = Math.cos(o.a) * o.h / 2, S = Math.sin(o.a) * o.h / 2, t = Math.tan(o.tilt) * o.l / 2, at = (e, r) => [o.x + c * e + S * r, o.y + s * e - C * r, o.z + t * e + o.rise * r / 2 + o.twist * e * r / 4], B = at(-1, 1), D = at(1, -1); on.add(at(-1, -1), B, D, true); on.add(at(1, 1), D, B, true);
+  } return on;
+}
+const tileDistance = ({ box: [a, b, c, e] }, x, y) => Math.hypot(Math.max(a - x, 0, x - c), Math.max(b - y, 0, y - e));
 
 export class Gardens {
   constructor(scene, { city, terrain, man, low = false }) {
-    this.city = city; this.terrain = terrain; this.man = man; this.at = [1e9, 1e9]; this.up = 0; this.reach = 1; this.rush = false; this.tiles = []; this.day = 196; const cast = !low, much = low ? .5 : 1, far = this.leafFar = { value: LEAVES };
+    this.city = city; this.terrain = terrain; this.man = man; this.at = [1e9, 1e9]; this.up = 0; this.reach = 1; this.rush = false; this.tiles = []; this.laid = new Set(); this.last = {}; terrain.paving = (x, y, z) => this.top(x, y, z); this.day = 196; const cast = !low, much = low ? .5 : 1, far = this.leafFar = { value: LEAVES };
     const leaf = leafMaterial(far), wood = kitMaterial({ key: 'prop', slim: true }), n = (k) => Math.round(k * much);
     this.pools = { hedge: new Pool(scene, hedge(), leafy(), n(2600), { cast }), shrub: new Pool(scene, shrub(), null, n(2600), { cast: false }), box: new Pool(scene, box(), solid(), n(7000), { cast }), pickets: new Pool(scene, slim(pickets()), wood, n(700), { cast: false }), tuft: new Pool(scene, tuft(), loose(far), n(900), { cast: false }), grasses: new Pool(scene, grasses(), leaf, 200, { cast: false }), pole: new Pool(scene, slim(pole(false)), wood, 220, { cast }), can: new Pool(scene, slim(pole(true)), wood, 80, { cast }) };
     if (low) for (const k of ['tuft', 'grasses', 'can']) { scene.remove(this.pools[k].m); delete this.pools[k]; }      // every kind is an order to the graphics chip
@@ -145,55 +158,94 @@ export class Gardens {
   // the lists of the file, tile by tile
   take(d, name = 'g') {
     const [x0, y0] = this.man.grid || this.man.extent, S = this.man.tile, u = d.meta.unit; let l = 0, t = 0, p = 0; this.d = d;
-    for (let i = 0; i < d.tiles.length; i += 5) { const [a, b, L, T, P] = d.tiles.subarray(i, i + 5), x = x0 + a * S, y = y0 + b * S; this.tiles.push({ d, id: `${name}${a}_${b}`, x, y, S, u, l: [l, L], t: [t, T], p: [p, P], made: null }); l = L; t = T; p = P; }
+    for (let i = 0; i < d.tiles.length; i += 5) { const [a, b, L, T, P] = d.tiles.subarray(i, i + 5), x = x0 + a * S, y = y0 + b * S; this.tiles.push({ d, id: `${name}${a}_${b}`, x, y, S, u, l: [l, L], t: [t, T], p: [p, P], made: null, box: reach(d, x, y, S, u, l, L) }); l = L; t = T; p = P; }
   }
   // what a city lists by hand (greenery.js), as one more tile: its plants have a width of their own
-  own(list) { if (!list.length) return; const xs = list.map((o) => o.x), ys = list.map((o) => o.y), x = Math.min(...xs), y = Math.min(...ys); this.tiles.push({ list, id: `o${this.tiles.length}`, x, y, S: Math.max(Math.max(...xs) - x, Math.max(...ys) - y), made: null }); this.at = [1e9, 1e9]; }
+  own(list) { if (!list.length) return; const xs = list.map((o) => o.x), ys = list.map((o) => o.y), x = Math.min(...xs), y = Math.min(...ys); const S = Math.max(Math.max(...xs) - x, Math.max(...ys) - y); this.tiles.push({ list, id: `o${this.tiles.length}`, x, y, S, made: null, box: [x, y, x + S, y + S] }); this.at = [1e9, 1e9]; }
   height(x, y) { return this.terrain.ground(x, y) + .15; }
+  // Where a plant stands. On a slope it must not hang in the air on the downhill side, so like a tree (`root` in src/city/tile.worker.js) it stands on the lowest ground below it,
+  // but no more than seven tenths of it go into the hill. null: a shrub in a park that would grow out of bare rock
+  stand(x, y, k, s) {
+    const T = this.terrain, r = HALF[k] * s, z = T.ground(x, y); if (!r || !T.falls(x, y, r, SINK)) return z + .15; const a = T.level(x + r, y), b = T.level(x - r, y), c = T.level(x, y + r), d = T.level(x, y - r), low = Math.min(a, b, c, d);
+    if (k >= THICKET && Math.hypot(a - b, c - d) > ROCK * 2 * r) return null; return (z - low > SINK ? Math.max(low, z - .7 * s) : z) + .15;
+  }
+  // how far the lawn is drawn above that at most in the square metres around, where the exact ground is there
+  grown(x, y) {
+    const { city: { tiles }, man, last } = this, S = man.tile, [x0, y0] = man.grid || man.extent, u = Math.floor(x - .5 - x0), v = Math.floor(y - .5 - y0); let most = 0; if (!tiles?.size) return 0;
+    for (let k = 0; k < 4; k++) { const i = u + (k & 1), j = v + (k >> 1), a = Math.floor(i / S), b = Math.floor(j / S); if (last.a !== a || last.b !== b) { last.a = a; last.b = b; last.rise = tiles.get(`${a}_${b}`)?.rise; } if (last.rise) most = Math.max(most, last.rise[(j - b * S) * S + i - a * S]); } return most / 500;      // in steps of 2 mm, see underfoot() in city/seams.js
+  }
+  // The slabs of a walk, each as wide as the walk. Where two meet they share both corners, so a slab is twisted where the land is. It lies no lower than the lawn
+  // at its corners, its sides and its middle: a yard 3 m wide that followed only its middle line had grass standing through it
+  slabs(lines, ax, ay, a, L, n, w, tone) {
+    const c = Math.cos(a), s = Math.sin(a), l = L / n, m = Math.max(2, Math.ceil(w / .7)), M = m + 1, H = new Float64Array((n * 2 + 1) * M), left = new Float64Array(n + 1), right = new Float64Array(n + 1), lift = new Float64Array(n + 2); let ends = 0; for (let k = 0; k < M; k++) ends += (k / m - .5) ** 2;
+    // the height that is needed across the walk at every half slab, from left to right. The lawn is drawn a little above the land where its triangles cut a corner: there the slab needs more room
+    for (let i = 0, q = 0; i <= n * 2; i++) for (let k = 0; k < M; k++) { const e = i * l / 2, r = (k / m - .5) * w, x = ax + c * e + s * r, y = ay + s * e - c * r; H[q++] = this.height(x, y) + Math.max(0, this.grown(x, y) + .01 - SLAB); }
+    for (let j = 0; j <= n; j++) { let z = 0, lean = 0; for (let k = 0; k < M; k++) { const h = H[j * 2 * M + k]; z += h; lean += h * (k / m - .5); } z /= M; lean /= ends * 2; left[j] = z - lean; right[j] = z + lean; }
+    for (let j = 0; j < n; j++) for (let i = 0; i < 3; i++) for (let k = 0; k < M; k++) lift[j + 1] = Math.max(lift[j + 1], H[(j * 2 + i) * M + k] - slab(left[j], right[j], left[j + 1], right[j + 1], i / 2, k / m));
+    for (let j = 0; j < n; j++) {
+      const up = Math.max(lift[j], lift[j + 1]), on = Math.max(lift[j + 1], lift[j + 2]), p = left[j] + up, q = right[j] + up, u = left[j + 1] + on, v = right[j + 1] + on, e = (j + .5) * l;
+      lines.push({ x: ax + c * e, y: ay + s * e, z: (p + q + u + v) / 4 + SLAB, a, k: 6, h: w, l, tilt: Math.atan2((u + v - p - q) / 2, l), rise: (q - p + v - u) / 2, twist: v - u - q + p, deep: UNDER + Math.max(up, on), tone });
+    }
+  }
+  // the top of a slab where somebody with their feet at height z would stand on it, or null
+  top(x, y, z) { let best = null; for (const t of this.laid) { const [a, b, c, d] = t.box; if (!t.made || x < a - 3 || x > c + 3 || y < b - 3 || y > d + 3) continue; const h = (t.made.paving ||= paving(t.made.lines)).at(x, y, z); if (h !== null && (best === null || h > best)) best = h; } return best; }
+  // What is known of the ground under a tile's things and right beside it: which tiles there have brought their rock, and which their exact ground. A yard can lie across a border
+  known(t) {
+    const [x0, y0] = this.man.grid || this.man.extent, S = this.man.tile, [a, b, c, d] = t.box.map((v, k) => Math.floor((v + (k > 1 ? 2 : -2) - (k & 1 ? y0 : x0)) / S)), { crags } = this.terrain, out = [];
+    for (let i = a; i <= c; i++) for (let j = b; j <= d; j++) { if (crags?.tiles.size && crags.tiles.has(crags.key(x0 + (i + .5) * S, y0 + (j + .5) * S))) out.push(`${i}_${j}`); if (this.city.tiles?.get(`${i}_${j}`)?.rise) out.push(`${i}_${j}.`); } return out;
+  }
+  // Both come after the gardens now and then, and what stands there is placed again, so it never matters which came first. Until its turn it stays as it was, so nothing blinks:
+  // at most one tile in each picture, and one that waits isn't made twice when more ground comes
+  settle() { const n = (this.city.floors || 0) + (this.terrain.crags?.tiles.size || 0); if (n === this.seen) return; this.seen = n; for (const t of this.laid) if (!t.stale && this.known(t).some((k) => !t.made.known.includes(k))) t.stale = this.pending = true; }
   // the pieces of a tile, each at its height, and the walls to run into
+  drop(t) { if (t.made) this.city.dropWalls(t.made.keys, t.id); t.made = null; t.stale = false; this.laid.delete(t); }
   make(t) {
-    if (t.list) { t.made = { lines: [], things: t.list.map((o) => ({ ...o, z: this.height(o.x, o.y), s: o.h, a: chance(o.x, o.y, 2) * 6.283, c: chance(o.x, o.y) })), poles: [], keys: [] }; return; }
+    this.drop(t); this.laid.add(t); this.last = {};      // which exact ground was asked last
+    if (t.list) { t.made = { lines: [], things: t.list.map((o) => ({ ...o, z: this.height(o.x, o.y), s: o.h, a: chance(o.x, o.y, 2) * 6.283, c: chance(o.x, o.y) })), poles: [], keys: [], known: this.known(t) }; return; }
     const d = t.d, u = t.u, lines = [], things = [], walls = [];
     for (let i = t.l[0]; i < t.l[1]; i++) {
       const ax = t.x + d.lx[i] * u, ay = t.y + d.ly[i] * u, bx = ax + d.lu[i] * u, by = ay + d.lv[i] * u, k = d.lk[i], h = d.lh[i] / 50, L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(L / (k > 5 ? 1.35 : PIECE))), a = Math.atan2(by - ay, bx - ax), c = chance(ax, ay), tone = TONES[k][Math.floor(c * TONES[k].length)]; if (L < .3) continue;
+      if (k === 6) { this.slabs(lines, ax, ay, a, L, n, h, tone); continue; }
       const bed = k === 7 ? {} : null;
       let z = this.height(ax, ay); for (let j = 0; j < n; j++) { const e = (j + 1) / n, z1 = this.height(ax + (bx - ax) * e, ay + (by - ay) * e), m = (j + .5) / n, x = ax + (bx - ax) * m, y = ay + (by - ay) * m; lines.push({ x, y, z: (z + z1) / 2, a, k, h, l: L / n, tilt: Math.atan2(z1 - z, L / n), tone }); if (bed) lines.at(-1).bed = bed; if (k < 6) walls.push(ax + (bx - ax) * j / n, ay + (by - ay) * j / n, ax + (bx - ax) * e, ay + (by - ay) * e, Math.max(z, z1) + h); z = z1; }
     }
-    for (let i = t.t[0]; i < t.t[1]; i++) { const x = t.x + d.tx[i] * u, y = t.y + d.ty[i] * u; things.push({ x, y, z: this.height(x, y), k: d.tk[i], s: d.ts[i] / 100, a: d.ta[i] / 255 * Math.PI * 2, c: chance(x, y) }); }
+    for (let i = t.t[0]; i < t.t[1]; i++) { const x = t.x + d.tx[i] * u, y = t.y + d.ty[i] * u, k = d.tk[i], s = d.ts[i] / 100, z = this.stand(x, y, k, s); if (z !== null) things.push({ x, y, z, k, s, a: d.ta[i] / 255 * Math.PI * 2, c: chance(x, y) }); }
     const poles = []; for (let i = t.p[0]; i < t.p[1]; i++) { const x = t.x + d.px[i] * u, y = t.y + d.py[i] * u; poles.push({ x, y, z: this.height(x, y), a: d.pa[i] / 255 * Math.PI * 2, n: d.pn[i], can: chance(x, y, 4) < .3 }); }
-    t.made = { lines, things, poles, keys: this.city.addWalls(Float32Array.from(walls), t.id, 0) };
+    t.made = { lines, things, poles, known: this.known(t), keys: this.city.addWalls(Float32Array.from(walls), t.id, 0) };
   }
   update(x, y, up = 0, day = 196, reach = 1) {
     if (day !== this.day || reach !== this.reach) { this.day = day; this.reach = reach; this.at = [1e9, 1e9]; }
-    if (!this.d || Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 5) return;
-    this.at = [x, y]; this.up = up;
-    const P = this.pools, q = Math.min(1.2, this.reach), R = FAR * q, over = height(this.terrain, x, y, up), D = range(this.city, PLANTS * q, over);
+    if (this.d) this.settle(); const moved = Math.hypot(x - this.at[0], y - this.at[1], up - this.up);
+    if (!this.d || moved < 5 && !this.pending && waiting(this, moved)) return;
+    this.at = [x, y]; this.up = up; this.nextRange = 0; this.pending = false;
+    const P = this.pools, q = Math.min(1.2, this.reach), R = FAR * q, over = height(this.terrain, x, y, up);
+    const D = this.plantRange = steady(this, this.plantRange, range(this.city, PLANTS * q, over), moved);
     for (const k in P) P[k].begin(); const poles = [], beds = [], plants = [], near = [];
     if (over < R) {
       const [px, py] = ahead(this.city, x, y); let next, best = Infinity;
       for (const t of this.tiles) {
         const d = tileDistance(t, x, y);
-        if (d > R + 60) { if (t.made && d > R + 300) { this.city.dropWalls(t.made.keys, t.id); t.made = null; } continue; }
+        if (d > R + 60) { if (t.made && d > R + 300) this.drop(t); continue; }
         near.push(t);
-        if (t.made) continue;
-        if (this.rush) this.make(t);
+        if (t.made && !t.stale) continue;
+        if (this.rush || !t.made && d < soon.m) this.make(t);      // nobody rides through a fence, so where somebody is right now can't wait. One that only has to be placed again can
         else {
           const dz = up - this.height(Math.max(t.x, Math.min(x, t.x + t.S)), Math.max(t.y, Math.min(y, t.y + t.S)));
           const rank = priority(Math.hypot(d, dz), Math.hypot(tileDistance(t, px, py), dz));
           if (rank < best) { next = t; best = rank; }
         }
       }
-      if (next) this.make(next);      // at most one new tile per picture
+      if (next) this.make(next);      // of those further off at most one in each picture
     }
     for (const t of near) {
-      if (!t.made) { this.at = [1e9, 1e9]; continue; }
+      if (!t.made || t.stale) this.pending = true; if (!t.made) continue;
       for (const o of t.made.lines) {
         const d = Math.hypot(o.x - x, o.y - y, up - o.z);
         if (o.k === 7) { if (d < D) beds.push(o); continue; }
         if (d > (o.k === 6 ? R * .5 : R)) continue; const c = o.tone, s = Math.min(1, (R - d) / (R * .15)), close = d < 60;
         if (o.k < 2) { const at = [o.x, o.y, o.z - .06, o.a, o.l + .06, (o.h + .06) * s, WIDE[o.k]]; P.hedge.put(...at, [...c, 0], o.tilt, close); if (d < LEAVES * q + 4) for (let i = 0, n = Math.max(1, Math.round(o.l / .8)); i < n; i++) P.tuft?.put(...at, [c[0] * 1.3, c[1] * 1.3, c[2] * 1.3, i], o.tilt, false); }
         else if (o.k === 3 && d < 75 * q) for (let i = 0, n = Math.max(1, Math.round(o.l / 1.2)); i < n; i++) { const e = ((i + .5) / n - .5) * o.l; P.pickets.put(o.x + Math.cos(o.a) * e, o.y + Math.sin(o.a) * e, o.z + Math.tan(o.tilt) * e - .03, o.a, o.l / n / 1.2, o.h, 1, [...c, 1], 0, false); }
-        else if (o.k === 6) P.box.put(o.x, o.y, o.z - .15, o.a, o.l + .02, .18, o.h, [...c, 3], o.tilt, false);
+        else if (o.k === 6) { const h = o.deep + SLAB, e = Math.sin(o.tilt) * h; P.box.put(o.x + Math.cos(o.a) * e, o.y + Math.sin(o.a) * e, o.z - Math.cos(o.tilt) * h, o.a, o.l / Math.cos(o.tilt), h, o.h, [...c, 3 + o.twist / TWIST], o.tilt, false, o.rise); }      // it leans about the middle of its top, so that the corners there meet the next slab's
         else P.box.put(o.x, o.y, o.z - .08, o.a, o.l + .03, (o.h + .08) * s, WIDE[o.k], [...c, o.k === 4 ? 1 : o.k === 5 ? 2 : 0], o.tilt, close);
       }
       for (const o of t.made.things) {

@@ -1,6 +1,16 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // How the camera of the photo mode floats: gently for a framing, or swiftly over the whole map, through no wall, floor or roof. It knows the
 // city only through `space`, see photo.js, so tests can give it a made-up one.
+import { CEILING } from './height.js';
+
+// what the camera meets on its way
+export function photoSpace(g) {
+  const { city, terrain: t, skyline: s, rooms } = g, r = rooms?.inside?.room, low = r ? g.camera.position.y + .9 : 1e9;
+  // in a room only its four walls count: the furniture is there for feet, and as high as a person
+  const own = r && [[0, 0], [r.W, 0], [r.W, r.D], [0, r.D]].map((c) => r.map(...c)), shell = own?.map(([ax, ay], i) => { const [bx, by] = own[(i + 1) % 4]; return { ax, ay, bx, by, bot: -1e9, top: 1e9, kind: 0 }; });
+  return { walls: (x, y) => shell || city.wallsNear(x, y, true), roof: (x, y, z) => city.roof(x, y, z), surface: (x, y, z) => t.surface(x, y, z), deck: (x, y) => s.deck(x, y)?.[0] ?? null, water: (x, y) => { const w = s.water(x, y); return w === null ? null : w + Math.max(0, s.wave(x, y)); }, ceiling: low, indoors: !!r, extent: city.man.extent, top: city.man.ceiling || CEILING, there: (x, y) => city.there(x, y) };
+}
+
 const INDOORS = 3, SOFT = 8, SLOW = 4, FAST = 12;      // metres from the player's eyes in a room, and metres a second: gentle, and with a stick pushed all the way
 export const SWIFT = 45, MOST = 240; const RISE = .4, LIFT = .06, TOP = 3500;       // m/s with Shift near the ground and at most, how much each metre of height adds to it and to the gentle speed, and m above the sea, as high as the plane goes
 const ROOM = .35, FEET = .3, SLAB = .4, STEP = .35;    // how close the camera comes to a wall and to a floor, how thick a floor above is, and the highest step it climbs by itself
@@ -58,6 +68,7 @@ export class Float {
     for (let k = 0; k < 4; k++) {
       let ok = true; for (const s of this.space.walls(x, y)) {
         if (s.top < z - FEET + .05 || s.bot > z + FEET - .05 || s.kind === 3) continue; const dx = s.bx - s.ax, dy = s.by - s.ay, t = clamp(((x - s.ax) * dx + (y - s.ay) * dy) / (dx * dx + dy * dy || 1), 0, 1), ex = x - s.ax - dx * t, ey = y - s.ay - dy * t, d = Math.hypot(ex, ey);
+        if (s.column && dx * ey < dy * ex) continue;
         if (d < this.room - 1e-4 && d > 1e-5) { x += ex / d * (this.room - d); y += ey / d * (this.room - d); ok = false; }
       }
       if (ok) return [x, y];

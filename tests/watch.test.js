@@ -18,3 +18,49 @@ test('a phone starts light every time, and what broke the game never comes back 
   pick('ultra', 1); assert.deepEqual(start({}), { quality: 'auto', sharp: 0 }, 'a crash takes back both'); for (let k = 0; k < 4; k++) assert.deepEqual(start({ end: 1 }), { quality: 'auto', sharp: 0 }, 'also after good visits');
   pick('low'); assert.equal(start({ end: 1 }).quality, 'low'); pick('ultra', 1); assert.deepEqual(start({ end: 1 }, false), { quality: 'ultra', sharp: 1 }, 'a computer keeps its choice');
 });
+
+test('an experimental visit recovers only after a broken foreground page or a lost graphics context', async () => {
+  const { experiments, previous, visit } = await import('../src/experimental.js'), { watch } = await import('../src/core/watch.js');
+  const e = experiments(false);
+  const held = new Set(), locks = {
+    async request(name, work) { held.add(name); try { await work(); } finally { held.delete(name); } },
+    async query() { return { held: [...held].map(name => ({ name })) }; },
+  };
+  const page = new EventTarget(), canvas = new EventTarget(), saved = {}, store = {
+    get: (k, d) => saved[k] ?? d, set: (k, v) => { saved[k] = structuredClone(v); },
+  };
+  let id = 0; page.crypto = { randomUUID: () => String(++id) };
+  const listen = globalThis.addEventListener, doc = globalThis.document;
+  globalThis.addEventListener = page.addEventListener.bind(page); globalThis.document = { hidden: false };
+  const send = name => page.dispatchEvent(new Event(name));
+  try {
+    watch(canvas, store, () => {});
+    const leave = visit(page, locks), first = saved.run.tab;
+    assert.ok(first && held.has(first));
+    const check = async (what, was, expected) => {
+      const last = await previous(was, locks), state = { experimental: true, quality: 'xultra' };
+      assert.equal(e.restore(state, cut(last)), expected, what);
+      assert.equal(state.quality, expected ? 'ultra' : 'xultra', what);
+      assert.equal(e.restore({}, cut(last)), false);
+      assert.equal(lighter({ get: (_, d) => d, set() {} }, last) > 0, expected, what + ' on phone');
+    };
+    await check('second window', saved.run, false);
+    document.hidden = true; send('visibilitychange');
+    await check('another tab', saved.run, false);
+    await check('background tab put to sleep', { away: 1, tab: 'gone' }, false);
+    document.hidden = false; send('visibilitychange');
+    const running = saved.run;
+    send('pagehide'); await Promise.resolve();
+    assert.ok(!held.has(first));
+    await check('closed normally', saved.run, false);
+    await check('reload', { end: 1, away: 1 }, false);
+    send('pageshow');
+    assert.ok(held.has(saved.run.tab) && saved.run.tab !== first);
+    await check('back through history', saved.run, false);
+    await check('foreground crash while a different page is open', running, true);
+    await check('lost context', { ...saved.run, why: 'lost' }, true);
+    leave(); await Promise.resolve();
+    assert.equal(saved.run.tab, undefined); assert.equal(held.size, 0);
+    send('pageshow'); assert.equal(held.size, 0);
+  } finally { globalThis.addEventListener = listen; globalThis.document = doc; }
+});

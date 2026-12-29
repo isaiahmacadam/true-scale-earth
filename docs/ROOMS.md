@@ -65,7 +65,7 @@ A landmark can be open from the street to its top floor. The Central Library in 
 | `b.lamp(k, u, v, h, power)` | A lamp that you don't see itself, such as a strip behind a cornice |
 | `b.extra.push((material) => mesh)`, `b.life` | A part that moves, such as the hands of a clock, and what moves it |
 | `b.person({ …, out: true })` | Somebody under the open sky, on a terrace or in a roof garden. They stay away in rain and cold |
-| `b.gate`, `b.level(u, v, z)` | The outline within which the landmark's walls give way, and the storey of a place (-1 is outside) |
+| `b.gate`, `b.level(u, v, z)` | The outline within which the landmark's walls give way, and the storey of a place (-1 is outside). Are there terraces or a roof garden to land on? Then put it in the plan that the landmark shares, and let the landmark tell its upper storeys with `s.indoors`: nobody gets out of an aircraft there |
 
 ## Its light
 

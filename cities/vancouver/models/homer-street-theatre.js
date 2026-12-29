@@ -51,7 +51,7 @@ function shingles(s, F, h) {
   for (let j = 0; j < 46; j++) for (let i = -1; i < 25; i++) { const u = L + (i + (j % 2) / 2) * A, z = BAND - .5 + j * B / 2; if (z + B / 2 < stair(u + A) - 1.6 && z + B / 2 < stair(u - A) - 1.6) continue; put([[u, z - B / 2], [u + A / 2, z], [u, z + B / 2], [u - A / 2, z]], SKIN, scales[Math.floor(rnd(i, j, 3) * 4)]); }
   const k = B / A, w = .028; for (let c = -20; c < 48; c++) for (const e of [1, -1]) { const u = L + c * A, z = BAND - .5 - B / 2, l = 24; put(e > 0 ? [[u - w, z], [u + w, z], [u + w + l, z + l * k], [u - w + l, z + l * k]] : [[u - w, z], [u + w, z], [u + w - l, z + l * k], [u - w - l, z + l * k]], SKIN + .06, seam); }
   // the roof itself, with a light rim
-  for (let i = 0; i < n; i++) { const a = edge[i + 1], b = edge[i], p = (q, t, up = 0) => pt(q[0], t, q[1] + up); F.quad(p(a, S + .35, .12), p(b, S + .35, .12), p(b, N, .12), p(a, N, .12), zinc).quad(p(a, S + .35, -.12), p(b, S + .35, -.12), p(b, S + .35, .12), p(a, S + .35, .12), steel).quad(p(b, S + .35, -.12), p(a, S + .35, -.12), p(a, S + .55, -.12), p(b, S + .55, -.12), steel); }
+  for (let i = 0; i < n; i++) { const a = edge[i + 1], b = edge[i], p = (q, t, up = 0) => pt(q[0], t, q[1] + up), top = [p(a, S + .35, .12), p(b, S + .35, .12), p(b, N, .12), p(a, N, .12)]; if (Math.abs(a[1] - b[1]) < .1 * Math.abs(a[0] - b[0])) F.stand(top); F.quad(...top, zinc).quad(p(a, S + .35, -.12), p(b, S + .35, -.12), p(b, S + .35, .12), p(a, S + .35, .12), steel).quad(p(b, S + .35, -.12), p(a, S + .35, -.12), p(a, S + .55, -.12), p(b, S + .55, -.12), steel); }
   const o = [[39.82, arc(39.82)], [R, arc(R)]]; F.quad(pt(o[1][0], S + .35, o[1][1] + .12), pt(o[0][0], S + .35, o[0][1] + .12), pt(o[0][0], N, o[0][1] + .12), pt(o[1][0], N, o[1][1] + .12), zinc);
 }
 
@@ -110,7 +110,7 @@ function corner(s, F) {
 function body(s, F) {
   // flat roofs over the lobby
   const lane = Math.min(...[0, 20, 40, 57].map((u) => s.height(pt(u, N + .8)))) - 1.2, H = 47.5, G = 10.2; F.flat([[0, S], [L, S], [L, -12.6], [0, -12.6]].map((p) => pt(...p, 45.7)), roof).quad(pt(L, S, 45.7), pt(0, S, 45.7), pt(0, S, EDGE), pt(CONE - .3, S, EDGE), plain);
-  const inside = wall([L, S + .35], [0, S + .35]); F.rect(inside, 0, 45.7, inside.l, EDGE, 0, plain).quad(pt(0, S, EDGE), pt(L, S, EDGE), pt(L, S + .35, EDGE), pt(0, S + .35, EDGE), plain); F.prism(box(W, -12.6, G, N - .6), 45, H, cast, roof).prism(box(-1.6, 2, 3.2, 9), H, H + 1.3, slat, slat); F.flat(box(G, S + .4, L + .3, N).map((p) => [...p, 44.6]), roof);
+  const inside = wall([L, S + .35], [0, S + .35]); F.rect(inside, 0, 45.7, inside.l, EDGE, 0, plain).quad(pt(0, S, EDGE), pt(L, S, EDGE), pt(L, S + .35, EDGE), pt(0, S + .35, EDGE), plain); F.box(box(W, -12.6, G, N - .6), 45, H, cast, roof).prism(box(-1.6, 2, 3.2, 9), H, H + 1.3, slat, slat); F.flat(box(G, S + .4, L + .3, N).map((p) => [...p, 44.6]), roof);
   const sw = wall([W, N], [W, S + 1]); F.rect(sw, 0, 34, sw.l, 46, 0, cast);
   // the stage house: its walls rise above the roofs round it
   const T = box(39.8, -13.2, E, N), top = 58.4, P = wall([39.8, -13.2], [E, -13.2]); F.rect(P, 0, 45, P.l, 56.2, 0, granite); slots(F, P, 0, P.l, 56.2, top, { pitch: .92, h: .55, at: .8 }); F.rect(wall([39.8, N], [39.8, -13.2]), 0, 44, N + 13.2, top, 0, cast).rect(wall([E, S], [E, N]), 0, 17, N - S, 45.6, 0, cast).rect(wall([E, -13.2], [E, N]), 0, 45.6, N + 13.2, top, 0, cast);

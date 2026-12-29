@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Shop fronts: the two files that hold their types match, every front is whole and sound, and none stands in another one's place.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { FONTS, LOC, TYPES, buildDetails, buildShells, hours, isShop, plan } from '../src/city/shopfronts.js'; import { ENTRIES } from '../src/city/entries.js'; import { readShops } from './shops-read.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync, existsSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
+import { FONTS, LOC, TYPES, buildDetails, buildShells, hours, isShop, plan } from '../src/city/shopfronts.js'; import { ENTRIES } from '../src/city/entries.js'; import { readShops } from './shops-read.js'; import { parse } from '../src/city/format.js'; import '../src/city/terrain.js';
 
 const front = (o) => ({ a: [3, 4], t: [1, 0], o: [0, -1], W: 7, z: 10, low: 9.9, high: 9.98, top: 14.2, H: 4.2, type: 0, name: 'Test & Sons', line: 'coffee', walk: 4.5, no: 12, ground: () => 9.95, ...o });
 const sound = (m) => { for (const k of ['pos', 'loc']) assert.ok(m[k].every(Number.isFinite), k); assert.ok(m.idx.every((i) => i < m.kind.length / 4)); assert.equal(m.pos.length * 4, m.kind.length * (m.mid ? 4 : 3)); assert.ok(m.text.every((t) => t.say && t.at.length === 12 && t.at.every(Number.isFinite))); };
@@ -35,4 +35,15 @@ test('on a hill the door is at the upper end of the front, where the sidewalk is
     const at = (tilt) => plan(front({ W, no, type, tilt })), up = at(.6), down = at(-.6), flat = at(.05);
     assert.ok(W - up.side - up.door < .5 && up.side > .2, `${up.side} of ${W}`); assert.ok(down.side < .5 && down.side >= .2); assert.equal(flat.side, at(0).side);
   }
+});
+test('nobody looks into a building between a shop front and the wall above it', async () => {
+  const base = new URL('../public/data/vancouver/', import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', base))), { rooms } = JSON.parse(readFileSync(new URL('../cities/vancouver/rooms.json', import.meta.url)));
+  let got; const send = globalThis.postMessage, get = globalThis.fetch; globalThis.postMessage = (o) => { got = o; }; globalThis.fetch = async (u) => new Response(readFileSync(new URL(u))); await import('../src/city/tile.worker.js'); await globalThis.onmessage({ data: { init: { terrain: raw('terrain.bin'), extent: man.extent, sea: man.seaLevel, shops: raw('shops.bin'), rooms } } });
+  // Two lines of sight, in metres of their tile, that met the join of a real front exactly. The wall that gives way to the front (its corners are marked 1) does not count
+  for (const [id, a, b] of [['-4_-1', [148.58749, 175.94431, 21.42], [157.40038, 171.82037, 24.03]], ['-3_17', [106.91254, 191.1906, 1.7], [143.78835, 224.95706, 11.84467]]]) {
+    await globalThis.onmessage({ data: { id, url: new URL(`tiles/${id}.bin`, base).href, near: false } }); assert.ok(!got.error, got.error); const { pos, idx, nor } = got.build, d = b.map((v, k) => v - a[k]), cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2]; let hit = false;
+    for (let i = 0; i < idx.length && !hit; i += 3) { if (nor[idx[i] * 4 + 3] === 1) continue; const [A, B, C] = [0, 1, 2].map((k) => { const v = idx[i + k] * 3; return [pos[v], -pos[v + 2], pos[v + 1]]; }), e = B.map((v, k) => v - A[k]), f = C.map((v, k) => v - A[k]), n = cross(e, f), g = dot(n, d); if (g > -1e-9) continue; const t = dot(A.map((v, k) => v - a[k]), n) / g, P = a.map((v, k) => v + d[k] * t - A[k]), nn = dot(n, n), v = dot(cross(e, P), n) / nn, w = dot(cross(P, f), n) / nn; hit = t > 0 && t < 1 && v > 0 && w > 0 && v + w < 1; }
+    assert.ok(hit, `${id}: the line goes into the building`);
+  }
+  globalThis.postMessage = send; globalThis.fetch = get;
 });

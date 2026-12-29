@@ -9,13 +9,13 @@ from common import *
 from raster import burn
 from scipy.spatial import cKDTree
 from open_data import city_layer
-import brims, crowns, floors, footing, overhead, promenade, shore, species, woods
+import bluffs, brims, crowns, floors, footing, overhead, planks, promenade, shore, species, woods
 import spans as footbridges
 from ways import Ways
 
 rng = np.random.default_rng(7)
 G = pickle.load(open(CACHE / "ground.pkl", "rb"))
-promenade.cliffs(np.load(CACHE / "sea.npy")); floors.lay(G)
+promenade.cliffs(np.load(CACHE / "sea.npy")); bluffs.by_the_metre(); floors.lay(G)
 spans = G["road_deck"].difference(G["step"].buffer(.01))        # bridges and walkways, without the terraces, which stand on the ground
 dsm = np.load(CACHE / "dsm.npy"); ground = np.load(CACHE / "ground.npy")
 B = [r["geometry"] for r in layer("building")]
@@ -148,11 +148,22 @@ def face(x, y):
 def half(i, x, y):                                     # from the mapped line to the kerb, on the side of this point
     r, l = G["streets"][i], lines[i]; d = l.project(Point(x, y)); a, b = l.interpolate(max(0, d - 1)), l.interpolate(min(l.length, d + 1))
     return r["wl"] if (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) > 0 else r["w"]
+def mapped_position(k, g):
+    """One estimated position for a mapped row. Its line gives no count or spacing of individual posts."""
+    if g.is_empty: return None
+    if g.geom_type != "Point" and (k not in (5, 7) or g.geom_type not in ("LineString", "Polygon") or not g.is_valid): return None
+    x0, y0, x1, y1 = g.bounds
+    if not (X0 - OX + 3 < x0 and x1 < X1 - OX - 3 and Y0 - OY + 3 < y0 and y1 < Y1 - OY - 3): return None
+    if g.geom_type == "Point": return g
+    if g.geom_type == "LineString": return g.interpolate(.5, normalized=True)
+    centre = g.centroid
+    return centre if g.contains(centre) else g.representative_point()
 bt = STRtree(B)
 for r in layer("infrastructure"):
-    k = KIND.get(r["class"]); g = r["geometry"]
-    if k == 0: continue                                # benches: see benches.py
-    if k is None or g.geom_type != "Point" or not (X0 - OX + 3 < g.x < X1 - OX - 3 and Y0 - OY + 3 < g.y < Y1 - OY - 3): continue
+    k = KIND.get(r["class"])
+    if k is None or k == 0: continue                   # benches: see benches.py
+    g = mapped_position(k, r["geometry"])
+    if g is None: continue
     if k == 14:
         art = dict(r["source_tags"] or []).get("artwork_type")
         if art in FLAT or G["road_deck"].contains(g): continue          # on a bridge the point means a work at its end, and would stand in the lane
@@ -210,6 +221,7 @@ for r in G["streets"]:
         if road.contains(Point(x, y)) or len(real.query(Point(x, y), "dwithin", 13)) or len(bt.query(Point(x, y), "intersects")): continue
         P.append([11, x, y, math.atan2(p.y - y, p.x - x)])
 P += [[0, x, y, a] for x, y, a in G["benches"]]
+G["paving"].fenced([l for r in layer("infrastructure") if r["class"] == "fence" and dict(r["source_tags"] or []).get("fence_type") == "railing" for l in shapely.get_parts(r["geometry"]) if l.geom_type == "LineString"])
 P = G["paving"].furnish(P)                            # railings, lamps and benches of the places in paving.json
 P = footing.stand_all(P, G, D1, np.load(CACHE / "ground_low.npy"), lambda a, x, y: at(a, np.array([x]), np.array([y]))[0])
 if (CACHE / "ramps.json").exists():      # a folded ramp is a structure of its own: benches and bins that were mapped there would stick up through it
@@ -218,8 +230,10 @@ P = brims.open_heads(P, G)
 seat = lambda p: int(p[0]) & 63 in (0, 29, 43); P = W_.furniture([p for p in P if not seat(p)]) + [p for p in P if seat(p)]      # a bench has its place beside the path already
 P = footing.aside(P, G, bt)
 P = footing.free(P, G, D1, lambda a, x, y: at(a, np.array([x]), np.array([y]))[0])
+P = footing.apart(P, G, bt)
 BED = firm(); P = footbridges.railings(P, G, lambda x, y: at(D1, np.array([x]), np.array([y]))[0], lambda x, y: at(BED, np.array([x]), np.array([y]))[0]); del BED
-P += brims.quay_edges(G, np.load(CACHE / "ground.npy"), P, built().buffer(2)); P = brims.open_ways(P, G, [*W_.lines, *[r["geometry"] for r in layer("segment") if r["class"] == "cycleway"]]); G["paving"].trace(P, T[:, :2])
+stone_ = shapely.union_all([LineString(q) for q, *_ in promenade.wall(G, promenade.profile(sea=G["sea"], roads=G["final"]["road"]), planks.gates())]).buffer(11).buffer(-8)      # the granite wall of the seawall, which step 20 builds: no second edge beside it, nor in its openings for steps
+P += brims.quay_edges(G, np.load(CACHE / "ground.npy"), P, shapely.union_all([built().buffer(2), stone_])); P = brims.open_ways(P, G, [*W_.lines, *[r["geometry"] for r in layer("segment") if r["class"] == "cycleway"]]); G["paving"].trace(P, T[:, :2])
 shore.below(G["pier"]); P += shore.logs(G["final"]["sand"], shapely.union_all([G["final"][k] for k in ("path", "bike", "sidewalk", "road", "grass", "turf")]), shapely.union_all([*[G["final"][k] for k in ("path", "bike", "sidewalk", "road", "alley", "plaza", "paved")], G["paving"].paved, *G["shore"]])) + shore.rocks(shapely.union_all([G["pier"], G["road_deck"]]))
 print("props", len(P))
 

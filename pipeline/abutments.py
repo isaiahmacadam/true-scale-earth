@@ -24,6 +24,37 @@ def scraps(road, spans, deck, land, streets, bridges):
     print("scraps of roadway below bridges:", len(out), [(round(p.centroid.x), round(p.centroid.y), round(p.area)) for p in out]); return shapely.union_all(out)
 
 
+def fronts(walls, spans, ways, floors):
+    """Fit a straight abutment only across a single deck, between opposing edges.
+    Leave the contour where a chord would narrow a passage or reach across a fork."""
+    keep = shapely.STRtree([*ways, *(shapely.Point(x, y) for x, y, *_ in floors)])
+    decks = shapely.STRtree(shapely.get_parts(spans))
+
+    def fit(wall):
+        a, b = np.array(wall.coords)[[0, -1]]
+        length = np.linalg.norm(b - a)
+        if length < 3 or length > 25: return wall
+        candidates = decks.query(wall, predicate="within")
+        if len(candidates) != 1: return wall
+        deck = decks.geometries[candidates[0]]
+        boundary = deck.boundary
+        # The room contour ends 30 cm inside the outline. Stop the two returns at the actual edge.
+        step = (b - a) / length
+        ends = []
+        for p, d in ((a, -step), (b, step)):
+            hits = shapely.LineString([p, p + .75 * d]).intersection(boundary)
+            if hits.geom_type != "Point" or hits.is_empty: return wall
+            ends.append(hits)
+        chord = shapely.LineString(ends)
+        if not deck.covers(shapely.LineString([a, b])) or chord.hausdorff_distance(wall) > 3: return wall
+        for i in keep.query(chord, predicate="dwithin", distance=3):
+            path = keep.geometries[i]
+            if chord.distance(path) < max(2.4, wall.distance(path)): return wall
+        return chord
+
+    return [fit(wall) for wall in walls]
+
+
 def lines(spans, deck, land, ways, floors=()):
     """The walls across below the bridges. `spans`: the bridges, `deck`, `land`: heights on the grid of 1 m, `ways`: what leads through on the ground,
     `floors`: places on the floor of a passage that the scan shows (edges.passages). Such a passage stays open 4 m wide, however low it is."""
@@ -31,4 +62,5 @@ def lines(spans, deck, land, ways, floors=()):
     if len(floors): shut &= ~(burn([shapely.multipoints(np.asarray(floors)[:, :2]).buffer(2.2)], 1.0) > 0)
     low = terraces.runs(shut, X0 - OX, Y0 - OY).buffer(.8).buffer(-1.6).buffer(.8).simplify(.5); inner = spans.buffer(-.3); shapely.prepare(inner)
     out = [l for l in shapely.get_parts(shapely.line_merge(shapely.union_all([p.boundary.intersection(inner) for p in shapely.get_parts(low) if p.area > 6]))) if l.geom_type == "LineString" and l.length > 1.5]
+    out = fronts(out, spans, ways, floors)
     print("walls below the ends of bridges:", len(out), round(sum(l.length for l in out)), "m"); return out
