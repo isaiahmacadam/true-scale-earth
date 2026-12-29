@@ -229,6 +229,20 @@ promenade.footing(fore, wet, [run], (0, -2), box(49, -3, 53, 3))
 assert not wet[2, 37] and not wet[2, 50] and (fore[3, 37] & shore.UNDER) and wet[2, 51] and not (fore[3, 51] & shore.UNDER), "a fall behind the wall or a dry patch at sea"
 assert (fore & 1023 == 150).all() and wet[:2].all(), "the wall moved the rocks or the water below it"
 
+# At a flight down to sand, a triangle can climb to the paving before it reaches the granite.
+# Carry the low beach to the wall, keeping the higher bank, the stair cut and the rock as they are.
+hidden = shore.SAND | shore.UNDER
+beach = np.full((7, 17), 400 | hidden, np.uint16); beach[:3] = 280 | shore.SAND
+beach[3, 4] = 400 | shore.UNDER; beach[3, 5] = 305 | hidden
+expected = beach.copy(); expected[3, 3] = expected[3, 6] = 280 | hidden
+walls = [(np.array([[x, 0], [y, 0]]),) for x, y in ((0, 6), (10, 16))]
+read = shore.scan
+try:
+    shore.scan = lambda x, y, bare=False: np.where((x < 8) & bare, 1.6, 2.1)
+    promenade.sand_at_steps(beach, walls, (0, -3), [[0, 1.8, 3, 3., 1.64, 8., 0., 8., -2.]])
+finally: shore.scan = read
+assert np.array_equal(beach, expected), "the sand climbs the granite, or a bank away from the low side of the steps moved"
+
 # A block pointing into the wall crosses it with its end. A parallel one and a rail stay.
 props = np.array([[20, 5., 1.25, 0], [20, 5., 1.25, np.pi / 2], [16, 5., 0., 0]])
 assert np.array_equal(promenade.clear_blocks(props, [run]), props[1:]), "rough blocks through the granite, or an unrelated piece lost"

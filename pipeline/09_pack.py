@@ -118,6 +118,7 @@ if __name__ == "__main__":
     brims.dry_paths(wet, G["final"]["path"], (LX, LY), down)
     granite = promenade.wall(G, ride); rocks, front, outer_wall = promenade.offshore(G, granite, wet, fore, (LX, LY))
     promenade.footing(fore, wet, granite, (LX, LY), G["sea"])
+    promenade.sand_at_steps(fore, granite, (LX, LY), down)
     # decks: the difference to the cell before, else to the one in the row before, plus one, because 0 says that there is no deck. A third smaller
     e_ = d2_.astype(np.int32).ravel(); b_ = np.concatenate([[0], e_[:-1]]); u_ = np.concatenate([np.zeros(d2.shape[1], np.int32), e_[:-d2.shape[1]]]); e_ = np.where(e_ > 0, e_ - np.where(b_ > 0, b_, u_), 0); assert np.abs(e_).max() < 32767; e_ = np.where(d2_.ravel() > 0, ((e_ << 1) ^ (e_ >> 31)) + 1, 0).astype(np.uint16).reshape(d2.shape)
     slits = [l.simplify(.05) for l in [*G["rifts"], *ledges(G["road_deck"].difference(G["step"].buffer(.01)), G["step"], np.where(d2_ > 0, d2_ / 100. - 20, np.nan))]]        # between two decks at different heights, or a terrace and a bridge: each side has its own height up to the edge (spans.apart)

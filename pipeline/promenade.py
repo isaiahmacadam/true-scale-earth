@@ -464,6 +464,32 @@ def footing(fore, wet, runs, origin, sea):
         fore[j[rock & land], i[rock & land]] |= shore.UNDER
 
 
+def sand_at_steps(fore, runs, origin, down):
+    """The five-metre apron in shore.py brings hidden sand up to the paving. Against granite beside
+    a stair cut that can pull a whole triangle up the face. Extend the exposed sand to the wall
+    only where the bare scan at that sand is no higher than the foot of the flight."""
+    if not runs or not down: return
+    wall = shapely.MultiLineString([q for q, *_ in runs]); shapely.prepare(wall)
+    hidden = shore.SAND | shore.UNDER
+    for _, width, _, top, foot, x, y, u, v in down:
+        head = shapely.Point(x, y); flight = shapely.LineString([(x, y), (u, v)])
+        i, j = round(x - origin[0]), round(y - origin[1])
+        for dx, dy in np.ndindex(11, 11):
+            a, b = i + dx - 5, j + dy - 5
+            if not (0 < a < fore.shape[1] - 1 and 0 < b < fore.shape[0] - 1): continue
+            h = int(fore[b, a])
+            if h & hidden != hidden or abs((h & 1023) / 100 - 1 - top) > .15: continue
+            p = shapely.Point(a + origin[0], b + origin[1])
+            if not head.dwithin(p, 5) or flight.dwithin(p, width / 2 + .8) or not wall.dwithin(p, .5): continue
+            # Keep the highest adjoining sand. A smaller rise can be a real bank (see wall()).
+            beside = [(a - 1, b), (a + 1, b), (a, b - 1), (a, b + 1)]
+            sand = [(int(fore[t, s]) & 1023, s, t) for s, t in beside if fore[t, s] & hidden == shore.SAND]
+            if not sand: continue
+            z, s, t = max(sand)
+            if (h & 1023) - z > 90 and shore.scan(s + origin[0], t + origin[1], bare=True) <= foot:
+                fore[b, a] = hidden | z
+
+
 def clear_blocks(props, runs):
     """A rough quay block (kind 20) must not poke through a slab. Check its whole two metres after the pier
     adjustments in 09, including blocks already present before 06 reserved the line for the granite."""
