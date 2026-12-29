@@ -4,6 +4,10 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- Car windows keep their frames off the windshield, and the bars on buses sit above the glass.
+- Fog comes in and clears in the picture while the game is paused too.
+- When loading stands still, the page offers you a way to try again after two minutes. It also does when a little data keeps coming.
+- Asking to walk in mid-air no longer turns the plane or helicopter, and going from the boat into the plane brings its controls.
 - Birds that fly over the water no longer leave flickering flecks in it.
 - The small map stays in its corner while you fly the drone, and shows where the drone is and which way it looks.
 - G no longer starts the drone by itself: press F to see the ways to get around, then G while they show.
