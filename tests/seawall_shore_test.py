@@ -103,6 +103,30 @@ def sand_join():
 
 sand_join()
 
+# Where the cut crosses dry sand, both sides of its turn need the walk height.
+# Use the Vancouver joins and a flat bank, so a missing arm shows up as a step.
+def beach_turns():
+    import above_sea
+    saved = shore.SPEC
+    try:
+        shore.SPEC = json.loads((pathlib.Path(__file__).resolve().parents[1] / "cities/vancouver/seawall.json").read_text())
+        ground = above_sea.packed(np.full((21, 21), 2200, np.uint16))
+        for name, x, y, posts in [
+            ("Third Beach", -2640, 1932, [(-2601, 1974), (-2598, 1973), (-2599, 1968)]),
+            ("south tip", -2604, 2280, [(-2563, 2322), (-2563, 2323)]),
+            ("pool exit", -2196, 1124, [(-2157, 1163), (-2155, 1161)]),
+        ]:
+            h = np.full((81, 81), shore.SAND | shore.UNDER | 280, np.uint16)
+            promenade.sand_walk(h, (x, y), dict(w=21, h=21), dict(ground=ground))
+            for i, j in posts:
+                assert h[j - y, i - x] == shore.SAND | shore.LEVEL | 314, (name, i, j)
+            if name == "Third Beach":
+                assert h[1973 - y, -2596 - x] == shore.SAND | shore.UNDER | 280, "sand rose under the path"
+    finally:
+        shore.SPEC = saved
+
+beach_turns()
+
 # a level crossing through a lower beach stays, however long the beach is, and so does nothing else of the land there
 cross = lambda x, y: np.where((np.asarray(y) > 6) | (np.abs(np.asarray(x) - 50) < 10), 4., 2.); wide = box(-10, -50, 110, 0); front = shore.outside(wide, [mapped], cross)
 assert front.intersection(box(42, 0, 58, 6)).is_empty and abs(front.area - 80 * 6) < 40, f"{front.area:.0f} m2 of beach on both sides of a crossing"
