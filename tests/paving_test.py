@@ -47,12 +47,17 @@ assert promenade.at_stairs([wall], [(across, 7)]) == []
 # The map draws one fence along a straight quay of 60 m, and paving.json has a railing on its first 20 m: it goes on to the end, without a gap or a double piece.
 # A fence without any railing of ours takes the look of the next one, up to 150 m away. Further off nobody knows which one it is.
 import paving; from shapely import LineString, Polygon, Point
-def quay(fences, railed=20):
+def quay(fences, railed=20, **kwargs):
     P = object.__new__(paving.Paving); P.sea = shapely.box(-50, -50, 110, 0); P.dry = shapely.box(-50, 0, 110, 40); P.hole = Polygon(); P.props = []
-    P.edge(LineString([(0, 0), (railed, 0)]), 17, 1); had = len(P.props); P.fenced(fences); return P.props[:had], P.props[had:]
+    P.edge(LineString([(0, 0), (railed, 0)]), 17, 1); had = len(P.props); P.fenced(fences, **kwargs); return P.props[:had], P.props[had:]
 had, new = quay([LineString([(0, .3), (60, .3)])]); x = np.sort([p[1] for p in had + new])
 assert len(new) and {p[0] for p in new} == {17} and x[-1] > 58 and 1.6 < np.diff(x).min() and np.diff(x).max() < 2.7, f"the railing doesn't go on evenly along the fence: {np.diff(x)}"
 assert np.ptp([p[2] for p in had + new]) < .02 and np.ptp([np.sin(p[3]) for p in had + new]) < .02, "the new pieces stand elsewhere, or face the other way"
+# A fixed deck above the quay already has its own railing along the water.
+pier = [[4.6, [[39, .25], [61, .25], [61, 2], [39, 2]]]]
+run = [LineString([(40, .3), (60, .3)])]
+assert not quay(run, piers=pier, level=lambda x, y: 3.6)[1], "a second railing below the deck"
+assert quay(run, piers=pier, level=lambda x, y: 4.5)[1] == quay(run)[1], "lost the railing on a level quay"
 assert not quay([LineString([(0, 6), (60, 6)])])[1], "a railing on a fence away from the water"
 def quays(at, railed=20): return quay([LineString([(at, .3), (at + 40, .3)])], railed)[1]
 x = [p[1] for p in quays(40)]; assert {p[0] for p in quays(40)} == {17} and 40 < min(x) < 42.5 and 77.5 < max(x) < 80, f"a mapped railing without one of ours stays bare: {x}"

@@ -138,8 +138,12 @@ def descents(rows, sea, near, path, read, foot, things=(), ways=()):
         if not n: continue
         if more:
             body, new = l.buffer(wide / 2, cap_style="flat"), LineString([c[1], l.coords[1]]).buffer(wide / 2, cap_style="flat")
-            if low < SEA + .35 or new.intersects(path) or len(things.query(body, "intersects")) or any(not onward(ways.geometries[k], c[1], v, more, new) for k in ways.query(new, "dwithin", distance=ASIDE)): continue      # + .35: where the game draws the water
-        out.append((l, wide, top, low, r, notch(l, wide, sea)))
+            nearby = ways.query(new, "dwithin", distance=ASIDE)
+            if low < SEA + .35 or new.intersects(path) or len(things.query(body, "intersects")) or any(not onward(ways.geometries[k], c[1], v, more, new) for k in nearby): continue      # + .35: where the game draws the water
+        # When the stairs borrow the start of a continuing footway the landing
+        # is on that path. Running the cut on to the water would take it away.
+        landing = more and any(ways.geometries[k].dwithin(Point(np.array(l.coords[1]) + v * .5), wide / 2) for k in nearby)
+        out.append((l, wide, top, low, r, notch(l, wide, sea, landing)))
     return out
 
 
@@ -153,10 +157,10 @@ def onward(way, foot, v, more, new):
     return bool(clear[k:].all() and (side < .4 + np.maximum(on - more, 0)).all() and (on > np.maximum.accumulate(on) - .05).all())
 
 
-def notch(l, wide, sea):
+def notch(l, wide, sea, landing=False):
     """The ground that a flight down to the shore takes out of the land: its own width, and on from its foot to the beach."""
     b = Point(l.coords[-1]); own = l.buffer(wide / 2 + .1, cap_style="flat", join_style="mitre"); gap = b.distance(sea)
-    if gap < .05: return own
+    if landing or gap < .05: return own
     q = nearest_points(sea, b)[0]; far = (gap + .5) / gap; return own.union(LineString([b, (b.x + (q.x - b.x) * far, b.y + (q.y - b.y) * far)]).buffer(wide / 2 + .1, cap_style="round"))
 
 

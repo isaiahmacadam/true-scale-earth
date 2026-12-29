@@ -129,6 +129,10 @@ for c in cases:
 # a flight that runs on over the beach needs room there: no rock, no second path and no water. One that is long enough stays as the map has it
 short, whole = cases[1], cases[0]; rock, over, on = box(50.8, 1.5, 52, 2.2), LineString([(40, 1.6), (60, 1.6)]), LineString([(50, 3), (50, -9)])
 assert built(short, ways=[on]) and not built(short, things=[rock]) and not built(short, ways=[over]) and built(whole, things=[rock], ways=[over]), "a flight runs on over a rock or a path"
+# A paved continuation runs from the mapped foot towards the beach. The stair may
+# borrow its first metre, but must leave the way beyond the last riser intact.
+landing, = shore.descents([row((50, 5), (50, 3))], sea, near, box(-10, 5, 110, 20), flat(4), flat(2.2), ways=[on])
+assert landing[5].contains(Point(50, 2.1)) and not landing[5].contains(Point(50, 1.9)), "the stair cut took the onward path"
 assert not built(dict(short, top=1.95, foot=.15)) and not built(short, ways=[LineString([(40, 1.2), (60, 1.2)])]), "a flight runs on into the water"
 # a path that begins at their foot may only go straight on: one that turns across them, or comes back over them, keeps the wall closed
 turns, back, aside = LineString([(50, 3), (50, 2.5), (60, 2.5)]), LineString([(50, 3), (56, 3), (56, 1.5), (45, 1.5)]), LineString([(50, 3), (58, 3)])
@@ -317,3 +321,20 @@ for i in range(6, len(P)):
 assert shore.trodden([Point(422, 25), Point(425.4, 25), Point(404, 4)], [tile]) == {0, 2}, "a plant on a path stays"
 assert shore.trodden([Point(400, 4), Point(404, 0), Point(399.9, 4)], [tile]) == {0, 1}, "a plant on the border of two tiles"
 print("no boulder and no plant on a way")
+
+# The path turns square at a planting bed. The fitted granite must follow
+# that return without moving its end or tracing kinks on dry ground.
+corner = LineString([(-201.8, 1462.88), (-199.01, 1462.23), (-199.5, 1460.1)])
+course = np.array([[-204.14, 1463.42], [-201.72, 1462.83], [-200.02, 1462.01], [-199.53, 1460.83], [-199.57, 1460.09]])
+original = course.copy()
+promenade.returns(course, corner, Polygon())
+assert np.array_equal(course, original)
+promenade.returns(course, corner, Polygon(corner.coords))
+original[2] = corner.coords[1]
+assert np.array_equal(course, original), "a pocket of water remains behind a rounded return"
+
+# A short segment before a long one still leaves the latter on the steep
+# bank by the end slab. Both need intermediate heights in the game.
+rest, fitted = promenade.behind([LineString([(-5, 0), (-2.9, 0), (-.3, 0), (3, 0)])], [(np.array([[0., 0.], [3., 0.]]),)], 0)
+assert np.allclose([rest.length, fitted.length], [5, 3])
+assert np.diff(np.asarray(rest.coords)[:, 0]).max() <= .251, "wall spans a sharp rise in the bank"

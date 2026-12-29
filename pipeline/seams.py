@@ -75,6 +75,72 @@ def close(L, W, h, g, top=99):
     code = np.clip(np.round((up + 1) * 100), 1, 1000).astype(h.dtype) + np.where(share > .4, SAND, 0).astype(h.dtype) + np.where(inside, UNDER, 0).astype(h.dtype); return np.where(new, code, h)
 
 
+def beach_wall(h, L, W, high):
+    """A metre square can straddle the wall. Its inland corners run up under the paving and
+    foreshore() lifts some of its outer corners to meet the land. Where those choices alternate,
+    two posts a metre apart can be a metre apart in height, with sharp teeth along the cap.
+    Grade the dry sand against the finished wall, once the open ends have their final heights."""
+    z = (h & 1023).astype(np.float32)
+    sand = (h & SAND > 0) & (z > (1 + shore.SEA) * 100)
+    under = h & UNDER > 0
+    if not (sand & ~under).any(): return h
+    def cells(mask): return mask.reshape(high.shape[0], FINE, high.shape[1], FINE).any((1, 3))
+    def corners(mask): return ndi.maximum_filter(np.pad(mask, ((0, 1), (0, 1))), 2)
+    level = h & shore.LEVEL > 0
+    # A short plain section beyond a level join can hold the same teeth.
+    # Include it for 14 m on either side, about the width of a beach access.
+    fitted = corners(high)
+    rim = fitted | (corners(cells(W)) & ndi.maximum_filter(level, 29))
+    rise = ndi.maximum_filter(np.where(sand & ~under, z, 0), 3) - z
+    # A square crossing a low wall can still show a corner classed as
+    # hidden. Ease a jump between two such posts only downwards.
+    lip = ~fitted & rim & sand & under & (z - ndi.minimum_filter(np.where(sand & under, z, 1024), 3) > 40)
+    steep = (rim & sand & ~under & (rise > 40)) | lip
+    if not steep.any(): return h
+    # Keep the openings, the corners pinned to paving, and the upper edge under a low cap.
+    opened = L & ~ndi.binary_erosion(L, border_value=1) & ~ndi.maximum_filter(W, 3)
+    fixed = level | corners(cells(opened) & ~high) | (under & ~lip & (~fitted | ~ndi.maximum_filter(sand & ~under, 3)))
+    # Let a raised end run out into the beach at one in four. Never lift hidden sand
+    # through the path. The measured beach takes over again in the next few metres.
+    dist = ndi.distance_transform_edt(~steep)
+    w = np.where(sand & ~fixed, np.clip((5 - dist) / 2, 0, 1), 0).astype(np.float32)
+    floor = np.zeros_like(z)
+    if level.any():
+        d, at = ndi.distance_transform_edt(~level, return_indices=True)
+        floor = np.where(d <= 6, z[tuple(at)] - 25 * d, 0).astype(np.float32)
+    around = np.array([[1, 2, 1], [2, 0, 2], [1, 2, 1]], np.float32)
+    mass = np.maximum(1, ndi.convolve(sand.astype(np.float32), around))
+    v = z
+    for turn in range(10):
+        smooth = ndi.convolve(np.where(sand, v, 0), around) / mass
+        v = z + w * (np.maximum(floor, smooth) - z)
+        v = np.where(under, np.minimum(z, v), v)
+    return np.round(v).astype(h.dtype) | (h & ~np.uint16(1023))
+
+
+def landings(h, origin, flights):
+    """Closing a seam can put sand back over the lowest tread. Keep the
+    exposed sand below it across the whole width, including the neighbouring
+    posts from which the game interpolates the height between metres."""
+    for line, width, _, foot, *_ in flights:
+        a, b = np.asarray(line.coords)[[0, -1]] - origin
+        along = (b - a) / line.length
+        r = width / 2 + 1.5
+        x, y = np.maximum(0, np.floor(b - r).astype(int))
+        right, end = np.minimum(h.shape[::-1], np.ceil(b + r).astype(int))
+        if x >= right or y >= end: continue
+        v, u = np.mgrid[y:end, x:right]
+        i, j = u - b[0], v - b[1]
+        run = np.abs(i * along[0] + j * along[1])
+        side = np.abs(j * along[0] - i * along[1]) - width / 2
+        # Leave half a metre level, then let the bank rise 30 cm per metre.
+        d = np.hypot(np.maximum(0, run - .5), np.maximum(0, side - .5))
+        top = np.round((foot + 1) * 100 + 30 * d).astype(h.dtype)
+        z = h[y:end, x:right]
+        on = ((z & (SAND | UNDER | shore.LEVEL)) == SAND) & (run <= 1) & (side <= .7) & ((z & 1023) > top)
+        z[on] = SAND | top[on]
+
+
 def even(h, sea):
     """Sand that waves run over is smooth. The scan's own noise, a few centimetres, moves the water's edge by a metre on a flat beach and
     gave it corners."""
@@ -133,9 +199,9 @@ class City:
 
     def settled(self): self.low = np.where(self.high, SHUT, self.low)      # nothing to close there
 
-    def windows(self):
+    def windows(self, rim=16):
         """Where the edge of the land meets the strip, in squares of 100 m with a rim."""
-        S, R = 100, 16; H, W = self.low.shape
+        S, R = 100, rim; H, W = self.low.shape
         for y in range(0, H, S):
             for x in range(0, W, S):
                 a, b, c, d = max(y - R, 0), min(y + S + R, H), max(x - R, 0), min(x + S + R, W); h = self.h[a:b + 1, c:d + 1]
@@ -160,6 +226,16 @@ def close_all(out, man, read, low, write):
         c.h = new
     if shore.SPEC.get("sandJoins") and (out / "terrain.bin").exists():
         promenade.sand_walk(new, (c.E0, c.N0), *read(out / "terrain.bin"))
+    # A common snapshot and a rim for the join search (14 m), the 5 m
+    # taper, ten smoothing passes and the neighbouring post at a cut.
+    c.h = new.copy()
+    for (a, b, x, d), _, (v, u), L, W, h, _ in c.windows(rim=30):
+        q = beach_wall(h, L, W, c.high[a:b, x:d])
+        if q is h: continue
+        v, u = slice(v.start, min(v.stop, b - a) + 1), slice(u.start, min(u.stop, d - x) + 1)
+        new[a + v.start:a + v.stop, x + u.start:x + u.stop] = q[v, u]
+    if (CACHE / "ground.pkl").exists(): landings(new, (c.E0, c.N0), shore.down())
+    c.h = new
     for (i, j), (x, y) in c.data.items():
         w = (slice(y, y + T + 1), slice(x, x + T + 1))
         if (new[w] == first[w]).all(): continue

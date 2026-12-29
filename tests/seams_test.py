@@ -2,6 +2,7 @@
 """Run: python3 tests/seams_test.py. A lawn behind a beach has no open edge, also where the seawall path lifts it, and nothing rises beside a wall."""
 import sys, pathlib; sys.path[:0] = [str(pathlib.Path(__file__).resolve().parents[1] / "pipeline")]
 import numpy as np
+from shapely.geometry import LineString
 import camber, seams
 from seams import FINE, SAND, SHUT, close, edges
 
@@ -34,4 +35,56 @@ up = seams.pockets(h, g, top)
 assert up[6, 5] == seams.UNDER | 390 and up[5, 5] == seams.UNDER | 300 and not up[7:].any()
 assert np.array_equal(seams.pockets(h | SAND, g, top), h | SAND)
 exposed = h & np.uint16(1023); assert np.array_equal(seams.pockets(exposed, g, top), exposed)
+
+
+# A wall between two stretches where dry sand reaches the paving. The scan is
+# low on the seaward side. Only some posts rose to the bank, leaving teeth.
+def capped_beach():
+    from unittest.mock import patch
+    c = object.__new__(seams.City)
+    c.T, c.E0, c.N0, c.data = N, 0, 0, {}
+    c.L, c.W = land, none.copy()
+    c.W[:, 20 * FINE - 1] = True
+    c.low, c.high, c.top = high, np.zeros_like(high, bool), np.full_like(sand, 99)
+    c.h = code(2.1 - np.maximum(lie - 20, 0) * .06)
+    c.h[:, 17:20] = SAND | seams.UNDER | 400
+    c.h[[16, 24], 20:22] = SAND | seams.shore.LEVEL | 419
+    c.h[[18, 22], 20] = SAND | 397
+    c.h[19, 21] = SAND | 365
+    c.h[20, 25] = 275
+    before = c.h.copy()
+    with (patch.object(seams, "City", return_value=c), patch.object(seams.shore, "down", return_value=[]),
+          patch.object(seams, "stones"), patch.object(seams, "off_ways")):
+        seams.close_all(pathlib.Path(__file__).parent, {"seaLevel": .35}, None, c.low, None)
+    z = (c.h & 1023).astype(int)
+    assert np.abs(np.diff(z[16:25, 20])).max() < 30, "sharp peaks against the cap"
+    assert np.abs(np.diff(z[16:25, 20:24], axis=1)).max() < 40, "steep face beside the opening"
+    keep = (before & (seams.UNDER | seams.shore.LEVEL) > 0) | (before & SAND == 0)
+    assert np.array_equal(before[keep], c.h[keep]), "changed rock, the paving or its clearance"
+
+
+capped_beach()
+
+# A final pass may let the neighbouring bank reach over the first tread.
+# The two sides, a rock and the level join to a path must remain untouched.
+h = np.full((9, 10), SAND | 252, np.uint16)
+h[3, 3] = 268
+h[4, 4] |= seams.shore.LEVEL
+h[5, 5] |= seams.UNDER
+h[3, 5] = SAND | 201
+seams.landings(h, (100, 200), [(LineString([(100, 204), (104, 204)]), 1.8, 3.06, 1.16)])
+assert list(h[4, 2:7]) == [SAND | 252, SAND | 231, SAND | seams.shore.LEVEL | 252, SAND | 231, SAND | 252]
+assert h[3, 4] == h[5, 4] == SAND | 216
+assert h[3, 3] == 268 and h[5, 5] == SAND | seams.UNDER | 252 and h[3, 5] == SAND | 201
+
+# A corner marked as under the cap can show in the last exposed square.
+# Lower the tall corner without raising a neighbouring one through paving.
+h = code(1.2)
+h[:, 17:21] |= seams.UNDER
+h[20, 20] = SAND | seams.UNDER | 350
+h[8, 21] |= seams.shore.LEVEL
+wall = none.copy()
+wall[:, 20 * FINE - 1] = True
+q = seams.beach_wall(h, land, wall, np.zeros((N, N), bool))
+assert q[20, 20] < h[20, 20] and (q[:, :21] <= h[:, :21]).all()
 print("seams ok")

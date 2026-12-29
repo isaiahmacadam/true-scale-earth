@@ -6,11 +6,11 @@ import { right } from '../src/city/markings.js';
 
 // From the Vancouver shore in tiles 5_8 and 6_9. A flat foreshore a metre down isolates the step test.
 // The cap extends 30 cm over the face. The middle of its outer edge can fall outside the wall search.
-function risers(p, cap, shore = 1) {
+function risers(p, cap, shore = 1, top = 13) {
   const buffer = () => ({ a: [], get n() { return this.a.length; }, push(...v) { this.a.push(...v); } });
   const P = buffer(), N = buffer(), A = buffer(), I = buffer(), b = right(p, .3);
   const point = ([x, y], z, m, up = 127) => { P.push(x, z, -y); N.push(0, up, 0, 0); A.push(m, 0, 0, 0); };
-  for (const j of [1, 2]) { point(p[j], 2, 13); point(b[j], 2, 13); }
+  for (const j of [1, 2]) { point(p[j], 2, top); point(b[j], 2, top); }
   I.push(0, 1, 2, 2, 1, 3);
   if (cap) I.shoreCaps = new Map([[1, 3]]);
   for (const j of [1, 2]) { point(p[j], -4, 13, 0); point(p[j], 2, 13, 0); }
@@ -45,4 +45,10 @@ test('a narrow gap between boulders and the granite cap is closed in the stone o
   const p = [[234.25, 392.18], [234.97, 392.22], [237.85, 392.30], [240.7, 392.4]], near = risers(p, true, 1.75);
   assert.ok(near.outer > 0); assert.deepEqual(near.of, [13]); assert.ok(near.low <= 1.7);
   assert.equal(risers(p, true, 1.6).outer, 0);
+});
+
+test('a high face from the path to the rocks is masonry, a small step keeps its curb', () => {
+  const p = [[356.26, 368.18], [358.96, 367.60], [361.64, 367.02], [364.34, 366.46]];
+  assert.deepEqual(risers(p, false, 1, 3).of, [13]);
+  assert.deepEqual(risers(p, false, 1.8, 3).of, [12]);
 });

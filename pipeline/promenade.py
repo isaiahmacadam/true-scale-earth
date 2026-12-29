@@ -86,7 +86,7 @@ def across(rows, crossings, dtm, sea, roads):
     return out
 
 
-def profile(dtm=None, sea=None, roads=None):
+def profile(dtm=None, sea=None, roads=None, sand=None):
     """[(kind, points, heights, how much it counts, side of the water)] with a point every STEP metres. kind 0 rides, 1 walks.
     It counts for nothing where a street crosses: there the street decides."""
     if not shore.SPEC.get("bike"): return []
@@ -100,7 +100,17 @@ def profile(dtm=None, sea=None, roads=None):
             out.append([kind, c, z])
         if kind == 0 and out: tree, top = cKDTree(np.vstack([c for _, c, _ in out])), np.concatenate([z for *_, z in out])
     done = []; offsets = (3, 5, 7, 8.6)
-    if sea is not None: bank = sea.boundary.intersection(shore.natural()); shapely.prepare(bank)
+    if sea is not None:
+        bank = sea.boundary.intersection(shore.natural())
+        # The cut for a stair also counts as water. Widening the level walk
+        # across that cut can raise a bank across the way out onto the sand.
+        if sand is not None:
+            for line, width, *_ in shore.down():
+                a, b = np.asarray(line.coords)[[0, -1]]
+                if sand.dwithin(shapely.Point(b), width):
+                    exit_ = shapely.LineString([b, b + (b - a) * (2 * width / line.length)])
+                    bank = bank.union(exit_.buffer(width / 2))
+        shapely.prepare(bank)
     for kind, c, z in out:
         n = frame(c)[1]; P = shapely.points(c); count = np.ones(len(c))
         if roads is not None: count = np.clip((shapely.distance(P, roads) - .5) / 3, 0, 1)
@@ -560,6 +570,22 @@ def at_steps(q, t, u, mouths):
     return q, t, u
 
 
+def returns(q, line, sea):
+    """At a sharp return, smoothing can round the last slabs out over water,
+    leaving a triangular recess between the cap and the land. Keep that joint
+    on the mapped outline. Leave the ends and the line of a long run alone."""
+    if len(q) < 3: return
+    p = shapely.get_coordinates(line.simplify(.08))
+    leg = np.diff(p, axis=0); length = np.linalg.norm(leg, axis=1)
+    unit = leg / np.maximum(.001, length[:, None])
+    bend = ((unit[1:] * unit[:-1]).sum(1) < .35) & (length[1:] > .8) & (length[:-1] > .8)
+    for corner in p[1:-1][bend]:
+        d = np.linalg.norm(q - corner, axis=1); j = d.argmin()
+        if min(j, len(q) - 1 - j) not in (1, 2) or d[j] > 1.5: continue
+        if not shapely.contains_xy(sea, *q[j]) or shapely.LineString(q[j - 1:j + 2]).distance(shapely.Point(corner)) < .4: continue
+        if min(d[j - 1], d[j + 1]) >= .8 and max(d[j - 1], d[j + 1]) <= 3: q[j] = corner
+
+
 def wall(G, rows, gates=(), levels=None):
     """Where the granite wall stands, as runs of points that are the joints between the slabs on top: place, height of the path there,
     height of the ground at its foot, and the datum of the level slab starting there. The water is on the right.
@@ -616,6 +642,7 @@ def wall(G, rows, gates=(), levels=None):
             while at[-1] < b - 1: at.append(min(b - 1, at[-1] + (dice.uniform(1.5, 2.6))))
             if len(at) > 2 and at[-1] - at[-2] < .8: at.pop(-2)
             at = np.array(at); q = np.column_stack([np.interp(at, np.arange(len(m)), m[:, k]) for k in (0, 1)]); t = ndi.gaussian_filter1d(top, 2, mode="nearest"); t = np.interp(at, np.arange(len(t)), t); u = np.interp(at, np.arange(len(m)), ndi.minimum_filter1d(foot, 5))
+            returns(q, l, sea)
             q, t, u = at_steps(q, t, u, mouths)
             if len(q) > 1:
                 runs.append((q, t, u)); total += np.linalg.norm(np.diff(q, axis=0), axis=1).sum()
@@ -678,7 +705,22 @@ def behind(lines, runs, back=.2):
         shapely.prepare(joins)
         lines = [l for l in lines if not joins.covers(l)]
     near = shapely.union_all(new).buffer(1.1, cap_style="flat"); shapely.prepare(near); out = []
-    for l in lines: out += [k for k in shapely.get_parts(l.difference(near)) if k.length > .05] if near.intersects(l) else [l]
+    for l in lines:
+        if not near.intersects(l):
+            out.append(l)
+            continue
+        for k in shapely.get_parts(l.difference(near)):
+            if k.length <= .05: continue
+            # Where the old wall meets the end slab the bank can rise by a
+            # metre within a single panel. Sample the curve of the bank there.
+            points = np.asarray(k.coords); row = [points[0]]
+            d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
+            start, end = (near.dwithin(shapely.Point(p), .01) for p in (points[0], points[-1]))
+            for i, (a, b) in enumerate(zip(points, points[1:])):
+                if (start and d[i] < 3) or (end and d[-1] - d[i + 1] < 3):
+                    row.extend(np.linspace(a, b, math.ceil((d[i + 1] - d[i]) / .25) + 1)[1:])
+                else: row.append(b)
+            out.append(shapely.LineString(row))
     return out + new
 
 

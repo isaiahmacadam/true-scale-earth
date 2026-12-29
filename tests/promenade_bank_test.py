@@ -23,3 +23,15 @@ for side, flag in [(1, 64), (-1, 128)]:
         i = np.argmin(abs(c[:, 0] - x))
         assert bits[i] & 63 == 63 and z[i] == 4.1
         assert bits[i] & 192 == (0 if x == 35 else flag), (x, bits[i])
+
+# A stair leading onto sand breaks the wall. The walk cannot lend its
+# height to the beach beside the last step, even when the cut counts as sea.
+stairs = [(LineString([(30, 1), (30, 5)]), 1.8)]
+with (patch.dict(p.shore.SPEC, bike=["Seawall"]), patch.object(p.shore, "natural", return_value=LineString()),
+      patch.object(p.shore, "down", return_value=stairs),
+      patch.object(p, "ways", return_value=(LineString(), LineString([(0, 0), (70, 0)]))),
+      patch.object(p, "level_of", lambda c, read: np.full(len(c), 3.))):
+    rows = p.profile(np.empty(0), box(-10, 7, 80, 20), sand=box(28, 6, 32, 18))
+    (_, c, _, _, _), = rows
+    flags = p.packed(rows)["wayf"] & 192
+    assert [flags[np.argmin(abs(c[:, 0] - x))] for x in (24, 30, 36)] == [64, 0, 64]

@@ -246,7 +246,10 @@ def rims():
     return out
 
 
-STAYS = {7, 28, 41, 42}                                       # kinds of things that may stand between two directions of bikes: bollards, stubs, planters, lights for bikes
+# Bollards, stubs, planters and bike lights may stand between the two directions.
+# A railing, chain, wall or coping is one line. Moving a single panel breaks it
+# and can put it across the track (PIECES in src/world/props.js).
+STAYS = {7, 28, 41, 42, *range(16, 22), 27, 30}
 PLANTER, LONG, STEP, DEEP = 41, 2.2, 3.7, .56              # number of the planter in KINDS (src/world/props.js), its length, metres from one to the next, how deep it is
 
 LIGHT = 42                                                # number of the light for bikes in KINDS

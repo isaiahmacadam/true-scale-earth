@@ -212,13 +212,23 @@ class Paving:
                 self.props.append((kind, x, y, math.atan2(b.y - a.y, b.x - a.x) - land * math.pi / 2)); L = max(math.hypot(b.x - a.x, b.y - a.y), .1)
                 if stones: self.props.append((PROP["blocks"], x - (b.y - a.y) / L * land * .4, y + (b.x - a.x) / L * land * .4, self.props[-1][3]))
 
-    def fenced(self, fences):
+    def fenced(self, fences, piers=(), level=None):
         """A quay in paving.json ends where a walk changes, its railing doesn't: where the map draws one fence along the water, and we have a railing on a part of it,
         that railing goes on along the whole of it. That it looks the same all along is an estimate. A fence without any railing of ours comes after those and looks like the next
         railing along the water, which is an estimate too. If none is within NEXT metres it stays out: nobody knows which one it is."""
         rails = [(p[0], Point(p[1], p[2])) for p in self.props if p[0] in RAILS]; added = []
         if not rails: return
         rings = [LineString(r) for p in ALL(self.sea) if p.geom_type == "Polygon" for r in [p.exterior, *p.interiors]]; first = STRtree([p for _, p in rails])
+        # A raised pier already has a railing along its open edge (src/world/wharf.js).
+        # Don't infer another on the quay below. Keep level walks and cargo piers.
+        decks = STRtree([shapely.make_valid(Polygon(q)) for _, q in piers])
+        def above(p):
+            _, x, y, heading = p; c, s = math.cos(heading), math.sin(heading)
+            for j in decks.query(Point(x, y), "dwithin", .25):
+                g = decks.geometries[j]
+                if g.area > 1700 or piers[j][0] - level(x, y) < .7: continue
+                if g.contains(Point(x - .5 * c, y - .5 * s)) and not g.contains(Point(x + .5 * c, y + .5 * s)) and self.sea.contains(Point(x + 1.2 * c, y + 1.2 * s)): return True
+            return False
         own = [[rails[i][0] for i in first.query(f, "dwithin", FENCE)] for f in fences]
         known = None
         for f, own in sorted(zip(fences, own), key=lambda q: not q[1]):
@@ -234,7 +244,9 @@ class Paving:
                 for l in lines_of(shapely.line_merge(r.intersection(f.buffer(SNUG, cap_style="flat")).difference(done.buffer(.5)))):
                     if l.length < PANEL[kind]: continue
                     l = l.simplify(.4); x, y, ux, uy = frame(l, l.length / 2); n = len(self.props)
-                    self.edge(l, kind, 1 if not self.sea.contains(Point(x - uy * 1.5, y + ux * 1.5)) else -1); added.extend((p[0], Point(p[1], p[2])) for p in self.props[n:])
+                    self.edge(l, kind, 1 if not self.sea.contains(Point(x - uy * 1.5, y + ux * 1.5)) else -1)
+                    if piers: self.props[n:] = [p for p in self.props[n:] if not above(p)]
+                    added.extend((p[0], Point(p[1], p[2])) for p in self.props[n:])
         print("railings that go on along a mapped fence:", len(added), "pieces", flush=True)
 
     def beds(self, line, w, land, paved):

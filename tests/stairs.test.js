@@ -32,6 +32,20 @@ test('steps from the seawall go down to the shore, which the height of the land 
   assert.ok(low < 2, `the sides reach into the ground of the shore, not to ${low}`);
 });
 
+test('the lowest seaward riser closes the whole width down to the foot of both cheeks', () => {
+  const s = new Site({ level: () => 4 }), panels = [], d = new Site({ level: () => 4 });
+  stairs(s, [], [[0, 1.8, 3, 4, 2, 0, 0, 5, 0]]);
+  d.panel = (a, b, c, e) => { panels.push([a, b, c, e]); return d; };
+  for (const make of s.extra.flatMap((o) => o.userData.makes || [])) make(d);
+  const face = panels.find((p) => p.every(([x]) => Math.abs(x - 5) < 1e-6));
+  assert.ok(face);
+  for (const side of [-.9, .9]) {
+    const bottom = (p) => Math.min(...p.filter(([x, y]) => Math.abs(x - 5) < 1e-6 && Math.abs(y - side) < 1e-6).map((q) => q[2]));
+    assert.equal(bottom(face), bottom(panels.flat()));
+    assert.ok(bottom(face) < 1.2, 'the beach can fall away by 75 cm across the step');
+  }
+});
+
 test('every flight that the seawall opens for is built, over its whole length', () => {
   const cases = JSON.parse(readFileSync(new URL('./steps-down.json', import.meta.url))).cases; let n = 0;
   for (const { what, line, wide, top, foot, steps, long } of cases) { if (!steps) continue; n++;

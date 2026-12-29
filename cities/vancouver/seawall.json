@@ -8,10 +8,10 @@
     {"name": "Girl in a Wetsuit and the figurehead", "at": [-420, 1990], "reach": 240, "kind": "kerb"},
     {"name": "Third Beach", "at": [-2570, 2080], "reach": 220, "kind": "kerb"}
   ],
-  "_sandJoins": "Where sand meets the paving, keep the top edge of the beach level with the walk. Lines follow the land cut at the mapped walls (OpenStreetMap, December 2026) and the beach outline. Ends estimated from the 2018 and 2022 laser scans. No separate cap on these stretches.",
+  "_sandJoins": "Where sand meets paving or the cut runs across dry sand, keep the top edge of the beach level with the walk. Lines follow the land cut at the mapped walls (OpenStreetMap, December 2026) and the beach outline. Ends estimated from the 2018 and 2022 laser scans. No separate cap on these stretches.",
   "sandJoins": [
-    [[-716.97, 2103.88], [-721.82, 2114.3], [-723.1, 2117.37], [-724.44, 2121.78], [-730.42, 2135.22], [-732.06, 2137.96]],
-    [[-2555.42, 2322.89], [-2556.43, 2328.2]],
+    [[-709.72, 2107.26], [-716.97, 2103.88], [-721.82, 2114.3], [-723.1, 2117.37], [-724.44, 2121.78], [-730.42, 2135.22], [-732.06, 2137.96]],
+    [[-2562.84, 2319.07], [-2555.39, 2320.49], [-2555.42, 2322.89], [-2556.43, 2328.2]],
     [[-2558.9, 2336.2], [-2560.54, 2341.55], [-2564.39, 2340.36], [-2568.81, 2353.27], [-2565.71, 2354.55], [-2566.17, 2355.67], [-2566.28, 2361.88], [-2567.79, 2362.62], [-2569.05, 2363.8]],
     [[-2603.08, 1944.24], [-2601.62, 1946.39]],
     [[-2599.46, 1955.52], [-2598.06, 1954.84]],

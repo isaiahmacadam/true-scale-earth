@@ -46,14 +46,17 @@ export function flight(height, row) {
 // pipeline/shore.py has decided which ones, see steps_down() there. tests/steps-down.json has cases that both of them are tested with
 export function descent(top, foot, row) {
   const { long: [, L], at } = line(row, true), z1 = max(top, foot + .3), count = max(2, min(max(round((z1 - foot) / RISE), Math.floor((z1 - foot) / STEEP + 1e-6) + 1), Math.floor(L / TREAD + 1e-6)));
-  return { kind: row[0], wide: row[1], at, risers: Array.from({ length: count }, (_, k) => L * k / count), z0: foot, z1, rise: (z1 - foot) / count, L, bends: [], turned: true };
+  return { kind: row[0], wide: row[1], at, risers: Array.from({ length: count }, (_, k) => L * k / count), z0: foot, z1, rise: (z1 - foot) / count, L, bends: [], turned: true, shore: true };
 }
 
 function draw(s, f, height, bare) {
   const { at, risers, z0, rise, wide, L } = f, look = LOOK[f.kind], w = wide / 2, n = risers.length, log = f.kind === 2 ? .1 : 0, on = (p, z) => [...p, z];
   risers.forEach((d, k) => {
     const e = k + 1 < n ? risers[k + 1] : L, z = z0 + (k + 1) * rise, [a, b, p, q] = [at(d, -w), at(d, w), at(e, -w), at(e, w)], low = (c) => min(height(c) - .12, z - rise);
-    s.panel(on(b, z - rise - .02), on(a, z - rise - .02), on(a, z), on(b, z), look.front);
+    // The measured foot is at the middle. The beach can drop away across
+    // the tread, so close its first face down to the same base as the sides.
+    const bottom = (c) => !k && f.shore ? low(c) : z - rise - .02;
+    s.panel(on(b, bottom(b)), on(a, bottom(a)), on(a, z), on(b, z), look.front);
     if (log) { const [i, j] = [at(d + log, -w), at(d + log, w)]; s.panel(on(a, z), on(i, z), on(j, z), on(b, z), look.front); s.panel(on(i, z), on(p, z), on(q, z), on(j, z), look.top); } else s.panel(on(a, z), on(p, z), on(q, z), on(b, z), look.top);
     s.panel(on(a, low(a)), on(p, low(p)), on(p, z), on(a, z), look.side); s.panel(on(q, low(q)), on(b, low(b)), on(b, z), on(q, z), look.side);
   });
@@ -103,7 +106,7 @@ function known({ crags, joints }, [, wide, ...xy]) {
 export function stairs(s, list, up = [], ramps = []) {
   const { terrain } = s, land = (p) => terrain.level(p[0], p[1]) + KERB, cells = new Map(), made = [], late = []; for (const r of ramps) zigzag(s, r, land);
   // on: whether the land says how high it is, so that exact ground can change it
-  for (const { row, make, foot, bare, on } of [...list.map((row) => ({ row, make: () => flight(land, row), foot: land, on: true })), ...up.map(([kind, wide, own, a, b, ...xy]) => { const row = [kind, wide, ...xy], h = slope(a, b, xy); return own === 3 ? { row, make: () => descent(land(xy), b, row), foot: () => b - .6, on: true } : { row, make: () => flight(h, row), foot: own ? land : h, bare: own === 2 }; })]) {
+  for (const { row, make, foot, bare, on } of [...list.map((row) => ({ row, make: () => flight(land, row), foot: land, on: true })), ...up.map(([kind, wide, own, a, b, ...xy]) => { const row = [kind, wide, ...xy], h = slope(a, b, xy); return own === 3 ? { row, make: () => descent(land(xy), b, row), foot: () => b - 1, on: true } : { row, make: () => flight(h, row), foot: own ? land : h, bare: own === 2 }; })]) {
     const f = make(), way = f && course(f); if (f) made.push(f); else if (!on) continue; if (f) for (const [a, b, c] of treads(f.at, f.wide, way)) s.tri(a, b, c, null);
     const m = f ? f.at(f.L / 2) : line(row).at(line(row).long.at(-1) / 2), key = `${round(m[0] / CELL)},${round(m[1] / CELL)}`; if (!cells.has(key)) cells.set(key, []); cells.get(key).push([make, m, foot, bare]); if (on) late.push({ row, make, key, way, turned: f?.turned, seen: known(terrain, row) });
   }

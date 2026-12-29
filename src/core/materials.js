@@ -128,19 +128,26 @@ export function groundMaterial() {
   return patch(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), {
     key: 'ground', contact: true, uniforms: { ...SHORE, ...TURF_AT }, shadowAt: 'vW + vec3(0., .6, 0.)',
     after(s) { if (s.batching) s.fragmentShader = '#define ROAD_MARKINGS\n' + s.fragmentShader; },
-    vPars: 'attribute vec4 mat; flat varying float vMat; flat varying float vAng; flat varying vec2 vHub; flat varying vec3 vInk;',
-    vMain: `vMat = mat.x; vAng = mat.y / 255. * 3.1415927; vHub = mat.zw;
+    vPars: 'attribute vec4 mat; flat varying float vMat; flat varying float vAng; flat varying vec2 vHub; varying float vShoreSand; flat varying vec3 vInk;',
+    vMain: `vMat = mat.x; vShoreSand = float(mat.x == 32.); vAng = mat.y / 255. * 3.1415927; vHub = mat.zw;
       #ifdef USE_BATCHING
         vInk = textureSize(batchingTexture, 0).y > 1 ? texelFetch(batchingTexture, ivec2(gl_VertexID / ${BLOCK}, 1), 0).xyz : vec3(0.);
       #endif
     `,
     fPars: `${GLASS}
 ${MARKINGS}
-flat varying float vMat; flat varying float vAng; flat varying vec2 vHub; vec3 gN; uniform sampler2D uLitter; uniform sampler2DArray uScatter; uniform vec4 uLitterAt;
+flat varying float vMat; flat varying float vAng; flat varying vec2 vHub; varying float vShoreSand; vec3 gN; uniform sampler2D uLitter; uniform sampler2DArray uScatter; uniform vec4 uLitterAt;
       const vec3 SURF[${rows.length}] = vec3[](${rows.map(([n, s, b]) => `vec3(${L(n)}, ${f(s)}, ${f(b)})`).join(',')});
       const vec3 HUE[${rows.length}] = vec3[](${rows.map((r) => tint(r[3])).join(',')});\n${WEAR}${LAID}\n${TURF}\n${TRODDEN}\n${SURF}\n${SAND}\n${STREET}\n${NEEDLES}`,
     fColor: `
-      int m = int(vMat + .5); float vert = step(abs(N.y), .5); vec2 p = vec2(vW.x, -vW.z), q; float lay_ = vAng; bool bar_ = m == 32; if (bar_) m = 4;
+      int m = int(vMat + .5); float vert = step(abs(N.y), .5); vec2 p = vec2(vW.x, -vW.z), q; float lay_ = vAng;
+      // A shore triangle can have sand and rock at different corners. Follow
+      // their shared edge across the face instead of giving it one corner's finish.
+      if ((m == 31 || m == 32) && vShoreSand > .001 && vShoreSand < .999) {
+        float edge_ = (vnoise(p * 2.1) - .5) * .42 + (vnoise(p * 8.) - .5) * .18;
+        m = vShoreSand + edge_ > .5 ? 32 : 31;
+      }
+      bool bar_ = m == 32; if (bar_) m = 4;
       // where a lawn and a beach meet, tufts and drifts of sand reach into each other instead of a line
       vec4 sea_ = vec4(0., 99., 9., -8.); float dry_ = 0.; if (vert < .5 && (m == 2 || m == 3 || m == 4 || m == 6 || m == 7 || m == 10 || m == 11 || m == 31)) { sea_ = beachAt(p); if (sea_.w > -3. && (m == 2 || m == 4 && sea_.w < 3. || m == 10)) { float e_ = sea_.w + (hfbm(p * .45) - .5) * 3.4 + (hnoise(p * 2.7) - .5) * 1.5 + (hnoise(p * 19.) - .5) * 1.1; m = e_ > 0. ? 4 : m == 10 ? 10 : 2; dry_ = m == 4 ? 0. : smoothstep(-2.2, 0., e_); } }
 ${WAYS}

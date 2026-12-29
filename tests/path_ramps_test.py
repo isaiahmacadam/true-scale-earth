@@ -134,3 +134,19 @@ assert run(walk, shared, split, paint=paint) == [[5200, 5105, 0, ramps.WALK]]
 assert run(shared, shared, split, paint=paint) == [[5200, 5030, 0, ramps.TRACK]]
 apart = dict(marked, geometry=LineString([(0, 3.1), (8, 3.1)]))
 assert run(apart, shared, split, paint=paint) == [[5200, 5155, 0, ramps.WALK], [5200, 5030, 0, ramps.TRACK]]
+
+
+# At Drake Street the edge of the shared track runs close to the railing.
+# A whole run must stay together, even when a lamp beside it has to move.
+def along_track(deck):
+    kinds = np.array([16, 17, 18, 19, 20, 21, 27, 30, 8], np.uint8) | deck
+    xy = np.column_stack([np.arange(2, 20, 2) * 50, np.full(len(kinds), 90)])
+    tile = (dict(x=0, y=0), dict(oxy=xy.ravel(), ok=kinds))
+    rows = [(LineString([(0, 0), (20, 0)]), 3.7, None, bool(deck))]
+    with patch.object(bikes, "INDEX", {(0, 0): tile}, create=True):
+        moved = bikes.aside(rows, STRtree([]))[(0, 0)]
+    assert set(moved) == {8}, "only the lamp can move independently"
+
+
+along_track(0)
+along_track(bikes.footing.DECK)
