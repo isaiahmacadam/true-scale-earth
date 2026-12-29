@@ -15,16 +15,19 @@ drop     the floor jumps by 80 cm or more along a walk or street on a bridge, al
 sunk     beside a wall or a steep drop the roadway is drawn 30 cm or more off its measured height: a dent, or a mound across it
 lean     one side of a street lies half a metre or more above or below its middle: the roadway is bent, below a bridge for example, where the scan sees no ground
 shut     a walk or bike path that leads through below a street's bridge is filled with earth, has no floor there, or leaves less than 1.9 m of room (metres of the way). The lowest one that the scan shows, by Second Beach, has 2.0 to 2.2 m
+own      a walkway in the air lies 60 cm or more off the even floor that the scan shows there for 6 m and more: pulled down to the street beside it (first number: height of that floor)
+joint    two walkways in the air join, and the floor of one lies half a metre or more above the other's, a metre before and after the joint (first number: cm)
 post     a lamp, sign or tree on a bridge stands in a wall, on a lane or on the track for bikes (needs step 06)"""
 import pickle, sys
 import numpy as np, shapely
 from scipy import ndimage as ndi
+from scipy.spatial import cKDTree
 from shapely import STRtree
 from common import *
 from raster import burn
-import common, decking, lanes, terraces
+import common, decking, lanes, spans, terraces
 
-LIMITS = dict(hill=40, through=6, torn=6, slit=1.5, house=1.5, hole=12, across=2, step=10, drop=80, sunk=3, lean=6, shut=2, post=0)      # square metres (across: metres, step: cm) in one place: less is too small to notice
+LIMITS = dict(hill=40, through=6, torn=6, slit=1.5, house=1.5, hole=12, across=2, step=10, drop=80, sunk=3, lean=6, shut=2, own=60, joint=50, post=0)      # square metres (across: metres, step: cm) in one place: less is too small to notice
 
 
 def out_(a, b, far):
@@ -87,6 +90,21 @@ def main():
         for k in np.nonzero(np.nan_to_num(up) > LIMITS["drop"])[0]:
             q = c[k + 1]
             if not stairs.contains(shapely.Point(q)) and all(np.hypot(q[0] - f[1], q[1] - f[2]) > 6 for f in found["drop"]): found["drop"].append((round(float(up[k])), round(q[0]), round(q[1])))
+    raw = np.load(CACHE / "dsm.npy", mmap_mode="r"); roofs = STRtree(tops) if tops else None; o = np.arange(-1.5, 1.6, .5); found["own"], found["joint"] = [], []; afoot = [r for r in G["decks"] if r["cls"] in common.ON_FOOT]
+    def scan(c, nx, ny):
+        x, y = c[:, :1] + nx[:, None] * o, c[:, 1:2] + ny[:, None] * o; seen = np.percentile(raw[np.clip(((y - y0) * 2).astype(int), 0, raw.shape[0] - 1), np.clip(((x - x0) * 2).astype(int), 0, raw.shape[1] - 1)], (15, 40, 65), axis=1).T
+        if roofs is not None: seen[np.unique(roofs.query(shapely.points(c), "dwithin", 1.5)[0])] = np.nan
+        return seen
+    streets_ = cKDTree(np.load(CACHE / "profile.npz")["xy"])
+    def ours(i, t, c, z): h = np.interp(t / afoot[i]["g"].length, np.linspace(0, 1, len(afoot[i]["z"])), np.asarray(afoot[i]["z"], float)); return np.where((np.abs(h - z) < 2.8) & (streets_.query(c)[0] < 17), h, np.nan)      # higher than that is another deck above it
+    p, z, part = spans.floors([r["g"] for r in afoot], scan, ours, off=LIMITS["own"] / 100)
+    for k in np.unique(part): j = np.flatnonzero(part == k)[(part == k).sum() // 2]; found["own"].append((round(float(z[j]), 1), round(p[j][0]), round(p[j][1])))
+    ends = [(i, k, shapely.Point(r["g"].coords[k])) for i, r in enumerate(afoot) if r["g"].length > 1 for k in (0, -1)]; near = STRtree([e[2] for e in ends]) if ends else None
+    def finished(i, k):                                     # the floor a metre before the end of a way, not that of another deck above it
+        g = afoot[i]["g"]; q = g.interpolate(1 if k == 0 else g.length - 1); h = floor[min(max(int(q.y - y0), 0), deck.shape[0] - 1), min(max(int(q.x - x0), 0), deck.shape[1] - 1)]; return h if h < float(afoot[i]["z"][k]) + 2.8 else np.nan
+    for n, (i, k, e) in enumerate(ends):
+        for m in near.query(e, "dwithin", .3):
+            if m > n and ends[m][0] != i and inner_.contains(e) and not stairs.contains(e) and (up := abs(finished(i, k) - finished(*ends[m][:2])) * 100) > LIMITS["joint"]: found["joint"].append((round(float(up)), round(e.x), round(e.y)))
     places("sunk", (burn([lanes.body(r) for r in G["streets"]], 1.0) > 0) & ~np.isfinite(deck) & ~np.load(CACHE / "sea.npy") & (np.abs(land - drawn) > .3))
     # a street is level from side to side, on its way through below a bridge too. A deck on top of it hides nothing: seen from below it is open
     tip = np.zeros(deck.shape, bool); wet = np.load(CACHE / "sea.npy"); flown = burn([r["g"].buffer(max(r.get("hw", [r["w"]])), cap_style="flat") for r in G["decks"]], 1.0) > 0; cell = lambda p: (np.clip((p[:, 1] - y0).astype(int), 0, deck.shape[0] - 1), np.clip((p[:, 0] - x0).astype(int), 0, deck.shape[1] - 1))

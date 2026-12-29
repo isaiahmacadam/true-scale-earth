@@ -7,7 +7,7 @@
 // A boat: { x, y, z, a: heading, p: bow up, q: right side down, sx, sy, sz: its scales }.
 const { abs, ceil, cos, floor, hypot, max, min, sin } = Math, HEAD = .35, FLAT = .3, REACH = 14, SQUARE = 8;      // m: gaps in a column lower than this are filled; steps smaller than this between two columns need no wall; how far around boats are looked for; walls are kept in squares
 export const BOAT = 5;                                   // the kind of these walls, see addWalls in solid.js
-const sources = []; let stamp = 0;
+export const sources = []; let stamp = 0;
 export const float = (s) => { sources.push(s); return s; };
 // once a frame: the boats have moved, and the shapes that somebody will need soon are cut, a little at a time
 export function tide(ms = 1.5) { stamp++; for (const s of waiting) { if (s.work(ms)) { waiting.delete(s); spot = null; } break; } }
@@ -55,26 +55,24 @@ export class Shape {
 // ---- the boats around a place ---------------------------------------------------------------------------------------
 const known = new Map(), waiting = new Set(); let spot = null, live = [];
 // Looks for boats again only after a few metres or a moment, so that asking for every step costs nothing
-function around(x, y) {
+export function around(x, y) {
   if (spot && stamp - spot.n < 20 && stamp >= spot.n && hypot(x - spot.x, y - spot.y) < 4) return live; spot = { x, y, n: stamp }; live = []; if (known.size > 400) known.clear();
   for (const s of sources) s.near(x, y, REACH, (b, shape, id) => { if (!shape.done) return waiting.add(shape); let e = known.get(id); if (!e || e.b !== b || e.shape !== shape) known.set(id, e = { b, shape, id, n: -1, walls: new Map(), far: shape.far * max(b.sx ?? 1, b.sz ?? 1) }); live.push(e); }); return live;
 }
-const close = (e, x, y, more) => { const dx = x - e.b.x, dy = y - e.b.y, d = e.far + more; return dx * dx + dy * dy < d * d; };
+export const close = (e, x, y, more) => { const dx = x - e.b.x, dy = y - e.b.y, d = e.far + more; return dx * dx + dy * dy < d * d; };
 // a place in the boat's own metres: ahead and to the right, before its scales
 export const inside = (b, x, y) => { const c = cos(b.a), s = sin(b.a), dx = x - b.x, dy = y - b.y; return [(c * dx + s * dy) / (b.sx ?? 1), (s * dx - c * dy) / (b.sz ?? 1)]; };
-const lift = (b, u, v) => (b.z || 0) + (b.p || 0) * u * (b.sx ?? 1) - (b.q || 0) * v * (b.sz ?? 1);
+export const lift = (b, u, v) => (b.z || 0) + (b.p || 0) * u * (b.sx ?? 1) - (b.q || 0) * v * (b.sz ?? 1);
 let last = null;
 // the highest deck at a place that is no higher than z, or -Infinity. `on()` says whose it was
 export function deck(x, y, z) {
   let best = -Infinity; last = null; for (const e of around(x, y)) { if (!close(e, x, y, 0)) continue; const [u, v] = inside(e.b, x, y), up = lift(e.b, u, v), k = e.b.sy ?? 1, t = e.shape.top(u, v, (z - up) / k) * k + up; if (t > best) { best = t; last = e; } } return best;
 }
 export const on = () => last;
-// is that deck really drawn at this place, or only in its column?
-export function drawn(e, x, y, z) { const [u, v] = inside(e.b, x, y), up = lift(e.b, u, v), k = e.b.sy ?? 1; return z - e.shape.exact(u, v, (z + .05 - up) / k) * k - up < .1; }
 export function* walls(x, y) {
   for (const e of around(x, y)) {
     if (!close(e, x, y, 3)) continue; const { b, shape } = e, sx = b.sx ?? 1, sy = b.sy ?? 1, sz = b.sz ?? 1, [u, v] = inside(b, x, y), i = floor(u / SQUARE), j = floor(v / SQUARE), c = cos(b.a), s = sin(b.a);
-    for (let p = -1; p <= 1; p++) for (let q = -1; q <= 1; q++) { const key = (i + p) * 1000 + j + q, l = shape.squares.get(key); if (!l) continue; let W = e.walls.get(key); if (!W) { W = l.map(() => ({ id: e.id, kind: BOAT })); W.n = -1; e.walls.set(key, W); }
+    for (let p = -1; p <= 1; p++) for (let q = -1; q <= 1; q++) { const key = (i + p) * 1000 + j + q, l = shape.squares.get(key); if (!l) continue; let W = e.walls.get(key); if (!W) { W = l.map(() => ({ id: e.id, kind: BOAT, b })); W.n = -1; e.walls.set(key, W); }
       if (W.n !== stamp) { W.n = stamp; for (let k = 0; k < l.length; k++) { const [ax, az, bx, bz, bot, top] = l[k], w = W[k], up = lift(b, (ax + bx) / 2, (az + bz) / 2); w.ax = b.x + c * ax * sx + s * az * sz; w.ay = b.y + s * ax * sx - c * az * sz; w.bx = b.x + c * bx * sx + s * bz * sz; w.by = b.y + s * bx * sx - c * bz * sz; w.top = up + top * sy; w.bot = bot < -5 ? -1e9 : up + bot * sy; } } yield* W; }
   }
 }

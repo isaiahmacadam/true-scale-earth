@@ -20,20 +20,34 @@ export function weld(pos) {
 }
 
 // Colour and surface (roughness, metal, glow, finish, see Kit.add) stand once in a list that all shapes share, for the whole city
-// has only some thousands of them. A corner keeps the number of its look and its direction together in 4 bytes: 13 bits for the
-// look and 19 for the direction, one of 723 x 723 points on an unfolded octahedron. That is finer than a byte for each axis: a glossy
-// hull shows every step in the direction as a band, so take nothing away from it.
-const WIDE = 128, MOST = 1 << 13, HALF = 361, SIDE = HALF * 2 + 1, list = new Map(), looks = new Float32Array(MOST * 8);
-let map = null;
+// has only some thousands of them. A corner keeps the number of its look and its direction together in 4 bytes, as one number: the
+// look, one of 9216, plus 9216 times the direction, one of 681 x 681 points on an unfolded octahedron. That fills the 4 bytes to
+// the last percent. It is finer than a byte for each axis: a glossy hull shows every step in the direction as a band, so take
+// nothing away from it, and the test for directions keeps its quarter of a degree.
+const WIDE = 128, MOST = 9216, MISSES = 512, HALF = 340, SIDE = HALF * 2 + 1, list = new Map(), looks = new Float32Array(MOST * 8), names = new Array(MOST), users = new Int16Array(MOST), free = [];
+let map = null, next = 0, alike = new Map();
 const LOOKS = { uLooks: { get value() { if (!map) { map = new THREE.DataTexture(looks, WIDE * 2, MOST / WIDE, THREE.RGBAFormat, THREE.FloatType); map.needsUpdate = true; } return map; } } };
-export const look = (i) => { const k = (i & MOST - 1) * 8; return { color: [...looks.subarray(k, k + 3)], kit: [...looks.subarray(k + 4, k + 8)] }; };
-export const lookCount = () => list.size;
+export const look = (i) => { const k = i * 8; return { color: [...looks.subarray(k, k + 3)], kit: [...looks.subarray(k + 4, k + 8)] }; };
+export const PLACES = MOST, lookCount = () => list.size, lookMost = () => next, lookMisses = () => alike.size;      // how many there are room for, how many are taken now, the most that were ever taken at the same time, and how many are remembered that found it full
+export const apart = (a, b) => { const n = a + b * 65536; return [n % MOST, Math.floor(n / MOST)]; };      // the two halves of a corner's number, as slimming() writes them, to its look and its direction
 
-function number(c, k) {
-  const key = [c[0], c[1], c[2]].map((v) => Math.round(Math.sqrt(Math.max(0, v)) * 255)).join() + '|' + [k[0], k[1], k[2], k[3]].map((v) => Math.round(v * 1e4)).join(); let i = list.get(key); if (i !== undefined) return i;
-  if (list.size === MOST) { let best = 1e9; for (let j = 0; j < MOST; j++) { let d = 0; for (let q = 0; q < 3; q++) d += Math.abs(looks[j * 8 + q] - c[q]); for (let q = 0; q < 4; q++) d += Math.abs(looks[j * 8 + 4 + q] - k[q]) * 2; if (d < best) { best = d; i = j; } } return i; }      // full: the one most like it
-  i = list.size; list.set(key, i); looks.set([c[0], c[1], c[2], 1, k[0], k[1], k[2], k[3]], i * 8); if (map) map.needsUpdate = true; return i;
+// The places in the list that one building has. What stands only while somebody is near borrows them (see passing in later.js): they are counted by their users and come back
+// with giveBack, or the list would fill up on a long ride. `keep`: a place for good, for everybody else. A look that found the list full has another one that stands in for it
+// (`like`), and the building stays with that one until it is left, also if there is room again before it is finished: or one wall would have two colours.
+export class Lent extends Set { constructor(keep = false) { super(); this.keep = keep; this.like = new Map(); } }
+let asked = null; export const asking = (names, lent) => { asked = names && { names, lent }; };      // for a check: `names` gets every look that somebody asks for, whether it is in the list already or not, and `lent` borrows all of them, also for those who would keep theirs
+const tone = (v) => Math.sqrt(Math.max(0, v)) * 255;
+function number(c, k, lent) {
+  const key = [c[0], c[1], c[2]].map((v) => Math.round(tone(v))).join() + '|' + [k[0], k[1], k[2], k[3]].map((v) => Math.round(v * 1e4)).join(); asked?.names.add(key); let i = lent.like.get(key) ?? list.get(key) ?? alike.get(key);
+  if (i === undefined) if (free.length || next < MOST) { i = free.pop() ?? next++; list.set(key, i); names[i] = key; users[i] = 0; looks.set([c[0], c[1], c[2], 1, k[0], k[1], k[2], k[3]], i * 8); if (map) map.needsUpdate = true; } else { i = nearest(c, k); if (alike.size >= MISSES) alike.delete(alike.keys().next().value); alike.set(key, i); }      // the oldest one goes: a list that stays full would remember every colour that ever asked
+  if (names[i] !== key) lent.like.set(key, i); if (lent.keep) users[i] = -1; else if (users[i] >= 0 && !lent.has(i)) { lent.add(i); users[i]++; } return i;
 }
+// full: the one most like it. Its finish and how far it stands out come first, for with another one it would look like something else. Asked once for each look, for it takes a while
+function nearest(c, k) {
+  const [r, g, b] = [c[0], c[1], c[2]].map(tone), out = Math.floor(k[0] / 2), fin = Math.floor(k[3]); let best = Infinity, i = 0;
+  for (let j = 0, o = 0; j < MOST; j++, o += 8) { const d = (Math.floor(looks[o + 4] / 2) === out ? 0 : 1e4) + (Math.floor(looks[o + 7]) === fin ? 0 : 1e4) + Math.abs(tone(looks[o]) - r) + Math.abs(tone(looks[o + 1]) - g) + Math.abs(tone(looks[o + 2]) - b) + 100 * (Math.abs(looks[o + 4] - k[0]) + Math.abs(looks[o + 5] - k[1]) + Math.abs(looks[o + 6] - k[2]) + Math.abs(looks[o + 7] - k[3])); if (d < best) { best = d; i = j; } } return i;
+}
+export function giveBack(lent) { let any = false; for (const i of lent) if (users[i] > 0 && !--users[i]) { list.delete(names[i]); free.push(i); any = true; } lent.clear(); lent.like.clear(); if (any) alike.clear(); }
 
 export function unfold(d) { const a = d % SIDE / HALF - 1, b = Math.floor(d / SIDE) / HALF - 1, z = 1 - Math.abs(a) - Math.abs(b), t = Math.max(-z, 0), x = a - (a < 0 ? -t : t), y = b - (b < 0 ? -t : t), l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; }
 // a direction to its number: of the four points around it, the one that is nearest. The same sums as in unfold(), without a list for each: this runs for every corner of every building
@@ -47,8 +61,9 @@ const ROUND = '#undef FLAT_SHADED\n';
 const LOOK = `${ROUND}#undef HAS_NORMAL
 #define HAS_NORMAL
 attribute vec2 look; uniform sampler2D uLooks;
-vec4 look_(int k){ int i = int(look.x) & ${MOST - 1}; return texelFetch(uLooks, ivec2((i & ${WIDE - 1}) * 2 + k, i / ${WIDE}), 0); }
-vec3 unfold(){ int d = int(look.x) >> 13 | int(look.y) << 3; vec3 n = vec3(vec2(float(d % ${SIDE}), float(d / ${SIDE})) / ${HALF}. - 1., 0.); n.z = 1. - abs(n.x) - abs(n.y); float t = max(-n.z, 0.); n.x += n.x < 0. ? t : -t; n.y += n.y < 0. ? t : -t; return normalize(n); }
+uint look_n(){ return uint(look.x) | uint(look.y) << 16; }
+vec4 look_(int k){ int i = int(look_n() % ${MOST}u); return texelFetch(uLooks, ivec2((i & ${WIDE - 1}) * 2 + k, i / ${WIDE}), 0); }
+vec3 unfold(){ int d = int(look_n() / ${MOST}u); vec3 n = vec3(vec2(float(d % ${SIDE}), float(d / ${SIDE})) / ${HALF}. - 1., 0.); n.z = 1. - abs(n.x) - abs(n.y); float t = max(-n.z, 0.); n.x += n.x < 0. ? t : -t; n.y += n.y < 0. ? t : -t; return normalize(n); }
 #define color look_(0).rgb
 #define kit look_(1)
 #define normal unfold()
@@ -57,15 +72,19 @@ export const compact = (h) => ({ ...h, vPars: LOOK + (h.vPars || ''), fPars: h.f
 
 // The next three also come with pauses, for a model that is put together while somebody rides (see bits.js): so many corners at a time
 const BIT = 8192;
-export const slim = (g) => whole(slimming(g));
-export function* slimming(g) {
+// What only borrows its places gets a shape of its own, and the one it was made from keeps its colours: a model may use that one again on the next visit, when the
+// places of this visit have long gone to somebody else.
+export const slim = (g, lent) => whole(slimming(g, lent));
+const another = (g) => { const o = new THREE.BufferGeometry(); o.attributes = { ...g.attributes }; o.index = g.index; o.groups = [...g.groups]; o.drawRange = { ...g.drawRange }; o.userData = { ...g.userData }; for (const k of ['boundingBox', 'boundingSphere']) o[k] = g[k]?.clone() ?? null; return o; };
+export function* slimming(g, lent = new Lent(true)) {
+  if (asked) ({ lent } = asked);
   const { normal: n, color: c, kit: k } = g.attributes; if (!c || !k) return g; const out = new Uint16Array(n.count * 2), N = n.array, C = c.array, K = k.array; let was = -1, i = 0, d = 0;
   const same = (a, b) => C[a * 3] === C[b * 3] && C[a * 3 + 1] === C[b * 3 + 1] && C[a * 3 + 2] === C[b * 3 + 2] && K[a * 4] === K[b * 4] && K[a * 4 + 1] === K[b * 4 + 1] && K[a * 4 + 2] === K[b * 4 + 2] && K[a * 4 + 3] === K[b * 4 + 3];
   for (let v = 0; v < n.count; v++) {
-    if (v % BIT === BIT - 1) yield; if (was < 0 || !same(v, was)) i = number(C.subarray(v * 3, v * 3 + 3), K.subarray(v * 4, v * 4 + 4)); if (was < 0 || N[v * 3] !== N[was * 3] || N[v * 3 + 1] !== N[was * 3 + 1] || N[v * 3 + 2] !== N[was * 3 + 2]) d = fold(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]);
-    was = v; out[v * 2] = i | (d & 7) << 13; out[v * 2 + 1] = d >> 3;
+    if (v % BIT === BIT - 1) yield; if (was < 0 || !same(v, was)) i = number(C.subarray(v * 3, v * 3 + 3), K.subarray(v * 4, v * 4 + 4), lent); if (was < 0 || N[v * 3] !== N[was * 3] || N[v * 3 + 1] !== N[was * 3 + 1] || N[v * 3 + 2] !== N[was * 3 + 2]) d = fold(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]);
+    was = v; const all = i + d * MOST; out[v * 2] = all & 65535; out[v * 2 + 1] = all >>> 16;
   }
-  for (const name of ['normal', 'color', 'kit']) g.deleteAttribute(name); g.setAttribute('look', new THREE.BufferAttribute(out, 2)); return g;
+  const to = lent.keep ? g : another(g); for (const name of ['normal', 'color', 'kit']) to.deleteAttribute(name); to.setAttribute('look', new THREE.BufferAttribute(out, 2)); return to;
 }
 
 // Parts are made one by one, and where they meet, or where a shape came as loose triangles, the same corner is there several times: same place, same look, same

@@ -48,7 +48,7 @@ export function edges(s, { P, D, U, W }, from, to) {
     const body = (site, sides) => { site.rod(q(0, 0), q(0, 7.75), .085, pole, sides); for (let i = 0; i < 5; i += sides > 4 ? 1 : 5) site.rod(bend[i], sides > 4 ? bend[i + 1] : bend[5], .045, pole, Math.max(3, sides - 2), true); };
     parts.push({ t, far: (F) => { body(F.s, 4); }, near: (F) => {
       body(F.s, 8); post(F, e, t, .13, o - .13, o + .13, .02, .3, shell); const h = (i, x, y) => P(t + i, e * (o - x), z + y), top = [h(-.1, 2.25, 9), h(.1, 2.25, 9), h(.16, 3.1, 9.02), h(-.16, 3.1, 9.02)], low = top.map((v) => add(v, -.1)), A = e > 0 ? top : top.toReversed(), B = e > 0 ? low : low.toReversed(); F.quad(...A, shell); F.quad(...B.toReversed(), lens); A.forEach((v, i) => { const j = (i + 1) % 4; F.quad(B[i], B[j], A[j], v, shell); });
-      if (k % 2 === 0) for (const d of [-1, 1]) { const st = BANNERS[(k / 2 + (e > 0 ? 1 : 0) + (d > 0 ? 2 : 0)) % 4], g = (x, y) => P(t + d * x, e * o, z + y); for (const r of [false, true]) { const p = [g(.12, 4.3), g(.78, 4.3), g(.78, 6), g(.12, 6)]; F.quad(...(r ? p.toReversed() : p), st); } for (const y of [4.28, 6]) F.s.rod(g(0, y), g(.8, y), .015, pole, 3, true); }
+      if (k % 2 === 0) for (const d of [-1, 1]) { const st = BANNERS[(k / 2 + (e > 0 ? 1 : 0) + (d > 0 ? 2 : 0)) % 4], g = (x, y) => P(t + d * x, e * o, z + y); F.quad(g(.12, 4.3), g(.78, 4.3), g(.78, 6), g(.12, 6), st); for (const y of [4.28, 6]) F.s.rod(g(0, y), g(.8, y), .015, pole, 3, true); }
     } });
   } });
   s.sparks(lights, { c: '#ffd9a0', size: .8, power: .9 }); for (const [st, pos] of lace.sets) s.raw(pos, st, s.lace);

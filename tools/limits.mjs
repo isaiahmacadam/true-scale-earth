@@ -21,11 +21,11 @@ export const named = (v, key = '') => typeof v === 'number' ? new Limit(v, key) 
 export const measured = (limit, value) => limit?.key ? ` [${limit.key}=${+value.toFixed(4)}]` : '';
 
 // Some room stays, or the smallest change of the map would stop the next version: 2 in 100 for faults, 10 in 100 for what is measured in MB, KB, triangles and calls, for a city that grows. 0 stays 0.
-const GROWS = /MB$|KB$|triangles|calls|pressed/i;
+const GROWS = /MB$|KB$|triangles|calls|pressed/i, TIED = /(^|\/)looks$/;      // TIED: `looks` ends 5 in 100 before the table of colours does (src/world/slim.js), however few of it are taken today
 export function tighten(limits, log) {
   const out = structuredClone(limits), seen = new Map(), lower = []; for (const [, key, v] of log.matchAll(/ \[([^\]=]+)=([\d.]+)\]/g)) seen.set(key, Math.max(+v, seen.get(key) ?? 0));      // the worst of several runs
   for (const [key, v] of seen) {
-    const path = key.split('/'), last = path.pop(), at = path.reduce((o, k) => o?.[k], out), was = at?.[last]; if (typeof was !== 'number') continue;
+    const path = key.split('/'), last = path.pop(), at = path.reduce((o, k) => o?.[k], out), was = at?.[last]; if (typeof was !== 'number' || TIED.test(key)) continue;
     const grows = GROWS.test(key), room = v * (grows ? 1.1 : 1.02), parts = grows && room < 100 ? 100 : 1, want = Math.ceil(room * parts - 1e-6) / parts; if (want < was) { at[last] = want; lower.push(`${key}: ${was} -> ${want}`); }
   }
   return { limits: out, lower };

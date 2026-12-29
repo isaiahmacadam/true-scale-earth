@@ -30,3 +30,20 @@ c = widths.measure([bike], [walk], nothing, park, lawn((57, 64)), curb); assert 
 assert abs(bike["area"].bounds[1] - 57) < .3 and abs(bike["area"].bounds[3] - 60.25) < .3 and abs(walk["area"].bounds[3] - 64) < .3 and wide({"area": bike["area"].union(walk["area"])}) > 6.6, "the two meet at the curb, without a slit"
 bike, walk = way(58.7, 1.5, "cycleway"), way(62, 1.2, "footway"); assert widths.measure([bike], [walk], nothing, park, lawn((57, 64)), np.full((N, N), 5., np.float32)) == [] and abs(bike["area"].bounds[3] - 60.35) < .3, "without a curb they meet in the middle"
 print("ok")
+
+# The echo of gravel is much closer to that of grass than the echo of asphalt.
+pale = np.where(lawn((57, 63)) == ASPHALT, 177, 195).astype(np.uint8)
+r = dict(way(60, 1.2, "path"), name="Seaside Greenway - Park", surf="gravel")
+widths.measure([], [r], nothing, park, pale)
+assert "area" in r and abs(wide(r) - 6) < .4, "a gravel greenway six metres wide"
+for name, surf, scan in [("Creek Trail", "gravel", pale), ("Creek Greenway", "dirt", pale), ("Creek Greenway", "gravel", np.maximum(pale, 193))]:
+    r = dict(way(60, 1.2, "path"), name=name, surf=surf)
+    widths.measure([], [r], nothing, park, scan)
+    assert "area" not in r
+
+# A junction hides both edges on a short continuation. The far end keeps its old width.
+start = dict(way(60, 1.2, "path"), name="Park Greenway", surf="gravel", g=LineString([(10, 60), (70, 60)]))
+end = dict(start, g=LineString([(70, 60), (100, 60)]))
+pale[:, 140:] = 177
+widths.measure([], [end, start], nothing, park, pale)
+assert end["area"].contains(Point(71, 62)) and not end["area"].contains(Point(97, 62))

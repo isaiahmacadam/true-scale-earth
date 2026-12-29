@@ -80,14 +80,25 @@ class Shape {
 }
 
 // The slabs from joint `from` to joint `to` of one run, and the wall below them. The water is on the right of the run
-export function wallShape(run, from, to, along) {
+export function wallShape(run, from, to, along, terrain) {
   const s = new Shape(run[from][0], run[from][1]), N = run.length, side = (i) => { const a = run[Math.max(0, i - 1)], b = run[Math.min(N - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; };
   for (let j = from; j < to; j++) {
     const a = run[j], b = run[j + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], na = side(j), nb = side(j + 1), own = rnd(j * 3.1 + a[0]), u0 = along[j], u1 = along[j + 1], path = (a[2] + b[2]) / 2 + KERB, top = a[4] + KERB + TALL + (own - .5) * .02, foot = Math.min(a[2], b[2]) + KERB - .08, under = Math.min(path, top - .26), w0 = IN + (rnd(j + a[1]) - .5) * .02, w1 = OUT + (rnd(j * 2.3 + a[1]) - .5) * .025;
-    const at = (e, o, z) => { const p = e ? b : a, n = e ? nb : na, g = e ? -GAP : GAP; return [p[0] + n[0] * o + t[0] * g, p[1] + n[1] * o + t[1] * g, z]; }, rows = [[-w0, foot], [-w0, top - ROUND], [-w0 + ROUND, top], [w1 - ROUND, top], [w1, top - ROUND], [w1, under], [FACE - .04, under]];
+    // A lawn or bare ground has no kerb lift. Carry the inside of the slab down that much
+    // further unless there are already blocks below it.
+    let base = foot - KERB;
+    const deep = (e, p, n, z) => { const o = FACE + (under - z) * LEAN; return [p[0] + n[0] * o, p[1] + n[1] * o, z]; }, za = Math.min(a[3], under) - .5, zb = Math.min(b[3], under) - .5; s.quad([deep(0, a, na, za), deep(1, b, nb, zb), deep(1, b, nb, under + .03), deep(0, a, na, under + .03)], [u0, u1, u1, u0], 1, own, path);
+    // Where a lower path runs behind the cap its underside is exposed. Carry the inner face down to the same footing as the blocks outside.
+    if (terrain) {
+      const x = a[0] - na[0] * IN, y = a[1] - na[1] * IN, u = b[0] - nb[0] * IN, v = b[1] - nb[1] * IN;
+      for (let k = 0; k <= 4; k++) if (terrain.level(x + (u - x) * k / 4, y + (v - y) * k / 4) + KERB < foot) {
+        s.quad([[u, v, zb], [x, y, za], [x, y, foot], [u, v, foot]], [u1, u0, u0, u1], 1, own, path);
+        base = foot; break;
+      }
+    }
+    const at = (e, o, z) => { const p = e ? b : a, n = e ? nb : na, g = e ? -GAP : GAP; return [p[0] + n[0] * o + t[0] * g, p[1] + n[1] * o + t[1] * g, z]; }, rows = [[-w0, base], [-w0, top - ROUND], [-w0 + ROUND, top], [w1 - ROUND, top], [w1, top - ROUND], [w1, under], [FACE - .04, under]];
     for (let k = 0; k + 1 < rows.length; k++) s.quad([at(1, ...rows[k]), at(0, ...rows[k]), at(0, ...rows[k + 1]), at(1, ...rows[k + 1])], [u1, u0, u0, u1], 0, own, path);
     for (const e of [0, 1]) { const p = rows.slice(0, 6).map((r) => at(e, ...r)), u = e ? u1 : u0; for (let k = 1; k + 1 < p.length; k++) { const q = [p[0], p[k], p[k + 1], p[k + 1]]; s.quad(e ? q : q.reverse(), [u, u, u, u], 0, own, path); } }
-    const deep = (e, p, n, z) => { const o = FACE + (under - z) * LEAN; return [p[0] + n[0] * o, p[1] + n[1] * o, z]; }, za = Math.min(a[3], under) - .5, zb = Math.min(b[3], under) - .5; s.quad([deep(0, a, na, za), deep(1, b, nb, zb), deep(1, b, nb, under + .03), deep(0, a, na, under + .03)], [u0, u1, u1, u0], 1, own, path);
     for (const [q, p, n, z, u] of [[j === 0, a, na, za, u0], [j + 2 === N, b, nb, zb, u1]]) if (q) { const i = [p[0] - n[0] * IN, p[1] - n[1] * IN], l = [[...i, z], deep(0, p, n, z), deep(0, p, n, under + .03), [...i, under + .03]], v = u + 1.2; s.quad(p === a ? l.reverse() : l, p === a ? [u, v, v, u].reverse() : [u, v, v, u], 1, own, path); }      // the ends of a run
   }
   return s.build();
@@ -101,10 +112,10 @@ export function lineShape(run, kind, from, to, along) {
 }
 
 export class Seawall {
-  constructor(scene, d, { city } = {}) {
+  constructor(scene, d, { city, terrain } = {}) {
     this.scene = scene; this.mat = seawallMaterial(); this.pieces = []; this.at = [1e9, 1e9]; const far = (run) => { const s = [0]; for (let i = 1; i < run.length; i++) s.push(s[i - 1] + Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1])); return s; };
     const { walls, lines } = runsOf(d);
-    const add = (run, make) => { const s = far(run); for (let a = 0; a + 1 < run.length; a += PIECE) { const b = Math.min(run.length - 1, a + PIECE), p = run.slice(a, b + 1), x = p.reduce((v, q) => v + q[0], 0) / p.length, y = p.reduce((v, q) => v + q[1], 0) / p.length; this.pieces.push({ x, y, r: Math.max(...p.map((q) => Math.hypot(q[0] - x, q[1] - y))), make: () => make(run, a, b, s), mesh: null, from: [p[0][0], p[0][1]] }); } };
+    const add = (run, make) => { const s = far(run); for (let a = 0; a + 1 < run.length; a += PIECE) { const b = Math.min(run.length - 1, a + PIECE), p = run.slice(a, b + 1), x = p.reduce((v, q) => v + q[0], 0) / p.length, y = p.reduce((v, q) => v + q[1], 0) / p.length; this.pieces.push({ x, y, r: Math.max(...p.map((q) => Math.hypot(q[0] - x, q[1] - y))), make: () => make(run, a, b, s, terrain), mesh: null, from: [p[0][0], p[0][1]] }); } };
     for (const w of walls) add(w, wallShape); for (const l of lines) add(l.points, (run, a, b, s) => lineShape(run, l.kind, a, b, s));
     // low enough to jump, too high to ride over: like the railings
     this.city = city; city?.addWalls(stops(walls), 'seawall', 2);

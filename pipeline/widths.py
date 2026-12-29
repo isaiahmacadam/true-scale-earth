@@ -43,17 +43,17 @@ def across(raster, c, side):
     return np.where((j >= 0) & (j < raster.shape[0]) & (i >= 0) & (i < raster.shape[1]), raster[np.clip(j, 0, raster.shape[0] - 1), np.clip(i, 0, raster.shape[1] - 1)], 0).astype(np.float32)
 
 
-def steady(s):
+def steady(s, span=SPAN):
     """Each look across together with its neighbours along the path. NaN where fewer than half of them know anything."""
-    p = SPAN // 2; q = np.pad(s, ((p, p), (0, 0)), constant_values=np.nan); q = np.stack([q[k:k + len(s)] for k in range(SPAN)])
+    p = span // 2; q = np.pad(s, ((p, p), (0, 0)), constant_values=np.nan); q = np.stack([q[k:k + len(s)] for k in range(span)])
     with warnings.catch_warnings(): warnings.simplefilter("ignore", RuntimeWarning); m = np.nanmedian(q, 0)
     return np.where(np.isfinite(q).sum(0) > p, m, np.nan)
 
 
-def edge(ray, own, other):
+def edge(ray, own, other, contrast=GREEN):
     """How far the paving reaches along each row of `ray`, which begins at the path's line. own: the echo of the path itself. other: how far
     away another way lies that runs along with this one, inf for none: paved all the way there, the two share what lies between. NaN: nobody knows."""
-    n, m = ray.shape; k = np.arange(n); known = np.isfinite(ray); lawn = np.where(known, ray, 0) > np.maximum(GREEN * own, BRIGHT)[:, None]
+    n, m = ray.shape; k = np.arange(n); known = np.isfinite(ray); lawn = np.where(known, ray, 0) > np.maximum(contrast * own, BRIGHT)[:, None]
     run = np.lib.stride_tricks.sliding_window_view(np.pad(lawn, ((0, 0), (0, LAWN - 1))), LAWN, 1).all(2); b = run.argmax(1); seen = run.any(1) & (np.cumprod(known, 1).sum(1) > b)
     first = np.minimum(b + 2, m - 1); half = (own + ray[k, first]) / 2; over = np.where(known, ray, 0) > half[:, None]; e = np.maximum(over.argmax(1), 1); lo, hi = ray[k, e - 1], ray[k, e]
     out = np.where(seen & over.any(1), (e - 1 + np.clip((half - lo) / np.maximum(hi - lo, 1e-3), 0, 1)) * ACROSS, np.nan)
@@ -94,6 +94,10 @@ def runs(ok, least):
     e = np.flatnonzero(np.diff(np.pad(ok.astype(int), 1))); return [(p, q) for p, q in zip(e[::2], e[1::2]) if q - p >= least]
 
 
+def greenway(name, surface):
+    return surface in ("gravel", "fine_gravel", "compacted") and "greenway" in (name or "").lower().split()
+
+
 def measure(bikes, paths, roads, green, shine=None, raw=None):
     """Gives each row of `bikes` and `paths` whose edges the scan shows its `area`. roads: the roadways, across which no path is measured. green: the parks, lawns and woods. Elsewhere the bright strip beside a path is as often concrete. -> lines of the curbs between a walk and a bike path"""
     if shine is None:
@@ -103,7 +107,10 @@ def measure(bikes, paths, roads, green, shine=None, raw=None):
     rows = [r for r in [*bikes, *paths] if r["cls"] != "pedestrian" and r["g"].geom_type == "LineString" and r["g"].length > 8]; tree = STRtree([r["g"] for r in rows]); shapely.prepare(roads); green = green.buffer(VERGE, quad_segs=2); shapely.prepare(green); rides = [j for j, r in enumerate(rows) if r["cls"] == "cycleway"]; curbs, wide, metres, seen_ = [], [], 0, 0
     for me, r in enumerate(rows):
         g = r["g"]; n = max(int(g.length / EACH), 2); c = shapely.get_coordinates(shapely.line_interpolate_point(g, np.linspace(0, g.length, n + 1))); along, side = frame(c); s = across(shine, c, side); s[s == 0] = np.nan; metres += g.length
-        s = steady(s); mid = s.shape[1] // 2
+        # Gravel gives nearly as much back as the lawn. Require a longer run of that weaker contrast
+        # and both edges together before using it in place of a missing width.
+        gravel = greenway(r.get("name"), r.get("surf"))
+        s = steady(s, 31 if gravel else SPAN); mid = s.shape[1] // 2
         with warnings.catch_warnings(): warnings.simplefilter("ignore", RuntimeWarning); own = np.nanmedian(s[:, mid - 2:mid + 3], 1)
         own = np.where(own >= PAVED, own, 1e9); other, lies = np.full((n + 1, 2), np.inf), np.full((n + 1, 2), -1); cut = np.zeros((n + 1, 2), bool); park = shapely.intersects_xy(green, c)
         for j in tree.query(g, "dwithin", REACH):
@@ -114,8 +121,9 @@ def measure(bikes, paths, roads, green, shine=None, raw=None):
                 nearer = beside & (lean * sign > 0) & (far < other[:, k]); other[nearer, k] = far[nearer]; lies[nearer, k] = j; cut[:, k] |= (far < 3) & ~beside & (bend >= ALONG)      # a junction: what looks like an edge there belongs to somebody else
         e = np.full((n + 1, 2), np.nan); shared = np.zeros((n + 1, 2), bool)
         for k, step in ((0, 1), (1, -1)):
-            v, m = edge(s[:, mid::step], own, other[:, k]); v[cut[:, k] | ~park] = np.nan; end = c + side * (np.nan_to_num(v) * (1 if k == 0 else -1))[:, None]; v[shapely.intersects(roads, shapely.linestrings(np.stack([c, end + (end == c) * 1e-3], 1)))] = np.nan; e[:, k] = sure(v); shared[:, k] = m & np.isfinite(e[:, k])
+            v, m = edge(s[:, mid::step], own, other[:, k], 1.07 if gravel else GREEN); v[cut[:, k] | ~park] = np.nan; end = c + side * (np.nan_to_num(v) * (1 if k == 0 else -1))[:, None]; v[shapely.intersects(roads, shapely.linestrings(np.stack([c, end + (end == c) * 1e-3], 1)))] = np.nan; e[:, k] = sure(v); shared[:, k] = m & np.isfinite(e[:, k])
         lone = ~shared & (e > ONE) & ~np.isfinite(e[:, ::-1]); yard = ~shared.any(1) & (e.sum(1) > BOTH); e[lone | yard[:, None]] = np.nan
+        if gravel: e[~shared.any(1) & ~np.isfinite(e).all(1)] = np.nan
         ridden = r["cls"] == "cycleway"; walks = [j for j, q in enumerate(rows) if q["cls"] != "cycleway"] if ridden and raw is not None else []
         for k, sign in ((0, 1), (1, -1)):
             if not ridden: on = shared[:, k] & np.isin(lies[:, k], rides); e[on, k] = np.maximum(other[on, k] - .3, NARROW); continue      # the walk goes on below the bike path, which lies on top: so no slit stays between them
@@ -130,5 +138,21 @@ def measure(bikes, paths, roads, green, shine=None, raw=None):
                 v = ndi.gaussian_filter1d(ndi.median_filter(np.interp(np.arange(q - p), np.flatnonzero(f), at[p:q][f]), 9, mode="nearest"), 3, mode="nearest"); e[p:q, k] = v * sign; curbs.append(shapely.LineString(c[p:q] + side[p:q] * v[:, None]).simplify(.05))
         ok = np.isfinite(e); seen_ += float(ok.mean()) * g.length
         if not ok.any(): continue
-        left, right = eased(e[:, 0], r["w"]), eased(e[:, 1], r["w"]); r["area"] = ribbon(c, side, left, right); r["half"] = float(max(left.max(), right.max())); wide.append((left + right)[ok.all(1)]); r["wide"] = [round(float(np.median(v[o])), 2) if o.any() else None for v, o in zip(e.T, ok.T)]
+        usual = np.median(e[ok.all(1)]) if gravel and ok.all(1).mean() > .3 else r["w"]
+        left, right = eased(e[:, 0], usual), eased(e[:, 1], usual); r["area"] = ribbon(c, side, left, right); r["half"] = float(max(left.max(), right.max())); wide.append((left + right)[ok.all(1)]); r["wide"] = [round(float(np.median(v[o])), 2) if o.any() else None for v, o in zip(e.T, ok.T)]
+    # A junction may hide the edges on the next piece of the same greenway. Carry the last
+    # width through the join, then return to the ordinary estimate in the absence of a signal.
+    gravel = [r for r in rows if greenway(r.get("name"), r.get("surf"))]
+    seen = [r for r in gravel if "area" in r]
+    for r in gravel:
+        if "area" in r: continue
+        g = r["g"]; t = np.linspace(0, g.length, int(g.length) + 1); c = shapely.get_coordinates(shapely.line_interpolate_point(g, t)); side = frame(c)[1]
+        w = np.full(len(t), float(r["w"]))
+        for k in (0, -1):
+            for q in seen:
+                if q["name"] != r["name"] or min(np.linalg.norm(c[k] - p) for p in (q["g"].coords[0], q["g"].coords[-1])) > .25: continue
+                if None in q["wide"]: continue
+                h = min(sum(q["wide"]) / 2, BOTH / 2)
+                w = np.maximum(w, r["w"] + (h - r["w"]) * np.clip(1 - abs(t - t[k]) / EASE, 0, 1))
+        if w.max() > r["w"]: r["area"] = ribbon(c, side, w, w); r["half"] = float(w.max())
     wide = np.concatenate([[0.] if not sum(map(len, wide)) else [], *wide]); print(f"paths: {metres / 1000:.0f} km, edges seen on {seen_ / max(metres, 1):.0%}. Where both are seen the width is", np.percentile(wide, (5, 25, 50, 75, 95)).round(1), f"m. Curbs between a walk and a bike path: {len(curbs)}, {sum(l.length for l in curbs):.0f} m", flush=True); return curbs

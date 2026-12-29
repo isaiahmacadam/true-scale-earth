@@ -1,7 +1,7 @@
 {
   "for": "atlas",
   "by": "Microsoft Rocketbox",
-  "made": "Source diffuse maps repacked and recoloured in Node and ImageMagick. The head is that of Business_Female_01",
+  "made": "Source diffuse maps repacked and recoloured in Node and ImageMagick. The head is that of Business_Female_01. Its dark hair mended by tools/people/harbour/retouch.mjs",
   "source": "https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Professions/Sports_Female_01",
   "looked": "2026-12-25",
   "licence": "MIT",

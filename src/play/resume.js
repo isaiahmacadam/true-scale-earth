@@ -2,6 +2,7 @@
 // Carrying on where you were. The whole state is written down every second, so a reload, a crash or a new version of the game puts
 // you back in the same vehicle at the same place, in the air as well. Whatever comes back is checked first: nobody starts in the
 // water, inside a building or under the ground. If the place is no good, it becomes the last good spot, or the nearest street.
+import { fits, trunks } from './trunks.js';
 import { VEHICLES } from './vehicles.js';
 
 const KEEP = 2 * 3600e3;                               // ms, after this long a visit starts afresh
@@ -14,15 +15,15 @@ export function capture(r, garage, more = {}) {
   if (!real(r.x, r.y, r.z, r.a, r.v)) return null; const fly = !r.walk && !!r.spec.move, m = r.moored;
   return { when: Date.now(), kind: garage.now, land: garage.land, x: r.x, y: r.y, z: r.z, a: r.a, v: r.v, up: fly && !!r.fl?.up, gas: r.fl?.gas, ground: fly && !!(r.fl?.ground || (r.fl?.body && !r.fl.up)), good: r.good || null, tail: r.tail ? [r.tail.x, r.tail.y] : null, moored: m ? { x: m.x, y: m.y, a: m.a, ...(m.ground && { z: m.z, ground: true }) } : null, left: others(r), ...more };
 }
-// what else was left somewhere, apart from the seaplane
-const others = (r) => Object.fromEntries(Object.entries(r.stalls).filter(([k, q]) => k !== 'seaplane' && q.left).map(([k, q]) => [k, q.left]));
+// what else was left somewhere, apart from the seaplane. What stands on a boat goes back to its own place, because the boat will be elsewhere
+const others = (r) => Object.fromEntries(Object.entries(r.stalls).filter(([k, q]) => k !== 'seaplane' && q.left && !q.left.carry).map(([k, q]) => [k, q.left]));
 // the newest of the notes that is still usable
 export function latest(notes, now = Date.now()) { return notes.filter((s) => s && real(s.x, s.y, s.z, s.a, s.v, s.when) && now - s.when < KEEP && now - s.when > -60e3).sort((a, b) => b.when - a.when)[0] || null; }
 
 // Is this a place to stand, for someone at height z? `room`: how far the ground has to go on around them
 export function stands(r, x, y, z, room = .7) {
-  const e = r.sky.e; if (!real(x, y, z) || x < e[0] + EDGE || x > e[2] - EDGE || y < e[1] + EDGE || y > e[3] - EDGE) return false; const at = (u, v) => r.t.surface(x + u, y + v, z + .6), g = at(0, 0), lake = r.sky.lake(x, y); if ([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [.71, .71], [.71, -.71], [-.71, .71], [-.71, -.71]].some(([p, q]) => { const h = at(p * room, q * room); return h < r.sky.sea + DRY || Math.abs(h - g) > 1.2; }) || (lake !== null && g < lake - .1)) return false;
-  return !within(r.city, x, y, Math.max(z, g));
+  const e = r.sky.e; if (!real(x, y, z) || x < e[0] + EDGE || x > e[2] - EDGE || y < e[1] + EDGE || y > e[3] - EDGE) return false; const at = (u, v) => r.t.surface(x + u, y + v, z + .6), g = at(0, 0), lake = r.sky.pond?.(x, y, z); if ([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [.71, .71], [.71, -.71], [-.71, .71], [-.71, -.71]].some(([p, q]) => { const h = at(p * room, q * room); return h < r.sky.sea + DRY || Math.abs(h - g) > 1.2; }) || lake != null) return false;
+  return !within(r.city, x, y, Math.max(z, g)) && !r.city.atWall?.(x, y, Math.max(z, g)) && fits(trunks({ city: r.city }, x, y), x, y, g, r.walk ? .34 : .36);
 }
 // inside the outline of a city building and below its roof; the hand-made landmarks have real rooms and don't count
 export function within(city, x, y, z) {

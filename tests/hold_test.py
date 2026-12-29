@@ -1,10 +1,10 @@
 # True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """A street beside a wall is drawn level up to its edge, though the land has only one height every 4 m. Run: python tests/hold_test.py"""
-import os, sys
+import json, os, sys
 from pathlib import Path
 os.environ.setdefault("CITY", "vancouver"); sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
 import numpy as np
-import hold
+import above_sea, common, hold
 
 N = 160; Y, X = np.mgrid[:N, :N] + .5; none = np.zeros((N, N), bool); no_deck = np.full((N, N), np.nan, np.float32)
 
@@ -16,6 +16,25 @@ def drawn(q):
 
 
 def sag(q, ground, way): return float(np.abs(drawn(q) - ground)[way].max())
+
+
+# Same curved ground as Land.grid in paving.test.js. The middle mixes all nine samples.
+curve = json.loads(Path(__file__).with_name("ground-curve.json").read_text())
+x, y, want = np.array(curve["samples"]).T
+assert np.array_equal(above_sea.level(np.array(curve["cm"]), x, y), want)
+assert np.array_equal(common.drawn(0, 1, heights=np.array(curve["cm"]))[y.astype(int), x.astype(int)], want)
+
+# The saddle in tests/paving.test.js. The slope out to each edge changes with the other coordinate.
+y, x = np.mgrid[-14:16:4, -14:16:4]; cm = 2000 + x * y
+y, x = np.mgrid[:32, :32] + .5; want = 2000 + (x - 16) * (y - 16)
+assert np.array_equal(drawn(cm), want)
+assert np.array_equal(common.drawn(heights=cm), want)
+assert np.array_equal(above_sea.level(cm, x, y), want)
+y, x = np.mgrid[:33, :33]
+assert np.array_equal(common.drawn(0, 1, heights=cm), 2000 + (x - 16) * (y - 16))
+# The middle stays quadratic. Beyond the map the slope stops at the boundary.
+q = np.broadcast_to([0, 8, 0], (3, 3))
+assert np.array_equal(above_sea.level(q, [-1, 0, 2, 4, 6, 8, 10, 12, 13], 6), [-4, -4, 0, 4, 6, 4, 0, -4, -4])
 
 
 coarse = lambda g: g.reshape(N // 4, 4, N // 4, 4).mean(axis=(1, 3)).astype(np.float32); rim = lambda m: m & (X > 30) & (X < 130)

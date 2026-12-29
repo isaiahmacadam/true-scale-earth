@@ -11,8 +11,9 @@ import { visited } from '../../../src/world/later.js';
 export const at = { x: 930, y: -1385, radius: 75 };
 
 const metal = { c: '#d3d6d5', r: .42, m: .35 }, white = { c: '#dcdad2', r: .8, finish: FINISH.concrete }, zinc = { c: '#a9adad', r: .38, m: .7 }, timber = { c: '#40372e', r: .95, finish: FINISH.boards };
-const CHAIRS = [[893.2, -1366.3, 1.2, 1], [895.1, -1367, 2.2, 0], [908.4, -1366.8, 1.5, 0], [910, -1367.3, .7, 1], [926.3, -1367.4, 1.9, 0], [940.2, -1367.7, 1, 1], [942, -1367.4, 2.3, 0], [958.6, -1381.4, .2, 0], [959.4, -1383.2, -.5, 1], [958.7, -1408.6, .4, 0], [959.2, -1410.4, -.3, 0]];      // place, heading, with arm rests
-const CLEATS = [[960.6, -1360.9, .1], [887.3, -1362.4, 0], [959.4, -1419.2, 1.57]];
+// Keep the estimated seats beside the path, between the centre of the walk and its water rail.
+const CHAIRS = [[893.2, -1365.6, 1.2, 1], [895.1, -1365.9, 2.2, 0], [908.4, -1365.9, 1.5, 0], [910, -1366.1, .7, 1], [926.3, -1366.2, 1.9, 0], [940.2, -1366.5, 1, 1], [942, -1366.6, 2.3, 0], [960.8, -1381.4, .2, 0], [961, -1383.2, -.5, 1], [960.5, -1408.6, .4, 0], [960.8, -1410.4, -.3, 0]];      // place, heading, with arm rests
+const CLEATS = [[960.6, -1360.9, .1], [887.3, -1362.4, 0], [960.65, -1419.2, 1.57]];
 const LOUNGER = [958.9, -1363.2];
 
 const floor = (s, x, y) => s.height([x, y]);
@@ -49,10 +50,25 @@ function cleat(s, [x, y, a]) {
 const beam = { c: '#4b443b', r: .95, finish: FINISH.boards }, shade = { c: '#191c1b', r: 1 }, cap = { c: '#8b8a84', r: .9, finish: FINISH.concrete }, slime = { c: '#2b2e22', r: .8 };
 function apron(s, a, b) {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]), [dx, dy] = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], at = (t, out) => [a[0] + dx * t - dy * out, a[1] + dy * t + dx * out], n = Math.round(l / 3.1), top = (t) => floor(s, ...at(t, -1.6)) - .03;
+  const gap = (i) => { const [x, y] = at(l * i / n + 1.2, .3); return Math.abs(y + 1393.7) < 2.4 && x > 960; };
   for (let i = 0; i < n; i++) {
-    const [t, u] = [i, i + 1].map((k) => l * k / n), z = [top(t), top(u)], p = (k, out, h) => [...at(k ? u : t, out), h], m = at(t + 1.2, .3), crossing = Math.abs(m[1] + 1393.7) < 2.4 && m[0] > 960;
-    s.panel(p(1, .05, -2.4), p(0, .05, -2.4), p(0, .05, z[0] - .1), p(1, .05, z[1] - .1), shade); if (crossing) continue;
-    s.panel(p(1, .5, z[1] - .42), p(0, .5, z[0] - .42), p(0, .5, z[0]), p(1, .5, z[1]), beam).panel(p(0, 0, z[0]), p(1, 0, z[1]), p(1, .5, z[1]), p(0, .5, z[0]), beam).panel(p(1, 0, z[1] - .42), p(0, 0, z[0] - .42), p(0, .5, z[0] - .42), p(1, .5, z[1] - .42), shade);
+    const [t, u] = [i, i + 1].map((k) => l * k / n), z = [top(t), top(u)], p = (k, out, h) => [...at(k ? u : t, out), h], crossing = gap(i);
+    // A timber facing with a back under the walk. The beam closes its
+    // upper edge except at the crossing, where the facing ends lower.
+    const rear = -.12, width = crossing ? .05 : .5, lid = (k) => z[k] - (crossing ? .1 : 0), lip = (k) => z[k] - (crossing ? .1 : .42);
+    s.panel(p(0, rear, -2.4), p(1, rear, -2.4), p(1, rear, lid(1)), p(0, rear, lid(0)), shade);
+    s.panel(p(1, .05, -2.4), p(0, .05, -2.4), p(0, .05, lip(0)), p(1, .05, lip(1)), shade);
+    s.panel(p(0, rear, lid(0)), p(1, rear, lid(1)), p(1, width, lid(1)), p(0, width, lid(0)), crossing ? shade : beam);
+    for (const k of [0, 1]) {
+      const end = k ? i === n - 1 : !i, [a, b] = k ? [rear, .05] : [.05, rear];
+      if (end) s.panel(p(k, a, -2.4), p(k, b, -2.4), p(k, b, lip(k)), p(k, a, lip(k)), shade);
+      if (!crossing && (end || gap(i + (k ? 1 : -1)))) {
+        const [a, b] = k ? [end ? rear : .05, .5] : [.5, end ? rear : .05];
+        s.panel(p(k, a, lip(k)), p(k, b, lip(k)), p(k, b, z[k]), p(k, a, z[k]), beam);
+      }
+    }
+    if (crossing) continue;
+    s.panel(p(1, .5, lip(1)), p(0, .5, lip(0)), p(0, .5, z[0]), p(1, .5, z[1]), beam).panel(p(1, .05, lip(1)), p(0, .05, lip(0)), p(0, .5, lip(0)), p(1, .5, lip(1)), shade);
     const f = at(t + 1.2, .3), lean = Math.sin(i * 7.3) * .04; s.rod([f[0], f[1], -2.4], [f[0] + lean, f[1], 1.1], .17, slime, 8).rod([f[0] + lean, f[1], 1.1], [f[0] + lean, f[1], z[0] - .75], .17, timber, 8).rod([f[0] + lean, f[1], z[0] - .75], [f[0] + lean, f[1], z[0] - .4], .2, cap, 8);
   }
 }

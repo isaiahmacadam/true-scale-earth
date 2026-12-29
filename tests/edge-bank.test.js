@@ -1,6 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { edgeBank } from '../src/world/edge-bank.js';
 
@@ -16,6 +17,28 @@ function rim(height, scale = 1) {
 }
 const sample = () => edgeBank(city, { ground }, rim((x) => x === -50 ? 27 : 23, .25), rim((x) => 4 + x / 50), [-200, 20, 200, 100]);
 const sees = (m, x, y, z, dx, dy) => new THREE.Raycaster(new THREE.Vector3(x, z, -y), new THREE.Vector3(dx, 0, -dy), 0, 2).intersectObject(m).length > 0;
+
+test('the start adds the bank after the streets, including the entire dry edge on phones without the harbour', async () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  const call = main.match(/^  room\.then\(.*?import\('\.\/world\/edge-bank\.js'\)[^]*?^  \}\)\.catch\(.*$/m)?.[0];
+  assert.ok(call, 'the start must load the edge bank');
+  const load = new Function('room, spare, man, terrain, early, fs, own, renderer, camera, scene, edgeBank',
+    'return ' + call.replace("import('./world/edge-bank.js')", 'Promise.resolve({ edgeBank })'));
+  for (const spare of [0, 1, 2]) {
+    const scene = new THREE.Scene(), compiled = [], requests = [];
+    const own = (file) => async () => { requests.push(file); return { default: { area: [-200, 20, 200, 100] } }; };
+    const renderer = { compileAsync: async (m) => { compiled.push(m); } };
+    const { promise, resolve } = Promise.withResolvers();
+    const ready = load(promise, spare, city, { ground }, rim(() => 23), { land: rim(() => city.seaLevel) }, own, renderer, {}, scene, edgeBank);
+    await Promise.resolve(); assert.equal(scene.children.length, 0); assert.equal(requests.length, 0);
+    resolve(); await ready;
+    assert.equal(scene.children.length, 1); const [bank] = scene.children;
+    assert.deepEqual(compiled, [bank]);
+    assert.ok(sees(bank, 0, -51, 12, 0, 1));
+    assert.equal(sees(bank, 0, 51, 12, 0, -1), !!spare);
+    assert.deepEqual(requests, spare ? [] : ['across.json']);
+  }
+});
 
 test('a view under the city is closed on every dry stretch, up to the higher of the ground and its stand-in', () => {
   const m = sample();
@@ -56,6 +79,12 @@ test('even a house right beside the map keeps its outer wall in front of the ban
   const hits = new THREE.Raycaster(eye, new THREE.Vector3(0, 0, -1)).intersectObjects([bank, house]);
   assert.equal(hits[0].object, house);
   assert.equal(hits.at(-1).object, bank);
+  // The outside wall of a house centred in the city can end exactly on the cut.
+  house.position.z = 48; house.updateMatrixWorld();
+  const flush = new THREE.Raycaster(eye, new THREE.Vector3(0, 0, -1)).intersectObjects([bank, house]);
+  assert.ok(flush.some((p) => p.object === bank) && flush.some((p) => p.object === house));
+  assert.equal(flush[0].distance, flush.at(-1).distance);
+  assert.ok(bank.material.polygonOffset && bank.material.polygonOffsetUnits > 0);
 });
 
 test('the bank is one vertical mesh without shadows, with no change to either map or to flight heights', () => {
@@ -64,6 +93,12 @@ test('the bank is one vertical mesh without shadows, with no change to either ma
   assert.deepEqual(outside.geometry.attributes.position.array, before);
   assert.ok(m.isMesh && !m.castShadow && !m.receiveShadow && !m.children.length);
   assert.equal(m.geometry.groups.length, 0); assert.ok(!Array.isArray(m.material));
+  assert.ok(!m.matrixAutoUpdate && !m.matrixWorldNeedsUpdate);
+  const bounds = m.geometry.boundingSphere;
+  assert.ok(bounds && Number.isFinite(bounds.radius));
   const p = m.geometry.attributes.position;
-  for (let i = 0; i < p.count; i++) assert.ok(Math.abs(p.getX(i)) === 100 || Math.abs(p.getZ(i)) === 50);
+  for (let i = 0; i < p.count; i++) {
+    assert.ok(Math.abs(p.getX(i)) === 100 || Math.abs(p.getZ(i)) === 50);
+    assert.ok(bounds.distanceToPoint(new THREE.Vector3().fromBufferAttribute(p, i)) < 1e-6);
+  }
 });

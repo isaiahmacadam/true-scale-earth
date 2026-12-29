@@ -1,5 +1,5 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { COMING, HIGH, Shore, SHORE, SURF } from '../src/world/shore.js'; import { Rafts, beachAt, rise } from '../src/world/heave.js'; import { sea } from '../src/world/swell.js'; import { COMMON } from '../src/core/shared.js'; import { breaking } from '../src/world/spray.js'; import { beaches } from '../src/world/beach.js'; import { parse } from '../src/city/format.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { COMING, HIGH, Shore, SHORE, SURF } from '../src/world/shore.js'; import { Rafts, beachAt, rise } from '../src/world/heave.js'; import { sea } from '../src/world/swell.js'; import { COMMON } from '../src/core/shared.js'; import { breaking } from '../src/world/spray.js'; import { Beach, beaches } from '../src/world/beach.js'; import { parse } from '../src/city/format.js';
 const data = new URL('../public/data/vancouver/', import.meta.url), read = (n) => { const b = gunzipSync(readFileSync(new URL(n, data))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 // a map of five by three cells, the shore in the middle column, the numbers along a row stored as differences like in the file
 const row = (...v) => v.map((a, i) => a - (v[i - 1] ?? 0) & 255), all = (r) => new Uint8Array([...r, ...r, ...r]);
@@ -37,11 +37,35 @@ test('a strip of grass along a street stays grass, however small it is', { skip:
   const { w, h, cell, x, y, px } = beaches(read('beaches.bin'), () => 1), to = (v, n) => Math.min(n - 1, Math.max(0, Math.round(v / cell)));      // past the edge of the map its last dots go on, as on the graphics card
   for (const [name, [a, b]] of Object.entries(LAWNS)) { const v = px[(to(b - y, h) * w + to(a - x, w)) * 4 + 3] / 255 * 16 - 8; assert.ok(v < -5, `${name}: sand ${v.toFixed(1)} m into the grass`); }
 });
+// How far along a line the nearest place to a point is
+const along = ([x, y], l) => { let best = 1e9, d = 0, m = 0; l.slice(1).forEach(([c, e], i) => { const [a, b] = l[i], w = Math.hypot(c - a, e - b), t = Math.min(1, Math.max(0, ((x - a) * (c - a) + (y - b) * (e - b)) / (w * w || 1))), far = Math.hypot(x - a - (c - a) * t, y - b - (e - b) * t); if (far < best - 1e-9) { best = far; d = m + w * t; } m += w; }); return d; };
+// The low walls of a map, and what is wrong with them: every one has to stand on its own line, from end to end, and none beside it or twice
+const runs = (at) => { const out = [[]]; for (let i = 0; i + 1 < at.length; i += 2) if (at[i] === -32768) out.push([]); else out.at(-1).push([at[i] / 5, at[i + 1] / 5]); return out.filter((l) => l.length); };
+const length = (l) => l.slice(1).reduce((n, [x, y], i) => n + Math.hypot(x - l[i][0], y - l[i][1]), 0), away = ([x, y], l) => Math.min(...l.slice(1).map(([c, d], i) => { const [a, b] = l[i], t = Math.min(1, Math.max(0, ((x - a) * (c - a) + (y - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2 || 1))); return Math.hypot(x - a - (c - a) * t, y - b - (d - b) * t); }));
+function off(at, lines, near = .16) {
+  const got = runs(at), out = got.length === lines.length ? [] : [`${got.length} walls, ${lines.length} on the map`];
+  const sum = (a) => a.reduce((n, l) => n + length(l), 0); if (Math.abs(sum(got) - sum(lines)) > 4) out.push(`${sum(got).toFixed(1)} m in all, ${sum(lines).toFixed(1)} on the map`);
+  lines.forEach((l, k) => { const g = got[k]; if (!g) return; const gap = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), far = Math.max(gap(g[0], l[0]), gap(g.at(-1), l.at(-1)), ...g.map((p) => away(p, l)), ...l.map((p) => away(p, g))); if (far > near) out.push(`wall ${k}: ${far.toFixed(2)} m off its line`); const d = g.map((p) => along(p, l)); if (d.some((v, i) => i && v < d[i - 1] - .1)) out.push(`wall ${k}: goes back over itself`); if (Math.abs(length(g) - length(l)) > .02 * length(l) + .3) out.push(`wall ${k}: ${length(g).toFixed(1)} m, ${length(l).toFixed(1)} on the map`); });
+  return out;
+}
 test('what stands on the beaches in summer stands on dry sand, the rafts swim, and the wall has its length', { skip: !existsSync(new URL('beaches.bin', data)) }, () => {
   const d = read('beaches.bin'), { w, cell, x, y, px } = beaches(d, () => 1), set = JSON.parse(readFileSync(new URL('../cities/vancouver/beaches.json', import.meta.url))), at = (a, b) => { const k = (Math.round((b - y) / cell) * w + Math.round((a - x) / cell)) * 4; return { far: px[k + 1] / 255 * 80 - 16, deep: px[k + 2] / 51, lawn: px[k + 3] / 255 * 16 - 8 }; };
   for (const { at: [a, b] } of set.summer.rafts) assert.ok(at(a, b).deep > .8, `raft at ${a}, ${b} in ${at(a, b).deep.toFixed(1)} m of water`);
   for (const [a, b] of set.summer.posts) { const q = at(a, b); assert.ok(q.far < -3 && q.lawn > 3, `chair at ${a}, ${b}: ${q.far.toFixed(1)} m from the water, ${q.lawn.toFixed(1)} m from the lawn`); }
-  if (d.wall) { let long = 0; for (let i = 0; i + 3 < d.wall.length; i += 2) if (d.wall[i] !== -32768 && d.wall[i + 2] !== -32768) long += Math.hypot(d.wall[i + 2] - d.wall[i], d.wall[i + 3] - d.wall[i + 1]) / 5; assert.ok(long > 300 && long < 460, `${Math.round(long)} m of wall`); }
+  // an older map has no `walls` in its head and doesn't say where they stand: along the edge of the path, a third longer than the real ones
+  if (d.meta.walls) assert.deepEqual(d.meta.walls, set.walls.map((s) => s.lines ? 'lines' : 'path'));
+  assert.ok(d.wall?.length, 'the map has no low walls at all'); if (d.meta.walls) assert.deepEqual(off(d.wall, set.walls.flatMap((s) => s.lines || [])), []); else { const long = runs(d.wall).reduce((n, l) => n + length(l), 0); assert.ok(long > 300 && long < 460, `${Math.round(long)} m of wall`); }
+});
+test('a low wall that is moved, doubled, too long or drawn across the steps is found', () => {
+  const { lines } = JSON.parse(readFileSync(new URL('../cities/vancouver/beaches.json', import.meta.url))).walls[0], pack = (l) => l.flatMap((q) => [...q.flatMap(([x, y]) => [Math.round(x * 5), Math.round(y * 5)]), -32768, 0]), wrong = (l) => off(pack(l), lines).length > 0;
+  assert.deepEqual(off(pack(lines), lines), []); assert.ok(wrong(lines.map((l) => l.map(([x, y]) => [x + .4, y]))), 'moved'); assert.ok(wrong([...lines, lines[0]]), 'one more'); assert.ok(wrong(lines.slice(1)), 'one missing'); assert.ok(wrong([]), 'none at all');
+  const [a, b, c, d] = lines; assert.ok(wrong([a, b, [...c, ...d]]), 'on across the steps'); assert.ok(wrong([a, b, [...c, [-2576.7, 2053.8]], d]), 'on into the steps'); assert.ok(wrong([a, b, c, [...d, ...[...d].reverse(), ...d]]), 'there and back'); assert.ok(wrong([a, b.slice(3), c, d]), 'too short');
+  const twice = (l, i) => [...l.slice(0, i + 2), ...l.slice(i)]; assert.ok(wrong([a, twice(b, Math.min(70, b.length - 2)), c, twice(d, 2)]), 'two pieces of a wall twice'); for (const [k, l] of lines.entries()) for (let i = 0; i + 1 < l.length; i++) if (Math.hypot(l[i + 1][0] - l[i][0], l[i + 1][1] - l[i][1]) > .5) assert.ok(wrong(lines.map((q, j) => j === k ? twice(l, i) : q)), `piece ${i} of wall ${k} twice`);
+});
+test('a low wall ends only where it is known to end, and stands from the sand to its height above the path', () => {
+  const set = JSON.parse(readFileSync(new URL('../cities/vancouver/beaches.json', import.meta.url))).walls[0], one = [[0, 0], [2, 0], [4, 0], [4, 2]], two = [[4, 9], [4, 11]], at = [one, two].flatMap((l) => [...l.flatMap(([x, y]) => [x * 5, y * 5]), -32768, 0]), hard = [];
+  const line = Beach.prototype.walls.call({ t: { ground: (x, y) => y > 1 || x > 5 ? 3.5 : 2.8 }, city: { addWalls: (a) => hard.push(...a) } }, at, set); assert.ok(!('gaps' in set) && set.lines.length === 4);
+  assert.equal(line.length, 4, 'every piece, and none across the opening'); assert.equal(hard.length, 4 * 6); const [, , , , high, z] = line[0]; assert.ok(Math.abs(z - 2.9) < 1e-6 && Math.abs(z + high - 3.6 - set.top) < 1e-6, `from ${z} to ${z + high}`);
 });
 test('in a gale the waves are bigger and break over, but none reaches the logs, and a usual day stays as it was', () => {
   const run = (rough) => { const s = new Shore(0), out = []; s.chart(beaches(small, () => 1)); s.heard = () => {}; for (let t = 0; t < 900; t += .2) { s.update(t, 100, 204, rough); if (t > 60) for (const w of s.list) if (!out.includes(w)) out.push(w); } return out; }, usual = run(1), gale = run(2.6), most = (l, k) => Math.max(...l.map((w) => w[k]));

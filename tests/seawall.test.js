@@ -3,7 +3,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
 import { parse } from '../src/city/format.js'; import { landOf } from '../tools/rock.mjs'; import { humps } from '../tools/check-humps.mjs'; import { checkWaves, sayWaves, waves } from '../tools/check-waves.mjs'; import { Seawall, runsOf, stops, wallShape, TALL, KERB } from '../src/world/seawall.js'; import { Solid } from '../src/world/solid.js';
-import { checkRailings, sayRailing } from '../tools/check-railings.mjs'; import { Crags } from '../src/city/profile.js';
+import { checkRailings, sayRailing } from '../tools/check-railings.mjs'; import { Crags } from '../src/city/profile.js'; import { Land } from '../src/city/land.js'; import { edgeModels } from '../src/world/edges.js';
 
 const base = new URL('../public/data/vancouver/', import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 const man = JSON.parse(readFileSync(new URL('city.json', base))), T = landOf(raw('terrain.bin'), man, base), P = T.path, { walls, lines } = runsOf(raw('seawall.bin'));
@@ -39,6 +39,22 @@ test('the granite wall has no holes, stands on its foot and follows the path', (
   for (let i = 0; i < pos.count; i++) { if (st.getZ(i) === 0 && nor.getY(i) > .9) up++; if (st.getZ(i) === 0 && nor.getY(i) < -.9) down++; } assert.ok(up > 8 && down <= up, `${up} corners look up, ${down} down`);
   const first = [...Array(pos.count).keys()].filter((i) => st.getZ(i) === 1 && Math.abs(nor.getX(i) * out[0] - nor.getZ(i) * out[1]) > .5); assert.ok(first.length && first.every((i) => nor.getX(i) * out[0] - nor.getZ(i) * out[1] > 0), 'the blocks look at the water');
   assert.ok(top > walls[0][0][2] + KERB && top < walls[0][0][2] + KERB + TALL + .5);
+});
+
+test('the stone below a slab also faces a lower path on the land side', () => {
+  const wall = [[0, 0, 3, .5, 3], [2, 0, 3, .5, 3]], back = (level) => {
+    const g = wallShape(wall, 0, 1, [0, 2], { level }), { position, normal, stone } = g.attributes, z = [];
+    for (let i = 0; i < position.count; i++) if (stone.getZ(i) === 1 && normal.getZ(i) < -.9) z.push(position.getY(i));
+    g.dispose(); return z;
+  };
+  assert.deepEqual(back(() => 3), []);
+  const slab = wallShape(wall, 0, 1, [0, 2], { level: () => 2.95 }), { position, normal } = slab.attributes;
+  const innerEdge = Array.from({ length: position.count }, (_, i) => i).filter((i) => normal.getZ(i) < -.9);
+  assert.ok(Math.min(...innerEdge.map((i) => position.getY(i))) <= 2.95, 'the cap ends above the bare ground');
+  slab.dispose();
+  const inner = back((x) => 2 + (x - 1) ** 2);
+  assert.equal(inner.length, 4);
+  assert.ok(Math.min(...inner) <= .5 && Math.max(...inner) >= 3 + KERB - .081);
 });
 
 test('one line divides riders and walkers, in long runs and not in pieces', () => { const all = lines.reduce((a, l) => a + l.points.length, 0); assert.ok(lines.length < 40, `${lines.length} pieces`); assert.ok(all / lines.length > 40, `${all / lines.length} points in each`); });
@@ -83,6 +99,37 @@ test('rock is kept in small patches, with every height as the file has it', () =
   assert.equal(n, 25 + 81 + 36);
 });
 
+test('seat walls add no step to the paving behind them', () => {
+  // Compare with the same walk without its steep banks. A step already present where two walks meet is independent of the wall.
+  const open = new Land(T.parts(), man.extent); open.crags = T.crags;
+  open.path.f = P.f.map((f, i) => P.kind[i] === 0 && (f & 192) === 192 ? f & 63 : f);
+  let pieces = 0, held = 0;
+  for (const [i, j] of man.tiles) {
+    const d = raw(`tiles/${i}_${j}.bin`);
+    for (let k = 0, o = 0; k < d.dedgen.length; o += d.dedgen[k++] * 2) {
+      if ((d.dedgek[k] & 63) !== 5) continue;
+      for (let q = o; q + 2 < o + d.dedgen[k] * 2; q += 2) {
+        const x = d.meta.x + d.dedge[q] / 50, y = d.meta.y + d.dedge[q + 1] / 50;
+        const dx = (d.dedge[q + 2] - d.dedge[q]) / 50, dy = (d.dedge[q + 3] - d.dedge[q + 1]) / 50, L = Math.hypot(dx, dy);
+        if (!L) continue; pieces++;
+        // The land is on the left. Include both ends, with no more than 5 cm between samples.
+        for (const off of [.35, .5, .75, 1, 1.25, 1.5, 1.75, 2]) {
+          let last, plain;
+          for (let n = 0; n <= Math.ceil(L / .05); n++) {
+            const s = Math.min(L, n * .05), a = x + (dx * s - dy * off) / L, b = y + (dy * s + dx * off) / L;
+            const z = T.level(a, b), h = open.level(a, b);
+            if (Math.abs(z - h) > .01) held++;
+            if (n && (z !== h || last !== plain)) assert.ok(Math.abs(z - last) < .08, `step at ${a}, ${b} from ${last} to ${z}`);
+            last = z; plain = h;
+          }
+        }
+      }
+    }
+  }
+  assert.ok(pieces > 0, 'no seat walls in the tiles');
+  assert.ok(held > 0, 'no bank held by a seat wall');
+});
+
 test('where a low wall holds the lawn beside a quay, the walk is level right up to it', () => {
   let n = 0, off = 0; for (let i = 0; i + 1 < P.x.length; i++) {
     if (P.kind[i] > 1 || P.last[i] || (P.f[i] & 192) !== 192 || (P.f[i + 1] & 192) !== 192 || (P.f[i] & 63) < 63 || (P.f[i + 1] & 63) < 63) continue; n++;
@@ -94,4 +141,14 @@ test('where a low wall holds the lawn beside a quay, the walk is level right up 
 test('a boat shed or an office on a dock stands on the water, not on the sea bed', () => {
   const low = []; for (const f of readdirSync(new URL('tiles/', base)).filter((n) => n.endsWith('.bin'))) { const d = raw(`tiles/${f}`); for (let i = 0; i < (d.bz?.length || 0); i += 4) { const z = d.bz[i] / 100 - 20; if (z < man.seaLevel) low.push(`${f} ${z.toFixed(1)}`); } }
   assert.deepEqual(low.slice(0, 5), [], `${low.length} of them`);
+});
+
+test('the map knows how far every boulder reaches, seen from above', () => {
+  const text = readFileSync(new URL('../pipeline/seams.py', import.meta.url), 'utf8').match(/OUTLINE = \{[^\n]*\n([\s\S]*?)\}\n/)[1], models = edgeModels();
+  for (const [kind, name] of [[34, 'rockSmall'], [35, 'rock'], [36, 'rockBig'], [37, 'riprap']]) {
+    const line = [...text.match(new RegExp(`${kind}: \\[(.*?)\\]`))[1].matchAll(/\((-?[\d.]+), (-?[\d.]+)\)/g)].map((m) => [+m[1], +m[2]]), m = models[name], turn = Math.sign(line.reduce((n, [x, y], i) => { const [u, v] = line[(i + 1) % line.length]; return n + x * v - u * y; }, 0));
+    const seen = [m, m.userData.near(), m.userData.mid()].flatMap((g) => { const p = g.attributes.position; return Array.from({ length: p.count }, (_, i) => [p.getX(i), -p.getZ(i)]); }); assert.ok(line.length > 6 && seen.length > 300, name);
+    line.forEach((a, i) => { const b = line[(i + 1) % line.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const out = Math.max(...seen.map(([x, y]) => -turn * ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) / L)); assert.ok(Math.abs(out) < .035, `${name}: its side ${i} is ${(out * 100).toFixed(0)} cm off`); });
+  }
 });

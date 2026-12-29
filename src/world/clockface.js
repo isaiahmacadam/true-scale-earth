@@ -4,6 +4,7 @@
 // `f` is the frame of a wall (see front.js), the dial's middle at u, z, R its radius and d how far it lies out of the wall. `lift`: how far the signs lie in front of it, more on a dial that is seen from far away.
 // 3D made with: Claude Opus 5.6
 import * as THREE from 'three';
+import { tubeMesh } from './neon.js';
 
 const NUMERALS = ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'], WIDE = { I: .55, V: 1.1, X: 1.1 }, STROKES = { I: [[.5, 0, .5, 1, 1]], V: [[0, 1, .5, 0, 1.2], [1, 1, .5, 0, .6]], X: [[0, 1, 1, 0, 1.2], [1, 1, 0, 0, .6]] };
 
@@ -16,9 +17,44 @@ export function face(F, f, u, z, R, d, { dial, ink, spokes = 6, star = false, li
 }
 
 // Two hands on every dial: dials [[f, u, z, R, d], ...]. They are only moved, and only drawn, within `reach` metres.
-export function hands(s, dials, ink, { reach = 420, first = 10.15 } = {}) {
-  const make = (l, w, tail) => s.part((k) => { const q = new THREE.Shape([[-w, -tail], [w, -tail], [w * .8, l * .62], [w * 1.7, l * .7], [0, l], [-w * 1.7, l * .7], [-w * .8, l * .62]].map(([x, y]) => new THREE.Vector2(x, y))); k.add(new THREE.ShapeGeometry(q), ink); }), all = new THREE.Group(), list = [], [cx, cy] = dials[0][0](dials[0][1], 0, 0);
-  for (const [f, u, z, R, d] of dials) for (const [l, w, turn, o] of [[.56, .045, 12, .05], [.86, .03, 1, .08]]) { const g = new THREE.Group(), [x, y] = f(u, z, d + o), m = make(l * R, w * R, .16 * R); g.position.set(x, z, -y); g.rotation.y = f.a; m.traverse((q) => { q.castShadow = false; }); g.add(m); all.add(g); list.push([m, turn]); }
-  const show = (h) => { for (const [m, turn] of list) m.rotation.z = -(h % turn) / turn * Math.PI * 2; }; show(first); s.extra.push(all);
+// With neon, draw all the hour hands together and all the minute hands together, as at City Hall.
+export function hands(s, dials, ink, { reach = 420, first = 10.15, tube, stripe, day } = {}) {
+  const all = new THREE.Group(), turns = [], [cx, cy] = dials[0][0](dials[0][1], 0, 0);
+  const outline = (l, w, tail) => [[-w, -tail], [w, -tail], [w * .8, l * .62], [w * 1.7, l * .7], [0, l], [-w * 1.7, l * .7], [-w * .8, l * .62]];
+  const metal = (p) => s.part((k) => k.add(new THREE.ShapeGeometry(new THREE.Shape(p.map(([x, y]) => new THREE.Vector2(x, y)))), ink));
+  const sizes = [[.56, .045, 12, .05], [.86, .03, 1, tube || stripe ? .10 : .08]];
+  if (!tube && !stripe) {
+    for (const [f, u, z, R, d] of dials) for (const [l, w, turn, o] of sizes) {
+      const g = new THREE.Group(), [x, y] = f(u, z, d + o), m = metal(outline(l * R, w * R, .16 * R));
+      g.position.set(x, z, -y); g.rotation.y = f.a; m.castShadow = false; g.add(m); all.add(g);
+      turns.push((h) => { m.rotation.z = -(h % turn) / turn * Math.PI * 2; });
+    }
+  } else for (const [l, w, turn, o] of sizes) {
+    // Points are in dial radii. The glass stands just in front of the metal, clear of the other hand at crossings.
+    const p = outline(l, w, .16), copies = dials.length, runs = [];
+    metal(p);
+    const m = s.extra.pop(), plate = new THREE.InstancedMesh(m.geometry, m.material, copies);
+    plate.receiveShadow = true;
+    if (tube) runs.push({ p: p.map(([x, y]) => [x * .9, -.005, y * .98]), closed: true, ...tube });
+    if (stripe) runs.push({ p: [[0, -.005, l * .42], [0, -.005, l * .8]], ...stripe });
+    const light = tubeMesh(runs, { copies, lift: .01, day });
+    const pivots = dials.map(([f, u, z, R, d]) => {
+      const [x, y] = f(u, z, d + o);
+      return new THREE.Matrix4().makeRotationY(f.a).scale(new THREE.Vector3(R, R, R)).setPosition(x, z, -y);
+    });
+    const bounds = new THREE.Sphere().setFromPoints(pivots.map((p) => new THREE.Vector3().setFromMatrixPosition(p)));
+    bounds.radius += Math.max(...dials.map((d) => d[3])) + 1;
+    light.boundingSphere = plate.boundingSphere = bounds; light.instanceMatrix = plate.instanceMatrix;
+    all.add(plate, light);
+    const M = new THREE.Matrix4(), rotation = new THREE.Matrix4();
+    turns.push((h) => {
+      rotation.makeRotationZ(-(h % turn) / turn * Math.PI * 2);
+      pivots.forEach((pivot, i) => plate.setMatrixAt(i, M.multiplyMatrices(pivot, rotation)));
+      plate.instanceMatrix.needsUpdate = true;
+    });
+  }
+  let last;
+  const show = (h) => { if (h !== last) { for (const turn of turns) turn(h); last = h; } };
+  show(first); s.extra.push(all);
   s.moving.push((dt, w) => { all.visible = Math.hypot(w.x - cx, w.y - cy) < reach; if (all.visible && w.hour !== undefined) show(w.hour); }); return all;
 }

@@ -47,7 +47,7 @@ function tower(F) {
   // the rim of glass round the roof, a little higher than the last storey, and the box for the lifts
   const R = [...OUT.slice(0, -1), ...SIDE.slice(0, -1)], rim = (z, m) => [0, 1, 2].flatMap((k) => R.map((p) => pt(k, p, z, m))), a = rim(TOP, 0), b = rim(217.6, 0), c = rim(217.9, .12), d = rim(217.6, .12), e = rim(TOP, -.25), g = rim(217.6, -.25);
   a.forEach((p, i) => { const j = (i + 1) % a.length; F.quad(p, a[j], b[j], b[i], glass[1 + i % 4]).quad(d[i], d[j], c[j], c[i], pale).quad(c[i], c[j], g[j], g[i], pale).quad(e[j], e[i], g[i], g[j], band).quad(b[i], b[j], d[j], d[i], pale); }); F.flat(a, tar);
-  const box = [0, 1, 2].flatMap((k) => [[30, 8.5], [90, 8.5]].map((p) => pt(k, p, 217).slice(0, 2))); F.prism(box, TOP, 217.2, frameDark, tar);
+  const box = [0, 1, 2].flatMap((k) => [[30, 8.5], [90, 8.5]].map((p) => pt(k, p, 217).slice(0, 2))); F.box(box, TOP, 217.2, frameDark, tar);
 }
 
 // The base: a lobby of glass below the tower, a flat roof along the corner, and the low wing with its sloping roof of slats

@@ -2,12 +2,12 @@
 // Photo mode, from the settings: everything stands still until somebody lets it play, and the camera floats off to find a picture, with Shift
 // over the whole map. It is no way to get around: it goes through no wall, floor or roof, and closing it carries on from where the player
 // stands. The player is never touched. The light can be that of any other hour, only for the picture. Loaded when somebody opens it.
-import { Float, lens, framing } from './float.js';
+import { Float, lens, framing, photoSpace } from './float.js';
 import { PAST } from './input.js';
 import { B } from './pad.js'; import { eyes } from './mouse.js';
 import { Still } from './still.js';
 import { seasonsOf } from './seasons.js';
-import { clock, daylight, stillLight } from '../life/calendar.js'; import { CEILING } from './height.js'; import { FULL } from '../world/blocks.js';
+import { clock, daylight, stillLight } from '../life/calendar.js'; import { FULL } from '../world/blocks.js';
 import './photo.css';
 
 const IDLE = 6, PER = 3,             // seconds until the buttons fade, and hours of the day that pass in a second of holding a key
@@ -20,8 +20,8 @@ export { cap, el };
 export class Photo {
   constructor(g) {
     this.g = g; const c = g.camera, r = g.rider, d = c.getWorldDirection(new g.THREE.Vector3()), ui = g.ui;
-    this.f = this.camera({ x: c.position.x, y: -c.position.z, z: c.position.y, a: Math.atan2(-d.z, d.x), tip: Math.asin(d.y), fov: c.fov }, [r.x, r.y, r.z + 1.6], this.space(), g.state.motion === 'off'); this.inn = !!(g.rooms?.inside || g.rooms?.whole?.here); this.lift = 0; this.still = 0; this.hour = g.state.hour; this.date = g.state.day; this.pass = 0; this.frozen = new Still(g);
-    g.swim?.hide(); ui.panel(null); ui.pause(false); ui.shutAll(); ui.card(null); ui.root.classList.add('photo'); this.swift = false; this.build(ui);
+    this.f = this.camera({ x: c.position.x, y: -c.position.z, z: c.position.y, a: Math.atan2(-d.z, d.x), tip: Math.asin(d.y), fov: c.fov }, [r.x, r.y, r.z + 1.6], photoSpace(g), g.state.motion === 'off'); this.inn = !!(g.rooms?.inside || g.rooms?.whole?.here); this.lift = 0; this.still = 0; this.hour = g.state.hour; this.date = g.state.day; this.pass = 0; this.frozen = new Still(g);
+    g.swim?.hide(); ui.panel(null); ui.pause(false); ui.shutAll(); ui.card(null); ui.note(); ui.root.classList.add('photo'); this.swift = false; this.build(ui);
     this.move = () => this.awake(); for (const n of ['pointermove', 'pointerdown', 'keydown']) addEventListener(n, this.move, { capture: true, passive: true });
     ui.hint(this.hello(g.input.touch, g.input.pad.using), 9000);
   }
@@ -48,16 +48,11 @@ export class Photo {
     if (self === top) q('save').hidden = false; else globalThis.claude?.use?.('downloads').then((d) => { this.files = d; q('save').hidden = !d; }).catch(() => {});
   }
   hello(touch, pad) {
-    return pad ? 'Left stick moves, right stick looks. Press the left stick to fly fast, B closes.' : touch ? 'Left thumb moves, right thumb looks. The double arrow flies fast.' : `W A S D moves, ${eyes({ arrows: true }, 'look').replace('A', 'a')}. Hold Shift to fly fast.`;
-  }
-  // what the camera meets on its way
-  space() {
-    const { city, terrain: t, skyline: s, rooms } = this.g, r = rooms?.inside?.room, low = r ? this.g.camera.position.y + .9 : 1e9;
-    // in a room only its four walls count: the furniture is there for feet, and as high as a person
-    const own = r && [[0, 0], [r.W, 0], [r.W, r.D], [0, r.D]].map((c) => r.map(...c)), shell = own?.map(([ax, ay], i) => { const [bx, by] = own[(i + 1) % 4]; return { ax, ay, bx, by, bot: -1e9, top: 1e9, kind: 0 }; });
-    return { walls: (x, y) => shell || city.wallsNear(x, y), roof: (x, y, z) => city.roof(x, y, z), surface: (x, y, z) => t.surface(x, y, z), deck: (x, y) => s.deck(x, y)?.[0] ?? null, water: (x, y) => { const w = s.water(x, y); return w === null ? null : w + Math.max(0, s.wave(x, y)); }, ceiling: low, indoors: !!r, extent: city.man.extent, top: city.man.ceiling || CEILING, there: (x, y) => city.there(x, y) };
+    return pad ? 'Left stick moves, right stick looks. Press the left stick to fly fast, B closes.' : touch ? 'Left thumb moves, right looks. The double arrow is faster.' : `W A S D moves, ${eyes({ arrows: true }, 'look').replace('A', 'a')}. Hold Shift to fly fast.`;
   }
   awake() { this.still = 0; }
+  // something else took over the controls: a button that is still held does nothing more
+  drop() { this.lift = 0; for (const b of [...this.rise.children].slice(0, 2)) b.classList.remove('held'); }
   // fast until it is pressed again, for thumbs and controllers; with the keyboard Shift is held
   hurry(on) { this.swift = on; this.dash.setAttribute('aria-pressed', on); this.awake(); }
   // Whom the city lives around: the player, and further away the camera. There it is nobody: no car brakes for a camera and no gull flies up.
@@ -144,6 +139,6 @@ export class Photo {
   home() {
     if (this.back) return this.back > 0; if (this.close) return false; this.play(false); this.back = PATIENCE; this.asked = DIM; this.g.ui.fade(true); this.g.crowd?.people.leave(); return true;
   }
-  wait(dt) { const { city, rider: r } = this.g; this.back -= dt; if ((this.asked -= dt) <= 0) { this.asked = .25; city.update(r.x, r.y, 0, 0, r.fl?.up ? r.z : 0); } if (this.back > 0 && !(this.back < PATIENCE - DIM && city.ready(r.x, r.y, HOME) === 1 && city.near(r.x, r.y, HOME).every((t) => t.ref.full || !city.close(t.ref, FULL)))) return; this.back = -1; this.g.pause(false); }
+  wait(dt) { if (this.g.telling) return; const { city, rider: r } = this.g; this.back -= dt; if ((this.asked -= dt) <= 0) { this.asked = .25; city.update(r.x, r.y, 0, 0, r.fl?.up ? r.z : 0); } if (this.back > 0 && !(this.back < PATIENCE - DIM && city.ready(r.x, r.y, HOME) === 1 && city.near(r.x, r.y, HOME).every((t) => t.ref.full || !city.close(t.ref, FULL)))) return; this.back = -1; this.g.pause(false); }
   end() { this.live = false; this.over = true; if (this.best) this.g.finest(false); for (const n of ['pointermove', 'pointerdown', 'keydown']) removeEventListener(n, this.move, { capture: true }); this.bars.remove(); this.rise.remove(); this.frozen.light(0, false, true); this.left?.remove(); const ui = this.g.ui; ui.root.classList.remove('photo', 'resting'); ui.q('.hint').classList.add('off'); ui.cut(); this.g.lamps.update(this.g.lamps.px); return null; }
 }

@@ -8,7 +8,7 @@
 // r.z is always at its feet, in the air too. What there is to eat, and who objects, is in lunch.js; how it is seen in follow.js.
 import { STAND, strideLength } from '../world/gait.js';
 import { swell } from '../world/swell.js';
-import { afloat } from './contact.js'; import { BOAT } from '../world/decks.js';
+import { drawn } from './aboard.js'; import { afloat } from './contact.js'; import { BOAT } from '../world/decks.js';
 import { topAt } from './rider.js'; import { thin } from './height.js';
 
 const { cos, sin, hypot, min, max, abs, sqrt, PI } = Math, clamp = (v, a, b) => min(b, max(a, v)), wrap = (a) => Math.atan2(sin(a), cos(a)), mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -16,7 +16,7 @@ const ease = (v, to, rate, dt) => v + (to - v) * (1 - Math.exp(-rate * dt)), tow
 // metres a second. Gliding and beating are those of a real gull, the waddle is a hurried one, and the swoop is for fun
 export const PACE = { waddle: 1.5, run: 3.1, back: .5, swim: .8, slow: 3.6, glide: 8.6, beat: 13, swoop: 17 };
 const CLIMB = 3.8, DIVE = 7, CEILING = 500, EDGE = 60;      // m/s up with the wings beating, down on purpose; m above the sea, as high as it gets; m from the end of the map where it turns back
-const DRIFT = .55, CLEAR = 4.5, OVER_TOP = 2.5, STEEP = 3;      // left to itself: m/s it sinks between two rounds of wing beats; m it keeps from what is below, and from a roof or a treetop; m/s it climbs at most before it rather turns aside
+const DRIFT = .55, CLEAR = 4.5, OVER_TOP = 2.5, STEEP = 3, BEATS = 4;      // left to itself: m/s it sinks between two rounds of wing beats; m it keeps from what is below, and from a roof or a treetop; m/s it climbs at most before it rather turns aside; m/s its wings give, for a climb that it has begun
 const WIDE = .3, SLIM = .15, HOME = 9;                 // m, the room it needs in the air and on its feet, and from how far it finds a perch
 const IN = .14;                                                   // m from the edge or the corner of a roof to where its feet are
 const BRIM = [IN, -IN], DEEP = [...BRIM, .4, -.4, .7, -.7, 1, -1];            // the sides of a ship are only as fine as its columns, so it looks further in
@@ -25,7 +25,7 @@ const BODY = .5, NEAR = .62;                                      // m from a pe
 
 export function hatch(r) {
   r.v = r.vz = r.steer = r.slide = r.spin = r.sharp = r.lean = r.pitch = r.drive = r.left = r.climb = r.rattle = 0; r.kx = r.ky = r.bump = r.landed = 0; r.air = false; r.on = true;
-  return r.fl = { bird: true, spots: r.fl?.spots, up: false, ground: true, gas: 0, power: 0, wet: null, vz: 0, shake: 0, gust: 0, sprays: [], home: 0, turn: 0, look: 0, t: 0, since: 9, hopped: true, perch: null, raft: null, aim: null, led: null, prey: null, dive: null, up_: 0, ahead: 0, under: 0, run: 0, beat: 0, work: 0, still: 0 };
+  return r.fl = { bird: true, spots: r.fl?.spots, up: false, ground: true, gas: 0, power: 0, wet: null, vz: 0, shake: 0, gust: 0, sprays: [], home: 0, turn: 0, look: 0, t: 0, since: 9, hopped: true, perch: null, raft: null, aim: null, led: null, prey: null, dive: null, up_: 0, rises: false, ahead: 0, under: 0, run: 0, beat: 0, work: 0, still: 0 };
 }
 
 // Does something solid stand within `d` of a point at height z? Gives the push that would clear it
@@ -42,7 +42,7 @@ function water(r, x, y, z) { const w = afloat(r, x, y, z); if (w === null) retur
 
 export function soar(r, dt, inp) {
   const f = r.fl?.bird ? r.fl : hatch(r); r.lost = null; r.note = null; r.want = 0; r.air = false; r.on = true; dt = min(dt, .1); f.t += dt; f.since += dt;
-  if (hypot(r.x - (r.gx ?? 1e9), r.y - (r.gy ?? 1e9)) > 2 || r.obstacles?.length) r.gather(); if (r.skins) { r.skins.update(r.x, r.y, r.z, dt); r.bare = r.skins.known(r.x, r.y) ? 'model' : undefined; }
+  if (hypot(r.x - (r.gx ?? 1e9), r.y - (r.gy ?? 1e9)) > 2 || r.obstacles?.length || r.trunks?.version !== r.city.version) r.gather(); if (r.skins) { r.skins.update(r.x, r.y, r.z, dt); r.bare = r.skins.known(r.x, r.y) ? 'model' : undefined; }
   const hop = !!inp.hop && !f.hopped; f.hopped = !!inp.hop; f.jump = hop; const wet = water(r, r.x, r.y, r.z + .5); f.wet = wet; f.under = wet !== null ? wet + swell(r.x, r.y) : below(r, r.x, r.y); if ((f.look -= dt) <= 0) { f.look = .1; scout(r, f, inp); }
   if (!f.up) f.quick = inp.fast; if (hop && f.leap) f.leap = null; else if (hop && !f.up) { f.tap = { z: r.z, t: 0, wet }; launch(r, f, 2.9); } if (f.up && inp.fast && !f.quick && !f.dive && f.prey) f.dive = { ...f.prey, side: 0, t: 0 }; f.quick = !!inp.fast;
   const n = Math.ceil(dt * 90), h = dt / n; for (let i = 0; i < n; i++) f.up ? air(r, f, h, inp) : stand(r, f, h, inp);
@@ -71,7 +71,7 @@ function scout(r, f, inp) {
 function hull(r, x, y, z) { const d = r.city.decks; return d && abs(d.deck(x, y, z + .2) - z) < .25 ? d.on() : null; }
 // Is there room for its body, or does a spar or a cabin stand right beside it? And is there something under its feet that is drawn?
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-function roomy(r, x, y, z) { const d = r.city.decks, e = hull(r, x, y, z); return !!e && (d.drawn(e, x, y, z) || SIDES.some(([a, b]) => d.drawn(e, x + a * .08, y + b * .08, z))) && SIDES.every(([a, b]) => d.deck(x + a * .17, y + b * .17, z + .45) < z + .12); }
+function roomy(r, x, y, z) { const d = r.city.decks, e = hull(r, x, y, z); return !!e && (drawn(e, x, y, z) || SIDES.some(([a, b]) => drawn(e, x + a * .08, y + b * .08, z))) && SIDES.every(([a, b]) => d.deck(x + a * .17, y + b * .17, z + .45) < z + .12); }
 // A place on a boat moves with it: under way, turning, and up and down the waves
 function tied(b, p) {
   if (!b) return p; let c = cos(b.a), s = sin(b.a); const u = c * (p.x - b.x) + s * (p.y - b.y), v = s * (p.x - b.x) - c * (p.y - b.y), tilt = () => (b.z || 0) + (b.p || 0) * u - (b.q || 0) * v, h = p.z - tilt();
@@ -102,15 +102,15 @@ function edges(r, d = 2.5, wide = .9, up = .6) {
 function open(r, x, y, z, p, d, n = 5) { for (let i = 1; i < n; i++) { const u = i / n; if (blocked(r, mix(x, p.x, u), mix(y, p.y, u), mix(z, p.z, u) + max(.2, 4 * u * (1 - u) * .35), d)) return false; } return true; }
 // How high the city stands there. The map of roofs knows one usual height for a house, and the ridge of a pitched roof is 2 to 5 m above that: so the roof itself counts too
 function summit(r, x, y) { return max(r.sky.top(x, y), r.city.roof?.(x, y, 1e3) ?? -1e9, r.skins?.top(x, y, r.z + 25, 40) ?? -1e9); }
-// Left to itself it looks further: over what is low enough to climb gently, and around the rest, to the side where it is lower
+// Left to itself it looks further: over what is low enough to climb gently, and around the rest, to the side where it is lower. A climb that it has begun it ends, or it would come level just before the roof
 const STRAIGHT = Array.from({ length: 11 }, (_, i) => 3 + i * 2.5);      // m, close enough together that no ridge slips through between two looks
 function ahead(r, f) {
   const way = (a, at = [7, 13, 20, 28]) => { let need = -1e9, up = 0, must = -1e9; for (const d of at) { const x = r.x + cos(r.a + a) * d, y = r.y + sin(r.a + a) * d, D = r.sky.deck(x, y); let top = summit(r, x, y); if (D && r.z > D[0] - 1.5) top = max(top, D[1]); const tall = top - r.t.ground(x, y) > 1, z = top + (tall ? OVER_TOP : CLEAR); need = max(need, z); if (tall) must = max(must, z - .8); up = max(up, (z - r.z) / (d / PACE.glide)); } return [up, need, must]; };
-  const [up, need, must] = way(0, STRAIGHT); f.veer = 0; f.keep = max(f.under + CLEAR, need); f.must = must; if (up < STEEP) { f.side_ = 0; return; } f.keep = f.under + CLEAR; const l = min(way(.5)[0], way(1)[0]), q = min(way(-.5)[0], way(-1)[0]); f.side_ ||= l < q ? 1 : -1; f.veer = f.side_; if (min(l, q) > STEEP) f.keep = need;
+  const [up, need, must] = way(0, STRAIGHT); f.veer = 0; f.keep = max(f.under + CLEAR, need); f.must = must; if (up < (f.rises ? BEATS : STEEP)) { f.rises = need > r.z; f.side_ = 0; return; } f.rises = false; f.keep = f.under + CLEAR; const l = min(way(.5)[0], way(1)[0]), q = min(way(-.5)[0], way(-1)[0]); f.side_ ||= l < q ? 1 : -1; f.veer = f.side_; if (min(l, q) > STEEP) f.keep = need;
 }
 // The height it was left at is the height it keeps: a long glide, then a few beats, and never twice the same
 function drift(r, f, dt) {
-  const chance = () => { const v = sin(f.t * 91.7 + r.x * 3.1 + r.y) * 43758.5; return v - Math.floor(v); }; if (!f.idle) { f.idle = true; f.hold = r.z + max(0, f.vz) * .5; f.flap = 0; f.slack = .8 + chance() * 1.4; f.keep = f.under + CLEAR; f.veer = f.side_ = 0; f.must = -1e9; }
+  const chance = () => { const v = sin(f.t * 91.7 + r.x * 3.1 + r.y) * 43758.5; return v - Math.floor(v); }; if (!f.idle) { f.idle = true; f.hold = r.z + max(0, f.vz) * .5; f.flap = 0; f.slack = .8 + chance() * 1.4; f.keep = f.under + CLEAR; f.veer = f.side_ = 0; f.rises = false; f.must = -1e9; }
   const d = max(f.hold, f.keep) - r.z; if (f.flap > 0) { f.flap -= dt; if (d < -.4) f.flap = 0; return [clamp(1 + d * .7, .9, 4), .8]; } if (d > f.slack || r.z < f.must) {      // it takes its time above open ground, not in front of a roof
     f.flap = .9 + chance() * 1.5; f.slack = 1 + chance() * 2.6; } return [-DRIFT, 0];
 }

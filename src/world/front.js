@@ -86,6 +86,10 @@ export class Front {
   flat(poly, st, up = true) { const p = ccw(poly); for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(p.map(([x, y]) => new THREE.Vector2(x, y)), [])) this.tri(p[a], p[up ? b : c], p[up ? c : b], st); return this; }
   // a plain solid with upright sides
   prism(poly, z0, z1, st, top = st, under = false) { const p = ccw(poly); for (const f of walls(p)) this.rect(f, 0, z0, f.l, z1, 0, st); this.flat(p.map(([x, y]) => [x, y, z1]), top); if (under) this.flat(p.map(([x, y]) => [x, y, z0]), st, false); return this; }
+  // A roof on which somebody can land and walk: drawn, and known to the city, see stand() in site.js. box: a prism with such a roof
+  stand(poly, z, holes) { this.s.stand(poly, z, holes); return this; }
+  roof(poly, st) { return this.stand(ccw(poly)).flat(poly, st); }
+  box(poly, z0, z1, st, top) { return this.stand(poly, z1).prism(poly, z0, z1, st, top); }
   done() { for (const [st, pos] of this.sets) this.s.raw(pos, st, this.clear.has(st) ? st.thin ? this.s.thin : this.s.glass : undefined); this.sets.clear(); return this; }
 }
 

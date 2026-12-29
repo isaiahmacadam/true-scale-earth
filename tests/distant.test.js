@@ -62,3 +62,22 @@ test('the game asks for shops and tiles for afar in the bundle that tools/text-d
     assert.deepEqual(readdirSync(join(dir, 'x/shops')).sort(), ['c-4.json', 'c-8.json', 'c0.json', 'c12.json']); assert.ok(asked.length <= 9, 'a bundle is asked for more than once');
   } finally { globalThis.fetch = was; rmSync(dir, { recursive: true }); }
 });
+
+test('a gangway opening keeps the face under it and the next curb, with no parapet in the way', async () => {
+  // A turn at the head of a ramp on the deck in False Creek. Give the worker just the cut and its continuation.
+  const { lay } = await import('../src/city/tile.worker.js'), d = raw('tiles/9_1.bin'), { x, y } = d.meta;
+  const edge = [[1182.02, -1379.82], [1183.50, -1379.88], [1183.88, -1380.26], [1183.82, -1381.82]];
+  d.dedge = Int16Array.from([...edge, edge.at(-1), [1183.46, -1392.74]].flatMap(([u, v]) => [Math.round((u - x) * 50), Math.round((v - y) * 50)]));
+  d.dedgen = [edge.length, 2]; d.dedgek = [128, 0];
+  const { railSeg, ground: { pos, nor, mat, mid } } = lay(d, false);
+  assert.equal(railSeg.length, 0);
+  const face = [], curb = [];
+  for (const i of mid) {
+    const u = x + pos[3 * i], v = y - pos[3 * i + 2], z = pos[3 * i + 1];
+    if (mat[4 * i] !== 14) continue;      // concrete
+    if (Math.hypot(u - edge[1][0], v - edge[1][1]) < .02 && !nor[4 * i + 1]) face.push(z);
+    if (Math.abs(u - 1183.64) < .2 && Math.abs(v + 1387.28) < .1 && nor[4 * i + 1] > 120) curb.push(z);
+  }
+  assert.ok(Math.min(...face) < 2.1 && Math.max(...face) > 3.3 && Math.max(...face) < 3.6);
+  assert.ok(curb.some((z) => z > 3.7 && z < 3.9));
+});

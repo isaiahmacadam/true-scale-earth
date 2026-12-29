@@ -37,7 +37,8 @@ export class Ships {
     this.t += dt; if (w.sky && w.sky.ships !== this) w.sky.ships = this; if (w.lamps && !this.light) this.shine(w); for (const m of this.all) m.count = 0; let k = 0; const e = this.light?.[0].array;
     for (const b of this.ships) {
       const want = this.heading(b, w.wind); b.a = b.a === null ? want : b.a + Math.max(-TURN * dt, Math.min(TURN * dt, wrap(want - b.a))); b.c = Math.cos(b.a); b.s = Math.sin(b.a); const back = CHAIN + b.L / 2; b.x = b.at[0] - b.c * back; b.y = b.at[1] - b.s * back;
-      const m = this.draw[b.kind][+(Math.hypot(b.x - (w.x ?? 1e9), b.y - (w.y ?? 0)) > NEAR)], z = b.z = this.sea + b.up; b.p = b.up * TRIM; m.geometry.attributes.tone.array.set(b.tone, m.count * 4); stand(m.instanceMatrix.array, m.count++ * 16, b.x, b.y, z, b.a, b.p, 0, 1, 1, 1);
+      b.simple = Math.hypot(b.x - (w.x ?? 1e9), b.y - (w.y ?? 0)) > NEAR - (b.simple ? .5 : 0);
+      const m = this.draw[b.kind][+b.simple], z = b.z = this.sea + b.up; b.p = b.up * TRIM; m.geometry.attributes.tone.array.set(b.tone, m.count * 4); stand(m.instanceMatrix.array, m.count++ * 16, b.x, b.y, z, b.a, b.p, 0, 1, 1, 1);
       if (e) for (const [u, h, v] of b.lamps) { e[k++] = b.x + b.c * u + b.s * v; e[k++] = z + h + u * b.up * TRIM; e[k++] = -(b.y + b.s * u - b.c * v); }
     }
     for (const m of this.all) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = m.geometry.attributes.tone.needsUpdate = true; } if (this.light) for (const l of this.light) l.needsUpdate = true;

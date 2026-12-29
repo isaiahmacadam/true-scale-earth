@@ -6,7 +6,7 @@ began, and the beach stayed low because the mound beside it was high. One saw a 
 Reads and changes only what 09_pack.py wrote. 18_beaches.py calls close_all() first of all. Run by itself it lists the open edges:
 python pipeline/seams.py vancouver"""
 import json, pickle
-import numpy as np
+import numpy as np, shapely
 import camber, container, overhead, planks, promenade
 from common import CACHE, OX, OY, X0, Y0
 from scipy import ndimage as ndi
@@ -82,6 +82,23 @@ def even(h, sea):
     k = np.clip((1.2 - np.abs(z - sea)) / .6, 0, 1) * (np.abs(soft - z) < .3); new = np.clip(np.round((z + (soft - z) * k + 1) * 100), 1, 1000).astype(h.dtype) | (h & ~np.uint16(1023)); return np.where(own, new, h)
 
 
+def pockets(h, g, top):
+    """Where a strip of rock runs out under land, the scan can leave a small
+    hollow at its end. Bring it only to the lowest stone around it, and never
+    up to the land or a deck. No change to the exposed shore or to sand."""
+    rock = (h & (UNDER | SAND)) == UNDER; z = h & 1023
+    if not rock.any(): return h
+    # Up to three stones across. Any visible shore on the rim rules it out.
+    ring = np.ones((5, 5), bool); ring[1:-1, 1:-1] = False
+    rim = ndi.minimum_filter(np.where(rock, z, np.where(h, 0, 1024)), footprint=ring)
+    base = ndi.maximum_filter(np.where(rock & (rim < 1024), rim, 0), 3)
+    land = ndi.minimum_filter(np.pad(g, ((1, 1), (1, 1)), "edge"), 2)[1:, 1:]
+    up = np.minimum(base, np.floor((np.minimum(land - .4, top) + 1) * 100))
+    fill = rock & (z > (overhead.WATER + 1) * 100) & (base > z + 60) & (up > z)
+    out = h.copy(); out[fill] = up[fill].astype(h.dtype) | UNDER
+    return out
+
+
 def sink(h, g):
     """The strip that runs on below the land stays under it, also where a path was laid lower than the ground it had been measured against:
     rock and sand came up through paths and the edges of quays. g: the land as drawn, one height per metre, for the middle of each. The bed of
@@ -135,19 +152,26 @@ class City:
 def close_all(out, man, read, low, write):
     """Closes the shore of the whole city and writes the tiles that changed. Returns how many metres were open, and still are."""
     c = City(out, man, read, low); low = c.low; c.settled(); was = len(c.faults()); first = c.h.copy(); n = 0; T = c.T; c.h = sink(even(c.h, man["seaLevel"]), low)
-    for _ in range(2):                                   # what closes one gap can leave a small one at its own end
+    for turn in range(2):                                # what closes one gap can leave a small one at its own end
         new = c.h.copy()
         for (a, b, x, d), top, (v, u), L, W, h, g in c.windows():
+            if not turn: h = pockets(h, low[a:b, x:d], top)
             q = close(L, W, h, g, top); v, u = slice(v.start, min(v.stop, b - a) + 1), slice(u.start, min(u.stop, d - x) + 1); new[a + v.start:a + v.stop, x + u.start:x + u.stop] = q[v, u]
         c.h = new
     for (i, j), (x, y) in c.data.items():
         w = (slice(y, y + T + 1), slice(x, x + T + 1))
         if (new[w] == first[w]).all(): continue
         p = out / f"tiles/{i}_{j}.bin"; m, d = read(p); d["fore"] = np.diff(new[w].astype(np.int32), axis=1, prepend=0).astype(np.int16); write(p, m, d); n += 1
-    left = len(c.faults()); print(f"open edges between land and shore: {was / FINE:.0f} m, now {left / FINE:.0f} m, {n} tiles changed", flush=True); stones(c, read, write); return was / FINE, left / FINE
+    left = len(c.faults()); print(f"open edges between land and shore: {was / FINE:.0f} m, now {left / FINE:.0f} m, {n} tiles changed", flush=True); stones(c, read, write); off_ways(c, read, write); return was / FINE, left / FINE
 
 
 STONES = {34: .575, 35: 1., 36: 1.55, 37: .925}                  # half the width of the boulders by kind, see propModels() in src/world/edges.js
+OUTLINE = {                                                     # the same boulders seen from above, turned by nothing and of size 1, to 3 cm, with the finer shapes for looking at up close
+    34: [(0.25, -0.49), (-0.24, -0.47), (-0.35, -0.43), (-0.53, -0.15), (-0.63, 0.08), (-0.61, 0.21), (-0.27, 0.32), (0.26, 0.32), (0.36, 0.3), (0.57, 0.12), (0.66, -0.1), (0.62, -0.22), (0.5, -0.38)],
+    35: [(0.0, -0.84), (-0.66, -0.8), (-0.8, -0.67), (-0.96, -0.12), (-1.03, 0.29), (-0.85, 0.64), (-0.66, 0.81), (-0.32, 0.86), (0.0, 0.84), (0.24, 0.66), (0.73, 0.21), (0.79, 0.1), (0.88, -0.18), (0.85, -0.46), (0.77, -0.58), (0.62, -0.75)],
+    36: [(-0.67, -1.32), (-1.07, -1.3), (-1.23, -1.03), (-1.26, -0.59), (-1.27, 0.29), (-1.23, 0.57), (0.0, 0.94), (0.98, 1.18), (1.39, 1.16), (1.59, 1.02), (1.75, 0.81), (1.73, 0.0), (1.03, -1.25)],
+    37: [(0.0, -0.79), (-0.91, 0.0), (-0.96, 0.2), (-0.77, 0.58), (-0.54, 0.66), (-0.26, 0.7), (0.88, 0.31), (0.98, 0.23), (1.02, 0.13), (0.97, 0.0), (0.52, -0.63), (0.38, -0.75), (0.29, -0.78)]}
+TUFT = 44, .4                                                   # tall grass, and how far its foot reaches
 CLEAR = .85                                                     # so much of that a boulder keeps from the middle of a wall: it may lean on it, it doesn't stand in it
 
 
@@ -190,6 +214,28 @@ def stones(c, read, write):
         left += sum(tree.query(p[k])[0] < CLEAR * size(*p[k], STONES[int(d["ok"][k] & 63)]) for k in own if k not in gone); keep = np.ones(len(p), bool); keep[gone] = False
         d = dict(d); d["oxy"] = np.round((p[keep] - [m["x"], m["y"]]) * 50).astype(d["oxy"].dtype).ravel(); d["ok"], d["oa"] = d["ok"][keep], d["oa"][keep]; write(c.out / f"tiles/{i}_{j}.bin", m, d); c.gone = getattr(c, "gone", 0) + len(gone)
     print(f"boulders in a wall by the water: {was} of {len(all_)}, now {left}, {getattr(c, 'gone', 0)} had no room", flush=True); return was, left
+
+
+def seen(k, x, y, a):
+    """The outline of a boulder or a tuft of tall grass on the ground, as src/world/scatter.js draws it."""
+    if k == TUFT[0]: return shapely.Point(x, y).buffer(TUFT[1])
+    c, s = np.cos(a), np.sin(a); p = np.array(OUTLINE[k]) * size(x, y, 1); return shapely.Polygon(np.column_stack([x + p[:, 0] * c - p[:, 1] * s, y + p[:, 0] * s + p[:, 1] * c]))
+
+
+def off_ways(c, read, write, tiles=None):
+    """No boulder and no tall grass stands on what people walk or ride on. The blocks of a breakwater are set by chance over its outline, up to 1.4 m further, and a path
+    often begins right beside it. So this looks at every one as it is drawn, after the last step that moves any. tiles: the ground, as step 05 keeps it. Returns how many are left out."""
+    from shore import trodden
+    if tiles is None: tiles = pickle.load(open(CACHE / "ground.pkl", "rb"))["tiles"]
+    rows = []; data = {}
+    for t in c.tiles:
+        m, d = read(c.out / f"tiles/{t[0]}_{t[1]}.bin"); k = np.flatnonzero(np.isin(d["ok"] & 63, [*OUTLINE, TUFT[0]]))
+        if len(k): data[t[0], t[1]] = m, d; p = d["oxy"].reshape(-1, 2)[k] / 50 + [m["x"], m["y"]]; rows += [((t[0], t[1]), n, seen(int(d["ok"][n] & 63), *q, d["oa"][n] / 65535 * 2 * np.pi)) for n, q in zip(k, p)]
+    gone = {}
+    for n in trodden([r[2] for r in rows], tiles) if rows else (): gone.setdefault(rows[n][0], []).append(rows[n][1])
+    for t, k in gone.items():
+        m, d = data[t]; d = dict(d); keep = np.ones(len(d["ok"]), bool); keep[k] = False; d["oxy"] = d["oxy"].reshape(-1, 2)[keep].ravel(); d["ok"], d["oa"] = d["ok"][keep], d["oa"][keep]; write(c.out / f"tiles/{t[0]}_{t[1]}.bin", m, d)
+    n = sum(map(len, gone.values())); print(f"boulders and tufts of grass on a way: {n} of {len(rows)}, left out", flush=True); return n
 
 
 def pack(path, meta, arrays):

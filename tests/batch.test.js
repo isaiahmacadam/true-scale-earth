@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { Batch, Stretches } from '../src/world/batch.js';
 import { sendWhole } from '../src/core/numbers.js'; import { once } from '../src/city/coarse.js';
 import { BLOCK, FAR, FINE, pieces, tuck, turn } from '../src/city/tuck.js';
+import { coverShops } from '../src/world/shops.js';
 import { Groves } from '../src/world/groves.js';
 
 // a graphics card that keeps what it is given
@@ -80,6 +81,27 @@ test('directions keep to within one degree, and the straight ones come out exact
   const back = (w) => { const n = [(w & 255) / 127 - 1, 0, (w >> 8) / 127 - 1]; n[1] = 1 - Math.abs(n[0]) - Math.abs(n[2]); const t = Math.max(-n[1], 0); n[0] += n[0] < 0 ? t : -t; n[2] += n[2] < 0 ? t : -t; const l = Math.hypot(...n); return n.map((v) => v / l); };      // as in the shader of world/batch.js
   for (const n of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) back(turn(...n)).forEach((v, a) => assert.ok(Math.abs(v - n[a]) < 1e-9, `${n}`));
   for (let i = 0; i < 4000; i++) { const y = 1 - (i + .5) / 2000, r = Math.sqrt(1 - y * y), n = [r * Math.cos(i * 2.4), y, r * Math.sin(i * 2.4)], b = back(turn(...n)); assert.ok(n[0] * b[0] + n[1] * b[1] + n[2] * b[2] > Math.cos(Math.PI / 180)); }
+});
+test('the inner side of a parapet is drawn only from above it, from near by and not into the shadows', () => {
+  const pos = [0, 0, -50, 10, 0, -50, 10, 20, -50, 0, 20.5, -50, 10, 20.5, -50, 10, 20, -51], cut = (idx, rim) => pieces({ pos: new Float32Array(pos), nor: new Int8Array(24).fill(9), idx: new Uint32Array(idx), rim }), [d] = cut([0, 1, 2, 3, 4, 5], 3); assert.equal(d.idx.length, 3); assert.equal(d.edge.length, 3); assert.equal(d.lid, 20);
+  assert.equal(cut([0, 1, 2])[0].edge, undefined);
+  const s = scene(), b = new Batch(card(), s, ATTRS, {}, { rim: 200 }), p = b.add(tuck(d), 0, 0), m = s.list[0], from = (up, y) => { const c = looking(5, y, 5, 50); c.position.y = up; c.updateMatrixWorld(true); m.onBeforeRender(null, null, c); return drawn(m).map((t) => t.length); };
+  assert.deepEqual(from(19.9, 0), [3], 'from the street'); assert.deepEqual(from(20.2, 0), [3, 3], 'from the roof, lower than the top of the parapet'); assert.deepEqual(from(21, 0), [3, 3], 'from above'); assert.deepEqual(from(21, -400), [3], 'from afar');
+  const c = looking(5, 0, 5, 50); c.position.y = 30; c.updateMatrixWorld(true); m.pick(c, () => true); assert.deepEqual(drawn(m).map((t) => t.length), [3], 'in the shadows');
+  p.from += 3; p.count = 0; assert.deepEqual(from(21, 0), [0, 3], 'whatever is left out of the wall, the parapet stays whole');
+  for (let i = 0; i < 90; i++) b.add(tuck(cut([0, 1, 2, 3, 4, 5], 3)[0]), 0, 0); assert.equal(from(21, 0).length, 2 * 91, 'room for both of every piece');
+});
+
+test('a wall cut through a shop keeps its parapet, whether the back, the front or neither is left out', () => {
+  // each triangle at a height of its own: the back of the shop 0, the shared wall 20, the plain front 40, the parapet 60
+  const all = { back: [0, 2], wall: [20, 0], front: [40, 1] }, eye = looking(5, 0, 5, 50); eye.position.y = 90; eye.updateMatrixWorld(true);
+  for (const parts of [['front', 'wall', 'back'], ['wall', 'back'], ['front', 'wall'], ['back'], ['front'], []]) {
+    const rows = [...parts.map((k) => all[k]), [60, 0]], n = rows.length * 3, pos = new Float32Array(rows.flatMap(([y]) => [0, y, -50, 10, y, -50, 10, y + 5, -50])), nor = new Int8Array(rows.flatMap(([, mark]) => [0, 0, 127, mark, 0, 0, 127, mark, 0, 0, 127, mark]));
+    const s = scene(), b = new Batch(card(), s, ATTRS, {}), add = () => { const [d] = pieces({ pos, nor, fac: new Int16Array(n * 4), idx: Uint32Array.from({ length: n }, (_, i) => i), rim: n - 3 }), k = tuck(d); return Object.assign(b.add(k, 0, 0), { all: k.idx.length, plain: k.plain, backs: k.backs }); };
+    const first = add(), p = add(), m = s.list[0], seen = (look) => { look(); return drawn(m).flat().map(([, y]) => y).filter((y) => y % 20 === 0).filter((_, i) => i % 2 === 0).sort((a, b) => a - b); }, near = () => m.onBeforeRender(null, null, eye), dark = () => m.pick(eye, () => true); first.visible = false;
+    const want = (gone, more) => [...parts.filter((k) => k !== gone).map((k) => all[k][0]), ...more].sort((a, b) => a - b);
+    for (const [shell, gone] of [[null, 'back'], [[], 'front'], [null, 'back']]) { coverShops({ stone: [p], shell }); assert.deepEqual(seen(near), want(gone, [60]), `${parts} without the ${gone}`); assert.deepEqual(seen(dark), want(gone, []), `${parts} without the ${gone}, in the shadows`); }
+  }
 });
 test('walls cut into pieces are the same triangles, each once, in small boxes', () => {
   const pos = [], nor = [], fac = [], idx = []; for (let i = 0; i < 900; i++) { const x = (i * 37) % 400, z = (i * 91) % 380, k = pos.length / 3; for (const [a, b] of [[0, 0], [8, 0], [8, 9], [0, 9]]) { pos.push(x + a, b, z); nor.push(0, 0, 127, 0); fac.push(i % 251, a, b, 1); } idx.push(k, k + 1, k + 2, k, k + 2, k + 3); }
