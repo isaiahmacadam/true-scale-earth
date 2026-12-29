@@ -41,6 +41,15 @@ assert shapely.union_all(list(promenade.sand_spits(water, back, tip))).equals(ti
 # A turn at one end of the cut can bring the next length of wall closer to the sand.
 turn = LineString([(23.5, 0), (23.5, 8), (100, 8)])
 assert shapely.union_all(list(promenade.sand_spits(water, turn, tip))).equals(tip)
+# Another wall is nearer than the one that made the cut on its last four metres.
+# The thin strip still ends at x=40. Stopping at x=36 leaves high sand with a vertical end.
+corner = LineString([(0, 8), (42, 8), (42, 0)])
+tail = Polygon([(30, 0), (36, 0), (40, 0), (40, -.2)])
+bay = box(0, -20, 100, 8).difference(tail.union(box(40, -5, 100, 8)))
+assert shapely.union_all(list(promenade.sand_spits(bay, corner, tail))).equals(tail), "the cut stopped at a nearer wall"
+assert not list(promenade.sand_spits(bay, LineString([(42, 8), (42, 0)]), tail)), "no wall across the cut"
+bank = Polygon([(30, 0), (36, 0), (40, 0), (40, -3)])
+assert not list(promenade.sand_spits(bay.difference(bank), corner, bank)), "cut into a wide bank near a second wall"
 assert not list(promenade.sand_spits(water, back, empty)), "removed a bank without sand"
 assert not list(promenade.sand_spits(water, mapped, tip)), "removed a bank away from the cut"
 assert not list(promenade.sand_spits(box(0, 0, 100, 8), back, box(0, -25, 100, 0))), "cut into a wide beach"

@@ -655,19 +655,27 @@ def sand_spits(sea, mapped, sand):
     """A cut by shore.outside can leave a tongue of the old beach connected at one end.
     Its inside edge is the limit of the cut, exactly OUTSIDE metres from the mapped wall.
     Where sand continues on the far side, keep the measured beach below it instead."""
-    edge = []; r = shore.OUTSIDE
+    edge = []; known = []; r = shore.OUTSIDE
     shapely.prepare(mapped); shapely.prepare(sand)
     for ring in shapely.get_parts(sea.boundary):
         if not sand.intersects(ring): continue
-        p = np.asarray(ring.coords); mid = shapely.points((p[:-1] + p[1:]) / 2)
-        hit = shapely.dwithin(mapped, mid, r + .02) & ~shapely.dwithin(mapped, mid, r - .02) & shapely.dwithin(sand, mid, .02)
+        p = np.asarray(ring.coords); q = (p[:-1] + p[1:]) / 2; mid = shapely.points(q); beach = shapely.dwithin(sand, mid, .02)
+        hit = beach & shapely.dwithin(mapped, mid, r + .02) & ~shapely.dwithin(mapped, mid, r - .02)
+        if not hit.any(): continue
+        known.extend(mid[hit])
+        # At a bend a second wall can be nearer. Look across the cut to the wall that made it.
+        i = np.flatnonzero(beach & ~hit); v = p[i + 1] - p[i]
+        n = v[:, ::-1] * [-r, r] / np.maximum(.001, np.linalg.norm(v, axis=1)[:, None])
+        for side in (n, -n): hit[i] |= shapely.dwithin(mapped, shapely.points(q[i] + side), .02)
         edge.extend(shapely.linestrings(np.stack([p[:-1][hit], p[1:][hit]], axis=1)))
     for l in shapely.get_parts(shapely.line_merge(shapely.MultiLineString(edge))):
+        if not any(l.dwithin(m, .001) for m in known): continue
         strip = l.buffer(1.5 * r, cap_style="flat")
         for a in shapely.get_parts(strip.difference(sea)):
-            # A wider bank runs out of the strip. At a turn a sliver can approach the
-            # next length of wall. Keep everything within reach of the wall itself.
-            if not a.intersects(l) or a.distance(mapped) < r - ON or not l.buffer(1.5 * r - .02).covers(a): continue
+            if not a.intersects(l) or not l.buffer(1.5 * r - .02).covers(a): continue
+            # Only follow a known cut close to a second wall if the whole sliver fits
+            # within half a cell of the cut on the metre grid of the beach.
+            if a.distance(mapped) < r - ON and not l.buffer(.5).covers(a): continue
             if a.intersection(sand).area > a.area / 2: yield a
 
 
