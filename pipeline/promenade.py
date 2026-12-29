@@ -99,7 +99,8 @@ def profile(dtm=None, sea=None, roads=None):
                 d, i = tree.query(c); w = np.clip((7 - d) / 3, 0, 1); z = ndi.gaussian_filter1d(top[i] * w + z * (1 - w), 5, mode="nearest")
             out.append([kind, c, z])
         if kind == 0 and out: tree, top = cKDTree(np.vstack([c for _, c, _ in out])), np.concatenate([z for *_, z in out])
-    done = []
+    done = []; offsets = (3, 5, 7, 8.6)
+    if sea is not None: bank = sea.boundary.intersection(shore.natural()); shapely.prepare(bank)
     for kind, c, z in out:
         n = frame(c)[1]; P = shapely.points(c); count = np.ones(len(c))
         if roads is not None: count = np.clip((shapely.distance(P, roads) - .5) / 3, 0, 1)
@@ -107,7 +108,13 @@ def profile(dtm=None, sea=None, roads=None):
         side = np.zeros(len(c), int)
         if sea is not None:
             shapely.prepare(sea)
-            for s in (1, -1): side[(side == 0) & np.any([shapely.contains_xy(sea, c[:, 0] + n[:, 0] * o * s, c[:, 1] + n[:, 1] * o * s) for o in (3, 5, 7, 8.6)], 0)] = s
+            for s in (1, -1): side[(side == 0) & np.any([shapely.contains_xy(sea, c[:, 0] + n[:, 0] * o * s, c[:, 1] + n[:, 1] * o * s) for o in offsets], 0)] = s
+            # Only a wall holds the path level all the way to the water. At a natural bank
+            # keep the ordinary path width, or the lawn hangs in the air above the rock.
+            if not bank.is_empty:
+                i = np.flatnonzero(side)
+                sections = shapely.linestrings(np.stack([c[i], c[i] + n[i] * side[i, None] * offsets[-1]], 1))
+                side[i[shapely.intersects(bank, sections)]] = 0
         k = np.unique(np.append(np.arange(0, len(c), STEP), len(c) - 1)); done.append((kind, c[k], z[k], count[k], side[k]))
     return done + across(done, crossings_, dtm, sea, roads)
 
