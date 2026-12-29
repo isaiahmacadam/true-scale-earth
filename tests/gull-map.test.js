@@ -12,7 +12,7 @@ function visit(kept = []) {
 }
 
 test('it is on the map once you have passed as near as to the helicopter, stays there, moves with it, and nothing is said', () => {
-  const v = visit(); assert.deepEqual(v.at(61), []); assert.equal(v.saved.length, 0); assert.deepEqual(v.at(59), [[0, 0]]); assert.deepEqual(v.at(3000), [[0, 0]], 'also from far away'); v.hut.g.x = 7; v.hut.g.y = -3; assert.deepEqual(v.at(3000), [[7, -3]], 'where it is now'); v.hut.g.x = 9; assert.equal(v.map.berths.find((b) => b.kind === 'gull').x, 9, 'also while nothing is looked for, as during a drone flight');
+  const v = visit(); assert.deepEqual(v.at(61), []); assert.equal(v.saved.length, 0); assert.deepEqual(v.at(59), [[0, 0]]); assert.deepEqual(v.at(3000), [[0, 0]], 'also from far away'); v.hut.g.x = 7; v.hut.g.y = -3; assert.deepEqual(v.at(3000), [[7, -3]], 'where it is now'); Object.assign(v.hut.g, { x: 9, y: 4 }); assert.deepEqual(v.map.berths.filter((b) => b.kind === 'gull').map((b) => [b.x, b.y]), [[9, 4]], 'also while nothing is looked for, as during a drone flight');
   assert.deepEqual(v.said, []); assert.deepEqual(v.saved, [['gull']], 'kept once'); assert.ok(v.map.berths.every((b) => b.mark === MARK && !('name' in b))); assert.deepEqual(visit(['gull']).at(3000), [[0, 0]], 'and on the next visit');
   v.hut.on = true; assert.deepEqual(v.at(0), [], 'the arrow is enough'); v.hut.on = false; v.at(850); assert.equal(v.said.length, 1); assert.deepEqual(v.map.berths.map((b) => b.kind).sort(), ['gull', 'helicopter'], 'the others as before');
 });

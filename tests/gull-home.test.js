@@ -41,11 +41,34 @@ test('nothing of it is kept: after a reload it is in its place, also with a note
   for (const s of [note, flying, { ...note, left: { gull: { x: SPOT[0], y: SPOT[1], a: 0, z: 3.7 } } }]) { delete VEHICLES.gull; const r = new Rider(city, T), g = new Garage({ bike: flat() }, r, 'bike'); r.sky = sky; assert.ok(resume(r, g, streets, s)); const at = [r.x, r.y], v = visit({ rider: r, garage: g }); assert.ok(v.garage === g && v.s.rider === r && hypot(r.x - SPOT[0], r.y - SPOT[1]) < 3 && hypot(r.x - at[0], r.y - at[1]) < .01, 'you are where you were'); assert.ok(!r.stalls.gull.left); there(v, 'after a reload'); assert.ok(v.home() < 1); v.step(); there(v, 'and a moment later'); }
 });
 test('it lands beside you when you stand in its place, and nobody waits longer than a moment', () => { const v = visit(); v.be(...SPOT); v.garage.use('walk'); for (let i = 0; i < 40; i++) { v.look(v.g.x, v.g.y); v.step(); } v.rider.place(HX, HY); v.s.way.was = [HX, HY]; const w = v.watch(); there(v, 'with you in its place'); assert.ok(hypot(v.g.x - HX, v.g.y - HY) > 2, 'not into you'); assert.ok(w.t < 30); });
+
+// how near its body comes to yours, from your feet to your head
+const gap = ({ g, rider: r }) => { const m = middle(g) - r.z; return hypot(g.x - r.x, g.y - r.y, max(0, m - 1.8, -m)); };
+// off it flies, until ok() says so
+const off = (v, from, ok) => { v.be(...from); v.garage.use('walk'); for (let t = 0; t < 40 && !ok(); t += DT) { v.look(v.g.x, v.g.y); v.step(); } assert.ok(v.s.way.on && ok()); };
+const stand = (v, x, y) => { v.rider.x = x; v.rider.y = y; v.rider.z = T.surface(x, y, 6); v.s.way.was = [x, y]; };
 test('it never lands on you, also when you step onto its spot in the last metres', () => {
-  for (const from of [SPOT, NEAR]) for (const last of [4, 2, 1, .4]) for (const steps of [0, 150]) {
-    const v = visit(), { g, s, rider: r } = v, why = `${last} m before it lands${steps ? ', and you go after it' : ''}`, left = () => hypot(g.to[0] - g.x, g.to[1] - g.y); v.be(...from); v.garage.use('walk'); for (let t = 0; t < 40 && !(s.way.flies && g.spot && left() < last); t += DT) { v.look(g.x, g.y); v.step(); } assert.ok(s.way.on && left() < last, why);
-    r.place(g.to[0], g.to[1]); s.way.was = [r.x, r.y]; let jump = 0, near = 9; const to = [g.x, g.y, middle(g)], go = () => { v.look(g.x, g.y); v.step(); jump = max(jump, hypot(g.x - to[0], g.y - to[1], middle(g) - to[2])); to.splice(0, 3, g.x, g.y, middle(g)); };
-    for (let i = 0; i < steps && s.way.on; i++) { const dx = g.to[0] - r.x, dy = g.to[1] - r.y, d = hypot(dx, dy) || 1; r.x += dx / d * 1.4 * DT; r.y += dy / d * 1.4 * DT; go(); } let t = 0; for (; t < 30 && s.way.on; t += DT) go(); near = hypot(g.x - r.x, g.y - r.y);
-    there(v, why); assert.ok(near > 1.5, `${why}: ${near.toFixed(1)} m from you`); assert.ok(jump < .5, `${why}: ${jump.toFixed(2)} m in one step`); assert.ok(t < 20, `${why}: ${t.toFixed(0)} s`);
+  for (const from of [SPOT, NEAR]) for (const last of [4, 2, 1, .4]) {
+    const v = visit(), { g, s, rider: r } = v, why = `${last} m before it lands`; off(v, from, () => s.way.flies && g.spot && hypot(g.to[0] - g.x, g.to[1] - g.y) < last); stand(v, g.to[0], g.to[1]); const at = gap(v); let near = 9, jump = 0, t = 0;
+    for (; t < 60 && s.way.on; t += DT) { const a = [g.x, g.y, middle(g)]; v.look(g.x, g.y); v.step(); near = Math.min(near, gap(v)); jump = max(jump, hypot(g.x - a[0], g.y - a[1], middle(g) - a[2])); }
+    there(v, why); assert.ok(hypot(g.x - r.x, g.y - r.y) > 2, `${why}: ${hypot(g.x - r.x, g.y - r.y).toFixed(1)} m from you`); assert.ok(near > at * .5, `${why}: ${near.toFixed(2)} m from you on its way`); assert.ok(jump < .5, `${why}: ${jump.toFixed(2)} m in one step`); assert.ok(t < 30, `${why}: ${t.toFixed(0)} s`);
+  }
+});
+test('somebody who goes after it for two minutes: it comes down clear of them all the same, and is back once they stop', () => {
+  const dry = (x, y) => sky.water(x, y) === null || T.surface(x, y, 6) > sky.water(x, y) + .1;
+  for (const [speed, most] of [[1.67, 20], [5, 60], [11, 60]]) for (const mark of ['its spot', 'the gull']) {
+    const v = visit(), { g, s, rider: r } = v, why = `${speed} m/s after ${mark}`; off(v, SPOT, () => s.way.flies); stand(v, HX, HY); let near = 9, turns = 0, down = 0, was = null;
+    for (let t = 0; t < 120; t += DT) {
+      const to = mark === 'its spot' && s.way.flies && g.spot ? g.to : [g.x, g.y], dx = to[0] - r.x, dy = to[1] - r.y, d = hypot(dx, dy) || 1, k = Math.min(d, speed * DT) / d; if (s.way.on && dry(r.x + dx * k, r.y + dy * k)) { r.x += dx * k; r.y += dy * k; } r.z = T.surface(r.x, r.y, 6);
+      v.look(g.x, g.y); v.step(); if (s.way.on) near = Math.min(near, gap(v)); if (s.way.flies && g.spot && g.spot !== was) { was = g.spot; turns++; } if (!s.way.flies && !down) { down = t; assert.ok(hypot(g.x - r.x, g.y - r.y) > 2, `${why}: comes down ${hypot(g.x - r.x, g.y - r.y).toFixed(1)} m from you`); }
+    }
+    assert.ok(down && down < most, `${why}: down after ${down.toFixed(0)} s`); assert.ok(near > 1.5, `${why}: ${near.toFixed(2)} m from you on its way`); assert.ok(turns < 120, `${why}: ${turns} spots`); v.watch(120); there(v, `${why}, after you stop`);
+  }
+});
+test('as long as the ground around you hasn\'t arrived it stays in the air, and it is there once you look away', () => {
+  for (const away of [false, true]) {
+    const v = visit(), { g, s, rider: r, flock } = v; off(v, SPOT, () => s.way.flies && g.spot && hypot(g.to[0] - g.x, g.to[1] - g.y) < 4); stand(v, g.to[0], g.to[1]); flock.floor = () => null; let near = 9;
+    for (let t = 0; t < 20; t += DT) { v.look(g.x, g.y); v.step(); near = Math.min(near, gap(v)); assert.ok(s.way.flies, 'in the air'); } assert.ok(near > 2, `${near.toFixed(2)} m from you`);
+    if (away) { for (let i = 0; i < 60 && s.way.on; i++) { r.x += 1.5; v.look(HX, HY, true); v.step(); } assert.ok(!s.way.on && v.home() < 1); } else { delete flock.floor; v.watch(); there(v, 'once the ground is there'); assert.ok(hypot(g.x - r.x, g.y - r.y) > 2); }
   }
 });
