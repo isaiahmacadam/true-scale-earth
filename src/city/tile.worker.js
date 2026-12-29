@@ -292,7 +292,15 @@ function buildGround(d, ox, oy, exact, fineGrass) {
     const point = (i, j) => { const k = j * n + i; if (at[k] >= 0) return at[k]; const s = (a, b) => (h[b] && h[a] ? z(a) - z(b) : 0), dx = s(i ? k - 1 : k, i < n - 1 ? k + 1 : k) / 2, dy = s(j ? k - n : k, j < n - 1 ? k + n : k) / 2, l = 1 / Math.hypot(dx, dy, 1), rock = !(h[k] & 1024), e = rock ? .34 * Math.min(1, .03 + Math.abs(z(k) - SEA) * 1.8) : z(k) < 1.1 ? .008 : .06; at[k] = nv(); vert(i + (hash(i + ox, j + oy) - .5) * .7 * rock, j + (hash(j + oy, i + ox) - .5) * .7 * rock, z(k) + (hash(i * 7 + ox, j * 3 + oy) - .4) * e, dx * l, dy * l, l, rock ? M.shorerock : M.shoresand, way(0, i, j)); return at[k]; };
     // squares of 2 m are enough from further off, `mid` gets those, and where everything lies under water
     const drowned = (k) => { for (let q = 0; q < 9; q++) { const c = k + q % 3 + (q / 3 | 0) * n; if (z(c) > SEA - (h[c] & 1024 ? .12 : .5)) return false; } return true; };
-    const has = (i, j, s) => { const k = j * n + i; return h[k] && h[k + s] && h[k + n * s] && h[k + (n + 1) * s]; }, face = (to, i, j, s) => { const a = point(i, j), b = point(i + s, j), c = point(i + s, j + s), e = point(i, j + s); if (hash(j * n + i, ox) < .5) to.push(a, b, c, a, c, e); else to.push(a, b, e, b, c, e); };
+    const has = (i, j, s) => { const k = j * n + i; return h[k] && h[k + s] && h[k + n * s] && h[k + (n + 1) * s]; };
+    const face = (to, i, j, s) => {
+      const k = j * n + i, a = point(i, j), b = point(i + s, j), c = point(i + s, j + s), e = point(i, j + s);
+      let ac = hash(k, ox) < .5;
+      if (s === 1 && !((h[k] | h[k + 1] | h[k + n] | h[k + n + 1]) & 3072)) {      // exposed rock at all four corners
+        if (ac ? SEAMS.rockDrop(P.a, a, b, c, e, SEA) : SEAMS.rockDrop(P.a, b, c, e, a, SEA)) ac = !ac;
+      }
+      if (ac) to.push(a, b, c, a, c, e); else to.push(a, b, e, b, c, e);
+    };
     const stones = (x, y) => { const i = Math.min(399, Math.max(0, x | 0)), j = Math.min(399, Math.max(0, y | 0)), k = j * n + i, u = x - i, v = y - j, all = h[k] && h[k + 1] && h[k + n] && h[k + n + 1]; return all ? (z(k) * (1 - u) + z(k + 1) * u) * (1 - v) + (z(k + n) * (1 - u) + z(k + n + 1) * u) * v : -1; };
     for (const l of slants) for (const [c, m] of SEAMS.shoulder(split(l, 1), (x, y) => gz(x, y) + KERB, stones)) { const b = nv(); for (const o of c) vert(...o, ...m, M.shorerock, 0); I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
     same(I.n);

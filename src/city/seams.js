@@ -203,6 +203,19 @@ export function shoulder(p, top, stones) {
   return out;
 }
 
+// The corners of a metre of rock shift by up to 35 cm on each axis. That can leave a fall of
+// half a metre squeezed into 5 cm beside the chosen diagonal a-c, stretching the pebbles into
+// stripes. Take b-d only if both new faces spread out and face up. Keep the waterline.
+export function rockDrop(p, a, b, c, d, sea) {
+  a *= 3; b *= 3; c *= 3; d *= 3;
+  const low = p[b + 1] < p[d + 1] ? b : d;
+  if (p[low + 1] <= sea || Math.min(p[a + 1], p[c + 1]) - p[low + 1] <= .5) return false;
+  const area = (i, j, k) => (p[j + 2] - p[i + 2]) * (p[k] - p[i]) - (p[j] - p[i]) * (p[k + 2] - p[i + 2]);
+  if (Math.abs(area(a, c, low)) >= .05 * Math.hypot(p[a] - p[c], p[a + 2] - p[c + 2])) return false;
+  const wide = .05 * Math.hypot(p[b] - p[d], p[b + 2] - p[d + 2]);
+  return area(b, d, a) > wide && area(d, b, c) > wide;
+}
+
 // The shore continues under the land so that no slit opens at the water's edge. Only omit a face if
 // one land triangle covers it completely. Heights on both triangles are linear, so it suffices to check
 // the three corners. Check also on the grid used by the graphics card. Do this after the ground lookups.
