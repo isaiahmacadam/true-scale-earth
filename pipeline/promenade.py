@@ -10,6 +10,7 @@ import json, math
 import numpy as np, scipy.ndimage as ndi, shapely
 from scipy.spatial import cKDTree
 from shapely.ops import substring
+from thin import ordered
 from common import CACHE, CITY, OX, OY, ROOT, X0, Y0, layer, split
 import shore
 
@@ -505,6 +506,27 @@ def slabs(q, foot, heights):
     return np.array(joints), np.append(path, heights[-1, -1]), np.array(base), np.append(cap, cap[-1])
 
 
+def at_steps(q, t, u, mouths):
+    """Trim only the ends of a run, interpolating the heights at the cut and keeping the other joints."""
+    for end, other in ((0, 1), (-1, -2)):
+        while len(q) > 1 and mouths.dwithin(shapely.Point(q[end]), .36):
+            d = q[other] - q[end]; length = np.linalg.norm(d)
+            n = d[::-1] * ([1, -1] if end == 0 else [-1, 1]) / length
+            # Include both edges of the cap, with the variation of the stone in wallShape().
+            trim = 0
+            for off in (-.25, 0, .36):
+                edge = shapely.LineString(q[[end, other]] + off * n)
+                for point in shapely.get_coordinates(edge.intersection(mouths)):
+                    trim = max(trim, np.linalg.norm(point - edge.coords[0]))
+            if trim == 0: break
+            if length - trim > .35:
+                for v in (q, t, u): v[end] += (v[other] - v[end]) * (trim / length)
+                break
+            keep = slice(1, None) if end == 0 else slice(None, -1)
+            q, t, u = q[keep], t[keep], u[keep]
+    return q, t, u
+
+
 def wall(G, rows, gates=(), levels=None):
     """Where the granite wall stands, as runs of points that are the joints between the slabs on top: place, height of the path there,
     height of the ground at its foot, and the datum of the level slab starting there. The water is on the right.
@@ -516,6 +538,10 @@ def wall(G, rows, gates=(), levels=None):
         c = f[np.clip(np.round(y + OY - Y0).astype(int), 0, f.shape[0] - 1), np.clip(np.round(x + OX - X0).astype(int), 0, f.shape[1] - 1)].astype(int); return np.where((c > 0) & (c & shore.UNDER == 0), (c & 1023) / 100 - 1, np.nan), (c & shore.SAND) > 0
     mapped = shapely.union_all([r["geometry"] for r in layer("infrastructure") if r["class"] == "wall" and r["geometry"].geom_type == "LineString" and r["geometry"].intersects(near)]); shapely.prepare(mapped); read = reader()
     merged = shapely.union_all([l for l in lines if l.intersects(near) or l.dwithin(mapped, ON)]); steps = shapely.union_all([q[5] for q in shore.down()]).buffer(.05)
+    # At an oblique landing the line can miss the first riser by centimetres but the slab still
+    # covers the steps. Trim the fitted ends back to the shoulders, keeping the other joints.
+    mouths = shapely.union_all([l.buffer(w / 2 + .03, cap_style="square") for l, w, *_ in shore.down()])
+    shapely.prepare(mouths)
     # The wall ends against a solid building. Cut the line before smoothing so both ends sit at the
     # building, allowing for the 35 cm of slab and the difference between the mapped and built outlines.
     if "paving" in G:
@@ -557,7 +583,9 @@ def wall(G, rows, gates=(), levels=None):
             while at[-1] < b - 1: at.append(min(b - 1, at[-1] + (dice.uniform(1.5, 2.6))))
             if len(at) > 2 and at[-1] - at[-2] < .8: at.pop(-2)
             at = np.array(at); q = np.column_stack([np.interp(at, np.arange(len(m)), m[:, k]) for k in (0, 1)]); t = ndi.gaussian_filter1d(top, 2, mode="nearest"); t = np.interp(at, np.arange(len(t)), t); u = np.interp(at, np.arange(len(m)), ndi.minimum_filter1d(foot, 5))
-            runs.append((q, t, u)); total += at[-1] - at[0]
+            q, t, u = at_steps(q, t, u, mouths)
+            if len(q) > 1:
+                runs.append((q, t, u)); total += np.linalg.norm(np.diff(q, axis=0), axis=1).sum()
     if runs: runs = [opened(slabs(q, u, z), gates) for (q, t, u), z in zip(runs, bearings(runs, levels))]
     print("granite wall", len(runs), "runs", round(total), "m, slabs", sum(len(r[0]) - 1 for r in runs), flush=True); return runs
 
@@ -614,3 +642,74 @@ def behind(lines, runs, back=.2):
     near = shapely.union_all(new).buffer(1.1, cap_style="flat"); shapely.prepare(near); out = []
     for l in lines: out += [k for k in shapely.get_parts(l.difference(near)) if k.length > .05] if near.intersects(l) else [l]
     return out + new
+
+
+def offshore(G, runs, wet, fore, origin):
+    """Where shore.outside cut back to the mapped wall, the old ocean outline can leave thin islands.
+    A rock there still has its scan heights, but no flat lawn or paving with a quay around it.
+    Keep any island with a second mapped wall, building, deck or walk."""
+    if not runs: return (shapely.Polygon(),) * 3
+    wall = shapely.MultiLineString([q for q, *_ in runs])
+    front = shapely.union_all([l.buffer(-1.5 * shore.OUTSIDE, single_sided=True) for l in wall.geoms])
+    near = wall.buffer(1.1); front = front.difference(near)
+    outer = wall.buffer(2 * REACH)
+    mapped = shapely.union_all([r["geometry"] for r in layer("infrastructure") if r["class"] == "wall" and r["geometry"].intersects(outer)])
+    other = mapped.difference(near).buffer(.45)
+    holds = [G["paving"].b, G["pier"], G["road_deck"], *[G["final"][k] for k in ("road", "sidewalk", "path", "bike", "plaza")]]
+    shapely.prepare(front); out = []
+    for ring in (r for s in shapely.get_parts(G["sea"]) for r in s.interiors if front.intersects(r)):
+        a = shapely.Polygon(ring)
+        if not outer.covers(a) or not a.buffer(-shore.OUTSIDE).is_empty or other.intersects(a) or any(g.intersection(a).area > .01 for g in holds): continue
+        out.append(a)
+        # Expose the metre grid of the shore under the island. Fill missing samples from the bare scan.
+        x, y, u, v = a.bounds
+        X, Y = np.meshgrid(np.arange(np.floor(x), np.ceil(u) + 1), np.arange(np.floor(y), np.ceil(v) + 1))
+        take = shapely.contains_xy(a, X, Y); X, Y = X[take], Y[take]
+        j, i = (Y - origin[1]).astype(int), (X - origin[0]).astype(int)
+        inside = (j >= 0) & (j < wet.shape[0]) & (i >= 0) & (i < wet.shape[1])
+        j, i = j[inside], i[inside]
+        z = shore.scan(X[inside], Y[inside], bare=True)
+        fore[j, i] = np.where(fore[j, i], fore[j, i] & (shore.UNDER - 1), np.clip(np.round((z + 1) * 100), 0, 1023))
+        wet[j, i] = True
+    rocks = shapely.union_all(out).buffer(.02)       # the land vertices are rounded to centimetres
+    for g in (rocks, other, G["sea"]): shapely.prepare(g)
+    return rocks, front, other
+
+
+def off_rocks(x, y, cells, tris, rocks):
+    """05 cut the land triangles at the outlines of the islands. Drop only their tops."""
+    size = cells.shape[0] * 8
+    if not rocks.intersects(shapely.box(x, y, x + size, y + size)): return tris
+    mid = np.arange(4, size, 8)
+    cells[shapely.contains_xy(rocks, x + mid, y + mid[:, None])] = 255
+    out = {}
+    for k, (v, t) in tris.items():
+        p = v[t].mean(1) / 100 + (x, y); keep = ~shapely.contains_xy(rocks, *p.T)
+        if keep.all(): out[k] = v, t
+        elif keep.any(): out[k] = ordered(v[t[keep].reshape(-1)])
+    return out
+
+
+def sides(lines, sea, rocks, front, other):
+    """Only an edge with land behind it needs a side. Where the outline doubles back over the water
+    there is none. A bank facing the wall slopes down to the rock (2). A separate mapped wall on
+    solid ground keeps the same masonry as a plain quay, marked 3 so we can tell the two apart."""
+    for l, kind in lines:
+        if kind or not (front.dwithin(l, .36) or rocks.intersects(l)):
+            yield l, kind
+            continue
+        p = np.asarray(l.coords); mid = (p[1:] + p[:-1]) / 2; t = np.diff(p, axis=0)
+        n = t[:, ::-1] * [-1, 1] / np.maximum(np.hypot(*t.T), .001)[:, None]
+        left, right = [shapely.contains_xy(sea, *(mid + n * d).T) for d in (.05, -.05)]
+        on = shapely.contains_xy(front, *mid.T)
+        # Check one cap width past the end too, where an oblique flight interrupts the wall.
+        drop = shapely.contains_xy(rocks, *mid.T) | (shapely.dwithin(front, shapely.points(mid), .36) & left & right)
+        bank = on & (left ^ right)
+        tag = np.where(bank, np.where(shapely.contains_xy(other, *mid.T), 3, np.where(left, 2, -2)), 0)
+        tag[drop] = -1
+        cuts = np.r_[0, np.flatnonzero(np.diff(tag)) + 1, len(tag)]
+        for a, b in zip(cuts, cuts[1:]):
+            k = tag[a]
+            if k == -1: continue
+            q = p[a:b + 1]
+            yield shapely.LineString(q[::-1] if k == -2 else q), abs(k)     # shoulder() wants water on the left

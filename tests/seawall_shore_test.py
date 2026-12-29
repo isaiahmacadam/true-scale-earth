@@ -13,6 +13,16 @@ assert shore.spits(sea, heap, [LineString([(49.5, 5), (49.5, -30)])]).is_empty, 
 assert shore.spits(box(-10, -50, 110, 0), box(40, -9, 60, 4)).is_empty, "the land behind a heap of rock isn't a strip"
 mapped = LineString([(0, 6), (100, 6)]); sea = box(-10, -50, 110, 0).union(box(-10, -1, 20, 8)).difference(box(-10, 6, 110, 9)); read = lambda low: lambda x, y: np.where(np.asarray(y) > 6, 4., low)
 assert abs(shore.outside(sea, [mapped], read(2.)).area - 80 * 6) < 20, "the beach in front of the wall is still land"
+
+# A second wall needs its own evidence and land behind it. The same stroke doubled back across water is no wall.
+outer = LineString([(30, 0), (70, 0)]); front = box(20, -5, 80, 5); empty = Polygon()
+def sides(water, known):
+    return list(promenade.sides([(outer, 0)], water, empty, front, known))
+assert not list(promenade.sides([(outer, 0)], front, empty, box(30, .12, 70, 1), empty)), "a return stroke in an opening stays"
+assert sides(sea, outer.buffer(.45)) == [(outer, 3)], "a separate mapped retaining wall is lost"
+assert sides(sea, empty) == [(shapely.reverse(outer), 2)], "the bank should slope toward the sea"
+assert not sides(front, outer.buffer(.45)), "an edge with water on both sides still stands"
+assert list(promenade.sides([(outer, 0)], front, empty, empty, empty)) == [(outer, 0)], "changed an edge away from the seawall"
 assert shore.outside(sea, [mapped], read(3.8)).is_empty and shore.outside(sea, [mapped], read(np.nan)).is_empty, "level ground in front of a wall, or ground that the scan doesn't see, stays as the map draws it"
 
 # a level crossing through a lower beach stays, however long the beach is, and so does nothing else of the land there
