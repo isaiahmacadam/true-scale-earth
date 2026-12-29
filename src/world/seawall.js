@@ -82,8 +82,9 @@ class Shape {
 // The slabs from joint `from` to joint `to` of one run, and the wall below them. The water is on the right of the run
 export function wallShape(run, from, to, along, terrain) {
   const s = new Shape(run[from][0], run[from][1]), N = run.length, side = (i) => { const a = run[Math.max(0, i - 1)], b = run[Math.min(N - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; };
+  const slab = (j) => { const a = run[j], own = rnd(j * 3.1 + a[0]), path = (a[2] + run[j + 1][2]) / 2 + KERB, top = a[4] + KERB + TALL + (own - .5) * .02; return { own, path, top, under: Math.min(path, top - .26) }; };
   for (let j = from; j < to; j++) {
-    const a = run[j], b = run[j + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], na = side(j), nb = side(j + 1), own = rnd(j * 3.1 + a[0]), u0 = along[j], u1 = along[j + 1], path = (a[2] + b[2]) / 2 + KERB, top = a[4] + KERB + TALL + (own - .5) * .02, foot = Math.min(a[2], b[2]) + KERB - .08, under = Math.min(path, top - .26), w0 = IN + (rnd(j + a[1]) - .5) * .02, w1 = OUT + (rnd(j * 2.3 + a[1]) - .5) * .025;
+    const a = run[j], b = run[j + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], na = side(j), nb = side(j + 1), { own, path, top, under } = slab(j), u0 = along[j], u1 = along[j + 1], foot = Math.min(a[2], b[2]) + KERB - .08, w0 = IN + (rnd(j + a[1]) - .5) * .02, w1 = OUT + (rnd(j * 2.3 + a[1]) - .5) * .025;
     // A lawn or bare ground has no kerb lift. Carry the inside of the slab down that much
     // further unless there are already blocks below it.
     let base = foot - KERB;
@@ -99,7 +100,15 @@ export function wallShape(run, from, to, along, terrain) {
     const at = (e, o, z) => { const p = e ? b : a, n = e ? nb : na, g = e ? -GAP : GAP; return [p[0] + n[0] * o + t[0] * g, p[1] + n[1] * o + t[1] * g, z]; }, rows = [[-w0, base], [-w0, top - ROUND], [-w0 + ROUND, top], [w1 - ROUND, top], [w1, top - ROUND], [w1, under], [FACE - .04, under]];
     for (let k = 0; k + 1 < rows.length; k++) s.quad([at(1, ...rows[k]), at(0, ...rows[k]), at(0, ...rows[k + 1]), at(1, ...rows[k + 1])], [u1, u0, u0, u1], 0, own, path);
     for (const e of [0, 1]) { const p = rows.slice(0, 6).map((r) => at(e, ...r)), u = e ? u1 : u0; for (let k = 1; k + 1 < p.length; k++) { const q = [p[0], p[k], p[k + 1], p[k + 1]]; s.quad(e ? q : q.reverse(), [u, u, u, u], 0, own, path); } }
-    for (const [q, p, n, z, u] of [[j === 0, a, na, za, u0], [j + 2 === N, b, nb, zb, u1]]) if (q) { const i = [p[0] - n[0] * IN, p[1] - n[1] * IN], l = [[...i, z], deep(0, p, n, z), deep(0, p, n, under + .03), [...i, under + .03]], v = u + 1.2; s.quad(p === a ? l.reverse() : l, p === a ? [u, v, v, u].reverse() : [u, v, v, u], 1, own, path); }      // the ends of a run
+    // The blocks lean from the underside of each slab. At a step the higher face reaches further out,
+    // all the way to the foot. Close that side towards the lower slab, even across a mesh boundary.
+    for (const [i, p, n, z, u] of [[j - 1, a, na, za, u0], [j + 1, b, nb, zb, u1]]) {
+      const end = i < 0 || i + 1 === N;
+      if (!end && slab(i).under >= under) continue;
+      const back = [p[0] - n[0] * IN, p[1] - n[1] * IN], panel = [[...back, z], deep(0, p, n, z), deep(0, p, n, under + .03), [...back, under + .03]], v = u + 1.2;
+      const flip = end ? p === a : p === b;      // keep the existing run ends facing inwards
+      s.quad(flip ? panel.reverse() : panel, [u, v, v, u], 1, own, path);
+    }
   }
   return s.build();
 }

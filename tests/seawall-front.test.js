@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { parse } from '../src/city/format.js';
-import { Box3, Triangle, Vector3 } from 'three';
+import { Box3, Mesh, Raycaster, Triangle, Vector3 } from 'three';
 import { runsOf, wallShape } from '../src/world/seawall.js';
 
 const base = new URL('../public/data/vancouver/', import.meta.url);
@@ -58,6 +58,17 @@ test('no automatic quay stands in the water in front of the seawall', () => {
     }
   }
   assert.deepEqual(hits, []);
+});
+
+test('where the seawall steps the taller section closes both slits from the foot to the cap', () => {
+  const run = [[0, 0, 1, -.5, 1], [2, 0, 3, -.5, 3], [4, 0, 3, -.5, 3], [6, 0, 1, -.5, 1]];
+  // Draw only the high section, so both joints are also boundaries between meshes. Water is towards positive Z.
+  const wall = new Mesh(wallShape(run, 1, 2, [0, 2, 4, 6]));
+  for (const [x, dx] of [[-1, 1], [3, -1]]) for (const [height, out] of [[1, .48], [2.7, .1], [3.14, .25]]) {
+    const ray = new Raycaster(new Vector3(x, height, out), new Vector3(dx, 0, 0), 0, 1.001);
+    assert.ok(ray.intersectObject(wall).length, `open step from ${x} at height ${height}`);
+  }
+  wall.geometry.dispose(); wall.material.dispose();
 });
 
 test('the cap leaves the full width of each flight down to the shore open', () => {
