@@ -24,6 +24,7 @@ It holds for every city. The counts are what the first search of Vancouver found
 
 | What it looks like | Why it happens | Do this instead | What finds it |
 |---|---|---|---|
+| **A handrail disappears into the wall beside a shore stair or its posts float** | The cap reaches 20 cm over the steps and the sloping rail rises above each flat tread | Allow for the cap at the side of the flight and take the ends of each post from the tread and the straight rail | `tests/stairs.test.js` |
 | **A second wall runs across the beach or the cap bars half a stair** | The old shoreline doubled back over water, left a thin island or met the steps at an angle | Keep the scanned shore under the island, check for land on both sides of each edge and cut the fitted slabs at both shoulders of the flight | `tests/seawall-front.test.js` |
 | **The sand ends in a square step beside a bend** | A second wall came closer and the cut stopped early | Look across the cut for the wall that made it. Check both ends from the water and keep the broad bank | `tests/seawall_shore_test.py` |
 | **A dark line crosses the sand where a strip of land was cut back** | The lower beach kept the clearance for a path and a missing sample came back as rock | Match the height of the bank along the cut and its return, then ease back to the scan. Keep sand where the scan fills a gap in sand | `tests/seawall_shore_test.py` |

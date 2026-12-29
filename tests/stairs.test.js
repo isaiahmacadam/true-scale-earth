@@ -46,6 +46,23 @@ test('the lowest seaward riser closes the whole width down to the foot of both c
   }
 });
 
+test('the rail clears the cap at the sides of a shore stair and every post joins a tread to the rail', () => {
+  // One flight with deeper treads than the 30 cm beyond the last nose, one with shallower treads.
+  for (const length of [5.3, 2.5]) {
+    const s = new Site({ level: () => 3 }), rods = [], [f] = stairs(s, [], [[0, 1.8, 3, 3, 1.7, length, 0, 0, 0]]);
+    for (const make of s.extra.flatMap((o) => o.userData.makes || [])) make({ panel() {}, rod(a, b, r) { rods.push([a, b, r]); } });
+    const [[a, b, radius]] = rods.filter(([p, q]) => q[0] > p[0]);
+    assert.ok(b[0] <= f.L && Math.abs(a[1]) + radius < f.wide / 2 + .1 - .3);
+    const posts = rods.filter(([p, q]) => p[0] === q[0]); assert.ok(posts.length >= 3);
+    for (const [[x, y, z], top] of posts) {
+      const tread = f.z0 + f.risers.filter((d) => d <= x + 1e-6).length * f.rise;
+      assert.ok(z <= tread && z >= tread - .03);
+      assert.equal(y, a[1]);
+      assert.ok(Math.abs(top[2] - (a[2] + (b[2] - a[2]) * x / b[0])) < 1e-6);
+    }
+  }
+});
+
 test('every flight that the seawall opens for is built, over its whole length', () => {
   const cases = JSON.parse(readFileSync(new URL('./steps-down.json', import.meta.url))).cases; let n = 0;
   for (const { what, line, wide, top, foot, steps, long } of cases) { if (!steps) continue; n++;

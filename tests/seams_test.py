@@ -77,6 +77,46 @@ assert list(h[4, 2:7]) == [SAND | 252, SAND | 231, SAND | seams.shore.LEVEL | 25
 assert h[3, 4] == h[5, 4] == SAND | 216
 assert h[3, 3] == 268 and h[5, 5] == SAND | seams.UNDER | 252 and h[3, 5] == SAND | 201
 
+
+# At a diagonal beach landing the metre square under the last riser can be
+# part sand, part stone. Its buried corners still set the surface in between.
+def beach_landing():
+    line = LineString([(7.8, 7.6), (5.9, 5.5)])
+    flight = [(line, 1.8, 2.78, 1.81)]
+    h = np.full((11, 11), 247, np.uint16)
+    h[5, 5:8] = [SAND | 256, SAND | 246, SAND | seams.UNDER | 247]
+    h[6, 5:7] = [seams.UNDER | 247, 245]
+    h[4, 5] = SAND | 264
+    before = h.copy()
+    seams.landings(h, (0, 0), flight)
+    # The centre and both sides of the 1.8 m tread.
+    p = np.array(line.coords)
+    along = (p[1] - p[0]) / line.length
+    feet = p[1] + np.linspace(-.9, .9, 19)[:, None] * along[::-1] * [1, -1]
+    height = seams.ndi.map_coordinates((h & 1023) / 100 - 1, feet[:, ::-1].T, order=1)
+    assert np.max(np.abs(height - 1.81)) < .05, "the sand falls away at the lowest tread"
+    assert np.array_equal(h >> 10, before >> 10) and np.count_nonzero(h != before) == 5
+    done = h.copy()
+    seams.landings(h, (0, 0), flight)
+    assert np.array_equal(h, done), "a second pass raised the landing again"
+    # A rock landing has no beach to grade. Leave the bed, a pinned join,
+    # deep rock and a corner under a low deck as they were.
+    rock = before & ~np.uint16(SAND)
+    h = rock.copy()
+    seams.landings(h, (0, 0), flight)
+    assert np.array_equal(h, rock)
+    h = before.copy()
+    h[5, 5], h[5, 7], h[6, 5] = SAND | 135, seams.shore.LEVEL | SAND | 247, 180
+    limit = np.full(h.shape, 99.)
+    limit[6, 6] = 1.5 - seams.CLEARANCE
+    limit[5, 6] = 1.81 - seams.CLEARANCE
+    seams.landings(h, (0, 0), flight, limit)
+    assert h[5, 5] == SAND | 135 and h[5, 7] == seams.shore.LEVEL | SAND | 247
+    assert h[6, 5] == 180 and h[6, 6] == 245 and h[5, 6] == SAND | 281
+
+
+beach_landing()
+
 # A corner marked as under the cap can show in the last exposed square.
 # Lower the tall corner without raising a neighbouring one through paving.
 h = code(1.2)

@@ -62,11 +62,25 @@ function draw(s, f, height, bare) {
   });
   if (n < 5 || log || bare) return;
   // handrails along the noses of the steps: one on narrow stairs, both sides on others, and one more in the middle of wide ones
-  const lines = wide < 2 ? [w - .06] : wide < 5 ? [w - .06, .06 - w] : wide < 14 ? [w - .06, 0, .06 - w] : [w - .06, w / 3, -w / 3, .06 - w];
+  // The shore wall starts 10 cm outside the flight and its cap projects 30 cm over the opening. Leave room for a hand beside it.
+  const edge = f.shore ? max(0, w - .3) : w - .06;
+  const lines = wide < 2 ? [edge] : wide < 5 ? [edge, -edge] : wide < 14 ? [edge, 0, -edge] : [edge, w / 3, -w / 3, -edge];
   const nose = (d) => { let k = 0; while (k < n - 1 && risers[k + 1] <= d) k++; const e = k + 1 < n ? risers[k + 1] : null, base = z0 + (k + 1) * rise; return e !== null && e - risers[k] < PART ? base + rise * (d - risers[k]) / (e - risers[k]) : base; };
-  const stops = [risers[0]]; for (let k = 1; k < n; k++) if (risers[k] - risers[k - 1] >= PART) stops.push(risers[k - 1] + .3, risers[k]); stops.push(risers[n - 1] + .3); const posts = []; for (let i = 1; i < stops.length; i++) { const m = max(1, round((stops[i] - stops[i - 1]) / 1.6)); for (let j = i > 1 ? 1 : 0; j <= m; j++) posts.push(min(L, stops[i - 1] + (stops[i] - stops[i - 1]) * j / m)); }
+  const stops = [risers[0]], end = risers[n - 1] + .3;
+  if (!f.shore) for (let k = 1; k < n; k++) if (risers[k] - risers[k - 1] >= PART) stops.push(risers[k - 1] + .3, risers[k]);
+  stops.push(f.shore ? min(L, end) : end);
+  const posts = []; for (let i = 1; i < stops.length; i++) { const m = max(1, round((stops[i] - stops[i - 1]) / 1.6)); for (let j = i > 1 ? 1 : 0; j <= m; j++) posts.push(min(L, stops[i - 1] + (stops[i] - stops[i - 1]) * j / m)); }
   const turns = [...stops, ...f.bends.filter((d) => d > stops[0] && d < stops.at(-1))].sort((a, b) => a - b);
-  for (const u of lines) { const top = (d) => on(at(d, u), nose(d) + .92); for (const d of posts) { const p = top(d); s.rod([p[0], p[1], p[2] - .94], p, .019, steel, 4, true); } for (let i = 1; i < turns.length; i++) if (turns[i] - turns[i - 1] > .02) s.rod(top(turns[i - 1]), top(turns[i]), .021, steel, 5, i > 1 && i < turns.length - 1); }
+  // A shore flight has equal treads and one straight rail. Its posts end on the bar above and the flat step below.
+  const heightAt = f.shore ? (d) => z0 + rise * (1 + (n - 1) * d / stops.at(-1)) : nose;
+  for (const u of lines) {
+    const top = (d) => on(at(d, u), heightAt(d) + .92);
+    for (const d of posts) {
+      const p = top(d), base = f.shore ? z0 + min(n, Math.floor(d * n / L + 1e-6) + 1) * rise - .02 : p[2] - .94;
+      s.rod([p[0], p[1], base], p, .019, steel, 4, true);
+    }
+    for (let i = 1; i < turns.length; i++) if (turns[i] - turns[i - 1] > .02) s.rod(top(turns[i - 1]), top(turns[i]), .021, steel, 5, i > 1 && i < turns.length - 1);
+  }
 }
 
 // the height along a line that climbs evenly from a to b
