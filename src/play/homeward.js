@@ -38,7 +38,7 @@ export class Homeward {
     if (far > TRIP || (!this.sees(g.x, g.y, g.z) && (this.t > LONG || !this.sees(h.x, h.y, h.z)))) return this.there();
     this.pace = far / max(dt, .001); if (this.flies && !(g.spot && this.clear(g.spot))) this.aim();
     const by = Math.atan2(g.y - me.y, g.x - me.x) - g.a; if (this.flies && !g.spot && hypot(g.x - me.x, g.y - me.y) < 4 && g.z < me.z + 4) g.a += max(-6 * dt, min(6 * dt, Math.atan2(Math.sin(by), Math.cos(by))));      // you came in its way: aside, not over you
-    this.flock().step(g, dt, { x: me.x, y: me.y, z: me.z, v: 0, kin: true }, false, 0);
+    this.flock().step(g, dt, { x: me.x, y: me.y, z: me.z, v: this.pace, kin: g.state !== 'swim' }, false, 0);      // on the water it is as shy as the others
     if (g.state === 'swim') this.t = this.look = 0; else if (!this.flies && !g.off) { this.on = false; g.spot = null; }      // from the water it tries again by itself
   }
 }

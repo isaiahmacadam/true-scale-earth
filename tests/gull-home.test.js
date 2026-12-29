@@ -17,7 +17,7 @@ function visit(resumed) {
   const game = { rider, garage, camera, city, skyline: sky, gulls: { flock }, sound: {}, scene: new THREE.Scene(), landmarks: { models: {} }, head: { outside: { update() {} }, reset() {} }, ui: { root: el(), cut() {}, hint() {} } }, s = new Seagull(game, place, { by: (a) => a, store: { get: (k, v) => v, set() {} } }), g = s.g;
   // your eyes: at what you look, or away from it
   const look = (x, y, away) => { const z = rider.z + 1.7, k = away ? -1 : 1; camera.position.set(rider.x, z, -rider.y); camera.lookAt(rider.x + (x - rider.x) * k, away ? z : g.z, -(rider.y + (y - rider.y) * k)); camera.updateMatrixWorld(); };
-  const v = { rider, garage, s, g, flock, look, home: () => hypot(g.x - HX, g.y - HY), step() { flock.time += DT; g.act(g, DT); garage.tidy(DT); if (!s.on && hypot(g.x - rider.x, g.y - rider.y) > 90) s.home(); },
+  const v = { rider, garage, s, g, flock, look, home: () => hypot(g.x - HX, g.y - HY), step() { flock.time += DT; g.d = hypot(g.x - rider.x, g.y - rider.y); g.act(g, DT); garage.tidy(DT); if (!s.on && hypot(g.x - rider.x, g.y - rider.y) > 90) s.home(); },
     be(x, y) { rider.place(g.x + 1, g.y); assert.equal(garage.use('gull'), 'gull'); assert.ok(s.on); if (x !== undefined) { rider.spec.put(rider, x, y, 0); v.step(); } },
     // how it gets back while you watch it: the longest way in one step, and how it moved
     watch(most = 60) { let jump = 0, t = 0; const how = new Set(); for (; t < most && (s.way.on || !t); t += DT) { const a = [g.x, g.y, middle(g)]; look(g.x, g.y); v.step(); jump = max(jump, hypot(g.x - a[0], g.y - a[1], middle(g) - a[2])); how.add(g.state); } return { t, jump, how: [...how] }; } };
@@ -71,4 +71,20 @@ test('as long as the ground around you hasn\'t arrived it stays in the air, and 
     for (let t = 0; t < 20; t += DT) { v.look(g.x, g.y); v.step(); near = Math.min(near, gap(v)); assert.ok(s.way.flies, 'in the air'); } assert.ok(near > 2, `${near.toFixed(2)} m from you`);
     if (away) { for (let i = 0; i < 60 && s.way.on; i++) { r.x += 1.5; v.look(HX, HY, true); v.step(); } assert.ok(!s.way.on && v.home() < 1); } else { delete flock.floor; v.watch(); there(v, 'once the ground is there'); assert.ok(hypot(g.x - r.x, g.y - r.y) > 2); }
   }
+});
+
+// somebody has gone after it until it sat down on the water
+const afloat = () => { const v = visit(), { g, s, rider: r } = v; off(v, SPOT, () => s.way.flies); stand(v, HX, HY); for (let t = 0; t < 60 && g.state !== 'swim'; t += DT) { const d = hypot(g.x - r.x, g.y - r.y), k = Math.min(d, 11 * DT) / (d || 1), x = r.x + (g.x - r.x) * k, y = r.y + (g.y - r.y) * k; if (sky.water(x, y) === null) stand(v, x, y); v.look(g.x, g.y); v.step(); } assert.equal(g.state, 'swim'); return v; };
+test('on the water it makes way for a swimmer and for a boat like every other gull, and comes home', () => {
+  // m/s, m beside it at which they pass, how deep their feet are, whether it goes
+  for (const [who, speed, beside, deep, goes] of [['a swimmer', 1.2, 0, 1.4, true], ['a boat', 10, 4, 0, true], ['a boat far off', 10, 40, 0, false]]) {
+    const v = afloat(), { g, s, rider: r } = v, a = Math.atan2(g.y - HY, g.x - HX) + Math.PI / 2, c = Math.cos(a), n = Math.sin(a), [x, y] = [g.x, g.y], at = (d) => { r.x = x + c * d - n * beside; r.y = y + n * d + c * beside; r.z = sky.sea - deep; }; g.wait = 99; at(-30); s.way.was = [r.x, r.y]; let near = 99, left = 0;
+    for (let d = -30; d < 30; d += speed * DT) { at(d); v.look(g.x, g.y); v.step(); near = Math.min(near, gap(v)); if (!left && g.state !== 'swim') left = hypot(x - r.x, y - r.y); }
+    assert.equal(left > 0, goes, who); if (!goes) continue; assert.ok(near > 2, `${who}: ${near.toFixed(1)} m from it`); v.watch(); there(v, `after ${who}`);
+  }
+});
+test('it also gets away from somebody who goes after it into the water', () => {
+  const v = visit(), { g, s, rider: r } = v; off(v, SPOT, () => s.way.flies); stand(v, HX, HY); let near = 99, wet = 0, swum = 0;
+  for (let t = 0; t < 120 && (s.way.on || !t); t += DT) { const w = sky.water(r.x, r.y), d = hypot(g.x - r.x, g.y - r.y), k = Math.min(d, (w === null ? 11 : 1.5) * DT) / (d || 1); r.x += (g.x - r.x) * k; r.y += (g.y - r.y) * k; r.z = w === null ? T.surface(r.x, r.y, 6) : w - 1.4; if (w !== null) swum += DT; v.look(g.x, g.y); v.step(); near = Math.min(near, gap(v)); if (g.state === 'swim') wet += DT; }
+  assert.ok(wet > 0 && swum > 0, 'both were in the water'); assert.ok(near > 1.5, `${near.toFixed(1)} m from it`); v.watch(120); there(v, 'after that');
 });
