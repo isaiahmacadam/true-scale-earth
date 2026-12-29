@@ -194,7 +194,7 @@ Killarney Manor, 2890 Point Grey Road. The photos belong to those who took them 
 | Photo | What it showed |
 |---|---|
 | [ten photos on blurealty.com](https://www.blurealty.com/buildings/killarney-manor/), taken on 9 and 16 November 2021 by the date inside the files, photographer not named | the court from the street and from halfway, the gate posts and the wall, windows, balconies, canopy, roof storey, trees and shrubs in autumn |
-| a photo by night, sent by a contributor | the entrance: steps, railings, columns, door, side windows, fan window, stair window with its landings, lantern and wall lamps, where their light falls |
+| a photo by night, sent by a contributor, date not known | the entrance: steps, railings, columns, door, side windows, fan window, stair window with its landings, lantern and wall lamps, where their light falls |
 
 Seaforth Armoury, 1650 Burrard Street, from Wikimedia Commons. Both photos solved for their camera together with the laser scan of 2016, so that windows and ledges are right to about 15 cm. It was cream in 2007 and white in 2012: the model shows it white. Dates and architects from [Canada's Historic Places](https://historicplaces.ca/en/rep-reg/place-lieu.aspx?id=9494), [Wikipedia](https://en.wikipedia.org/wiki/Seaforth_Armoury) and the [Vancouver Heritage Site Finder](https://www.heritagesitefinder.ca/location/1650-burrard-st-vancouver-bc), read 24 December 2026. The stag's head over the entrance is our own simplified drawing, without the regiment's motto. `turned` in `seaforth-parts.js` draws round walls that are shaded smoothly and leaves windows open in them. Looked at only.
 

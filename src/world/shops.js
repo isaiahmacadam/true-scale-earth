@@ -163,7 +163,10 @@ export class Shops {
     for (const t of this.city.tiles.values()) {
       if (!t.shops?.length) continue; let d = 1e9, e = 1e9; for (const s of t.shops) { const q = Math.hypot(s.x - x, s.y - y, s.z - z); const shop = isShop(s.type); d = Math.min(d, shop ? q : q + 60); e = Math.min(e, shop ? q : q + SHELLS - SEEN); } const near = 130 * this.reach, fine = Array.isArray(t.fine);
       t.want = d < near + 45 * fine ? 'fine' : e < SHELLS + 80 * (fine || Array.isArray(t.shell)) ? 'shell' : null;
-      if (!t.want) { this.drop(t, 'fine'); this.drop(t, 'shell'); } else if (!t[t.want]) { t[t.want] = 'asked'; t.worker.postMessage({ fronts: t.id, what: t.want }); } else if (t.want === 'shell' && Array.isArray(t.shell)) this.drop(t, 'fine');
+      if (!t.want) { this.drop(t, 'fine'); this.drop(t, 'shell'); } else if (!t[t.want]) {
+        if (!t.worker) { t.ref.fronts = true; continue; }
+        t[t.want] = 'asked'; t.worker.postMessage({ fronts: t.id, what: t.want });
+      } else if (t.want === 'shell' && Array.isArray(t.shell)) this.drop(t, 'fine');
     }
   }
   drop(t, k) { if (!Array.isArray(t[k])) return; for (const m of t[k]) { t.group.remove(m); m.geometry.dispose(); if (m.userData.map) { m.userData.map.dispose(); m.material.dispose(); } } t[k] = null; coverShops(t); }

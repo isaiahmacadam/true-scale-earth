@@ -24,8 +24,8 @@ function answer({ id, near, body, full, walls, fineGrass }) {
   if (full || walls) d.build = [tuck(mesh())];
   return d;
 }
-function world(phone = false) {
-  asked.length = 0; const tiles = []; for (let i = 0; i < 20; i++) tiles.push([i, 0]);
+function world(phone = false, tiles = Array.from({ length: 20 }, (_, i) => [i, 0])) {
+  asked.length = 0;
   const city = new City({ add() {}, remove() {} }, { tiles, grid: [0, 0], extent: [0, 0, 8000, 400], tile: 400, seaLevel: 0 }, '', null, trees, null, card, 3, !phone), log = [];
   const settle = (x, up = 0) => { city.update(x, 200, 0, 0, up); while (asked.length) { const [w, m] = asked.shift(); log.push(m); w.onmessage({ data: answer(m) }); } city.update(x, 200, 0, 0, up); };
   return { city, log, settle, exact: () => city.index.filter((t) => t.near).map((t) => t.i) };
@@ -182,6 +182,137 @@ test('at 94 km/h a late tile, a failed request and a stopped worker cannot stran
     if (['late', 'silent', 'busy', 'queue', 'exhausted'].includes(fault)) {
       assert.ok(frames >= 20, fault); assert.deepEqual(waits, [true, false], fault);
     }
+  }
+});
+
+function clock(test) {
+  test.mock.timers.enable({ apis: ['setTimeout'] }); test.mock.method(console, 'error', () => {});
+  let now = 0; test.mock.method(performance, 'now', () => now);
+  return () => { now += 250; test.mock.timers.tick(250); };
+}
+
+test('a phone downloads the ground once even when the bytes take 33 seconds', (test) => {
+  const tick = clock(test), { city } = world(true); city.workers.length = city.each = 1;
+  assert.equal(city.here(4200, 200, 0), false);
+  const [w, m] = asked.shift(); assert.equal(m.id, '10_0');
+  for (let i = 1; i <= 132; i++) {
+    tick(); if (i % 4 === 0) w.onmessage?.({ data: { alive: 1, id: m.id } });
+    city.update(4200, 200); assert.equal(city.here(4200, 200, 0), false);
+  }
+  assert.ok(city.workers.includes(w), 'a steady transfer keeps its worker');
+  w.onmessage({ data: answer(m) });
+  assert.equal(city.here(4200, 200, 0), true); assert.ok(city.index[10].near && city.index[10].full);
+  assert.equal(asked.some(([, job]) => job.id === m.id), false);
+});
+
+test('the deadline releases the rider without cancelling a transfer that is still making progress', (test) => {
+  const tick = clock(test), { city } = world(true, [[0, 0]]); city.workers.length = city.each = 1;
+  assert.equal(city.here(200, 200, 0), false); const [w, m] = asked.shift();
+  for (let n = 1; n <= 484; n++) {
+    tick(); if (n % 4 === 0) w.onmessage?.({ data: { alive: 1, id: m.id } });
+    city.update(200, 200); assert.equal(city.here(200, 200, 0), n >= 480);
+  }
+  assert.ok(city.workers.includes(w)); w.onmessage({ data: answer(m) });
+  assert.ok(city.index[0].near); assert.equal(city.failed, 0); assert.equal(city.busy, 0);
+});
+
+test('the two jobs of a worker have separate clocks for download progress', (test) => {
+  const tick = clock(test), { city } = world(); city.workers.length = 1;
+  city.here(200, 200, 0); const [[w, first], [, other]] = asked;
+  const step = (id) => { tick(); w.onmessage?.({ data: { alive: 1, id } }); city.update(200, 200); assert.equal(city.here(200, 200, 0), false); };
+  for (let n = 0; n < 40; n++) step(first.id);
+  assert.ok(city.workers.includes(w), 'the ground is still coming');
+  for (let n = 0; n < 31; n++) step(other.id);
+  assert.ok(city.workers.includes(w), 'the last byte came less than eight seconds ago');
+  step(other.id);
+  assert.ok(!city.workers.includes(w), 'bytes of another tile cannot hide eight seconds of silence');
+  assert.equal(city.index[0].tries, 1); assert.ok(!city.index[1].tries);
+});
+
+test('one stop where four tiles meet has one deadline, even as the first tile arrives', (test) => {
+  const tick = clock(test), grid = [[0, 0], [1, 0], [0, 1], [1, 1]];
+  for (const arrives of [false, true]) {
+    const { city } = world(true, grid), waits = []; city.onWait = (on) => waits.push(on);
+    const here = () => city.here(400, 400, 0); assert.equal(here(), false);
+    for (let n = 1; n <= 480; n++) {
+      tick();
+      if (arrives && n === 28) { const [w, m] = asked[0]; w.onmessage({ data: answer(m) }); }
+      city.update(400, 400); assert.equal(here(), n === 480, `after ${n / 4} s`);
+    }
+    assert.equal(city.tiles.size, +arrives); assert.equal(city.failed, 4 - arrives);
+    assert.deepEqual(waits, [true, false]); assert.ok(here());
+  }
+});
+
+test('ground arriving during 130 seconds on the map cannot release a jump to missing ground', (test) => {
+  const tick = clock(test), { city, settle } = world(true);
+  assert.equal(city.here(200, 200, 0), false);
+  for (let n = 0; n < 520; n++) { tick(); settle(200); }
+  assert.equal(city.here(6200, 200, 0), false);
+  assert.equal(city.failed, 0);
+});
+
+test('after 100 seconds a jump starts a new wait, even inside the same tile', (test) => {
+  const tick = clock(test);
+  for (const x of [6200, 320]) {
+    const { city } = world(true); assert.equal(city.here(200, 200, 0), false);
+    for (let n = 0; n < 400; n++) { tick(); city.update(200, 200); assert.equal(city.here(200, 200, 0), false); }
+    assert.equal(city.here(x, 200, 0), false);
+    for (let n = 1; n <= 480; n++) { tick(); city.update(x, 200); assert.equal(city.here(x, 200, 0), n === 480, `jump to ${x}, after ${n / 4} s`); }
+  }
+});
+
+test('a jump to ground already there ends the stop at once', (test) => {
+  const tick = clock(test), { city } = world(true, [[0, 0], [1, 0]]), waits = [];
+  city.onWait = (on) => waits.push(on); assert.equal(city.here(200, 200, 0), false);
+  const [w, m] = asked.find(([, m]) => m.id === '1_0'); w.onmessage({ data: answer(m) });
+  for (let n = 0; n < 4; n++) { tick(); city.update(200, 200); assert.equal(city.here(200, 200, 0), false); }
+  assert.ok(city.here(600, 200, 0)); assert.deepEqual(waits, [true, false]); assert.equal(city.failed, 0);
+});
+
+test('only time spent asking for the ground counts towards the deadline', (test) => {
+  const tick = clock(test), { city } = world(true);
+  assert.equal(city.here(200, 200, 0), false);
+  for (let n = 1; n <= 480; n++) {
+    if (n === 401) {
+      for (let k = 0; k < 520; k++) { tick(); city.update(200, 200); }
+      assert.equal(city.here(200, 200, 0), false, 'the map was open');
+    }
+    tick(); city.update(200, 200); assert.equal(city.here(200, 200, 0), n === 480);
+  }
+});
+
+test('a shop can ask again after the worker holding its fronts is replaced', async (test) => {
+  const { Shops, lettering } = await import('../src/world/shops.js'), { buildShells, buildDetails } = await import('../src/city/shopfronts.js');
+  await lettering(); const doc = globalThis.document; test.after(() => { globalThis.document = doc; });
+  globalThis.document = { createElement: () => ({ getContext: () => ({ measureText: () => ({ width: 40 }), fillText() {} }) }) };
+  const tick = clock(test), front = { a: [0, 0], t: [1, 0], o: [0, -1], W: 7, z: 10, low: 9.9, high: 9.98, top: 14.2, H: 4.2, type: 30, name: '', line: '', walk: 4.5, no: 12, ground: () => 9.95 };
+  for (const pending of [true, false]) {
+    const { city } = world(true, [[0, 0], [1, 0]]), shops = new Shops(city); city.workers.length = city.each = 1;
+    const look = () => shops.update(pending ? 500 : 200, 200, 0, 12);
+    city.update(200, 200); const [old, first] = asked.shift();
+    old.onmessage({ data: { ...answer(first), shops: [{ x: 200, y: 200, z: 0, type: 30 }] } });
+    const tile = city.tiles.get(first.id), stone = tile.stone;
+    if (pending) { look(); assert.equal(tile.shell, 'asked'); }
+    asked.length = 0; city.here(600, 200, 0);
+    for (let n = 0; n < 32; n++) { tick(); city.update(600, 200); assert.equal(city.here(600, 200, 0), false); }
+    assert.ok(!city.workers.includes(old)); look();
+    const knows = new Set();
+    for (let n = 0; n < 12; n++) {
+      tick(); city.update(600, 200); look();
+      while (asked.length) {
+        const [w, m] = asked.shift(); assert.notEqual(w, old);
+        if (m.fronts) {
+          assert.ok(knows.has(w), 'the replacement has rebuilt the fronts');
+          w.onmessage({ data: { detail: m.fronts, what: m.what, mesh: m.what === 'fine' ? buildDetails([front]) : buildShells([front]) } });
+        } else {
+          if (m.id === first.id && (m.body || m.walls)) knows.add(w);
+          w.onmessage({ data: answer(m) });
+        }
+      }
+    }
+    assert.equal(pending ? tile.shell?.length : tile.fine?.length, pending ? 1 : 2); assert.ok(knows.has(tile.worker));
+    assert.equal(tile.stone, stone, 'no second set of walls'); assert.equal(city.busy, 0);
   }
 });
 

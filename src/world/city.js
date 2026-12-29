@@ -4,7 +4,7 @@
 import { joined } from '../city/markings.js';
 import { ramps } from '../city/ramps.js';
 import * as THREE from 'three';
-import { EXT, mark, news } from '../city/format.js';
+import { EXT, columnOf, mark, news } from '../city/format.js';
 import { Solid } from './solid.js';
 import { soon, shadeNear } from './small.js';
 import { Batch, Pieces, boxAt } from './batch.js';
@@ -42,7 +42,13 @@ export class City extends Solid {
       w.has = 0; w.jobs = []; w.quiet = 0;
       w.onmessage = ({ data }) => {
         w.quiet = 0; w.spoke = true;
-        if (data.alive) { globalThis.loading?.beat(); if (data.open) globalThis.loading?.open(data.open); w.open = (w.open || 0) + (data.open || 0); return; }
+        if (data.alive) {
+          globalThis.loading?.beat();
+          if (data.open) { globalThis.loading?.open(data.open); w.open = (w.open || 0) + data.open; }
+          // Only bytes of this tile, its column or the shared homes file count.
+          else for (const t of w.jobs) if (data.id === t.id || data.id === 'homes' || data.id === columnOf(t.i, data.shops)) { t.age = 0; t.received = performance.now(); }
+          return;
+        }
         if (data.news) { news.date = Math.max(news.date, data.news.date); news.missed += data.news.missed; return; }
         if (data.detail) this.onDetail?.(data.detail, data.mesh, data.what); else this.done(w, data);
       };
@@ -58,6 +64,11 @@ export class City extends Solid {
     if (!this.workers.includes(w)) return;
     console.error('tile worker', why); w.terminate(); w.onmessage = w.onerror = w.onmessageerror = null;
     this.workers.splice(this.workers.indexOf(w), 1); if (w.open) globalThis.loading?.open(-w.open);
+    // The descriptions of the shop fronts lived on this worker. Keep what is already drawn.
+    for (const t of this.tiles.values()) if (t.worker === w) {
+      t.worker = null;
+      for (const k of ['shell', 'fine']) if (t[k] === 'asked') { t[k] = null; t.ref.fronts = true; }
+    }
     for (const t of w.jobs) {
       this.busy--;
       if (w.spoke && !lame && (!stuck || stuck === t)) this.miss(t);
@@ -79,23 +90,17 @@ export class City extends Solid {
   listen() {
     const now = performance.now(), gap = Math.min(2000, now - (this.heard ?? now)); this.heard = now;
     for (const w of [...this.workers]) {
-      for (const t of w.jobs) t.age += gap;
+      for (const t of w.jobs) t.age += Math.min(gap, now - (t.received ?? 0));
       if (!w.has) w.quiet = 0; else if ((w.quiet += gap) > SILENT) this.lose(w, 'no answer');
     }
     // A worker can answer for its other tile all day. Time the job that holds up travel,
     // or free one place if every job ahead of it has stalled. Don't count a sleeping tab.
-    const t = this.blocked; if (!t || t.near) return;          // it came, and nobody has asked since, as with the map open
-    this.waited += gap;
+    const t = this.blocked; if (!t || t.near) return;      // nobody has asked again since it came, as with the map open
     if (!this.told && this.waited >= 500) { this.told = true; this.onWait?.(true); }
     if (!this.workers.length && !this.hiring && this.lost > 6 && this.waited >= this.retryAt) {
       this.retryAt = this.waited + STRANDED; this.hire();
     }
     if (this.waited < 2000) return;
-    // Whatever went wrong, even if no worker ever starts: nobody stands still for longer than this
-    if (this.waited >= LONGEST) {
-      for (const w of [...this.workers]) if (w.jobs.includes(t)) this.lose(w, 'waiting for ground', true);
-      t.tries = 2; this.miss(t); return;
-    }
     const w = t.state === 1 ? this.workers.find(w => w.jobs.includes(t) && stalled(t))
       : this.workers.every(w => w.has === this.each) && this.workers.find(w => w.jobs.every(stalled));
     if (w) { for (const j of w.jobs) if (stalled(j)) j.slow = (j.slow || 0) + 1; this.lose(w, 'waiting for ground', false, t); }
@@ -120,7 +125,7 @@ export class City extends Solid {
   update(x, y, vx = 0, vy = 0, up = 0) {
     this.listen(); const px = x + vx * 6, py = y + vy * 6; this.eye = [x, y, up]; this.lead = [px, py]; for (const t of this.tiles.values()) { if (t.ref.near && !this.close(t.ref, this.comes() + SPARE)) this.thin(t); if (t.ref.full && !this.close(t.ref, this.buildings + SLACK)) this.lower(t); this.detail(t); } this.groves.update(); this.boxes.update(); this.beside?.(x, y, up);
     if (this.failed) for (const t of this.index) if (t.state === 3 && performance.now() > t.next) t.state = this.tiles.has(t.id) ? 2 : 0;
-    this.queue = this.index.filter((t) => t.state === 0 ? this.dist(t, x, y) < this.radius : t.state === 2 && (!t.near && this.close(t, this.comes()) || !t.full && this.close(t, this.buildings))).map((t) => [t, ...this.rank(t, x, y, px, py)]).sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[3] - b[3]).map(([t]) => t); this.pump();
+    this.queue = this.index.filter((t) => t.state === 0 ? this.dist(t, x, y) < this.radius : t.state === 2 && (t.fronts || !t.near && this.close(t, this.comes()) || !t.full && this.close(t, this.buildings))).map((t) => [t, ...this.rank(t, x, y, px, py)]).sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[3] - b[3]).map(([t]) => t); this.pump();
     // one that a worker is still building walls or ground for waits for them, and goes the next time: what comes for a tile that is gone finds nothing to join
     if (this.radius < 1e8) for (const t of this.tiles.values()) if (t.ref.state !== 1 && this.dist(t.ref, x, y) > this.radius + 500 && (!this.watch || this.dist(t.ref, this.watch[0], this.watch[1]) > this.radius + 500)) this.drop(t);
   }
@@ -167,10 +172,10 @@ export class City extends Solid {
   // each worker has two: while it builds one, the other is on its way. On a phone only one, because memory is short there
   pump() {
     for (let k = 0; k < this.each; k++) for (const w of this.workers) if (w.has === k && this.queue?.length) {
-      const t = this.queue.shift(); t.state = 1; t.age = 0; w.has++; w.jobs.push(t); this.busy++;
+      const t = this.queue.shift(); t.state = 1; t.age = 0; t.received = null; w.has++; w.jobs.push(t); this.busy++;
       const body = !this.tiles.has(t.id), full = !t.full && this.close(t, this.buildings);
       try {
-        w.postMessage({ id: t.id, fineGrass: this.fineGrass, near: !t.near && this.close(t, this.comes()), body, full: body && full, walls: !body && full, shells: this.close(t, SHELLS), url: new URL(`${this.base}tiles/${t.id}.${EXT}`, location.href).href });
+        w.postMessage({ id: t.id, fineGrass: this.fineGrass, near: !t.near && this.close(t, this.comes()), body, full: body && full, walls: !body && (full || !!t.fronts), shells: this.close(t, SHELLS), url: new URL(`${this.base}tiles/${t.id}.${EXT}`, location.href).href });
       } catch (e) { this.lose(w, e.message, true); }
     }
   }
@@ -181,7 +186,15 @@ export class City extends Solid {
     if (d.lame) return this.lose(w, d.error, true);
     w.has--; w.jobs = w.jobs.filter((t) => t.id !== d.id); this.busy--; const ref = this.index.find((t) => t.id === d.id);
     if (d.error) { console.error('tile', d.id, d.error); this.miss(ref); this.pump(); return; }
-    ref.state = 2; this.found(ref); if (d.light) this.body(ref, d, w); else if (d.build) this.raise(this.tiles.get(d.id), d); if (d.ground) this.exact(this.tiles.get(d.id), d); this.pump();
+    ref.state = 2; this.found(ref);
+    if (d.light) { ref.fronts = false; this.body(ref, d, w); }
+    else if (d.build) {
+      const tile = this.tiles.get(d.id);
+      // Building the walls also restores the fronts on the new worker. Wake Shops even if the rider never moved.
+      if (!tile.worker) { tile.worker = w; ref.fronts = false; if (tile.shops?.length) this.version++; }
+      if (!ref.full) this.raise(tile, d);
+    }
+    if (d.ground) this.exact(this.tiles.get(d.id), d); this.pump();
   }
   mesh(g, d, geo, mat, cast) { return this.put(g, d, new THREE.Mesh(geo, mat), cast); }
   put(g, d, m, cast) { m.position.set(d.x, 0, -d.y); m.receiveShadow = true; m.castShadow = cast; m.matrixAutoUpdate = false; m.updateMatrix(); g.add(m); return m; }
@@ -247,12 +260,29 @@ export class City extends Solid {
   here(x, y, up) {
     if (!this.eye || Math.hypot(x - this.eye[0], y - this.eye[1]) > 60) this.update(x, y, 0, 0, up);
     // A wall can still be on its way after the exact ground is in place.
-    const far = Math.min(20, this.radius), t = this.index.find(t => !t.near && !t.lost && this.dist(t, x, y) < far && (!this.tiles.has(t.id) || this.close(t, this.comes())));
-    if (this.blocked !== t) {
-      this.waited = t && this.blocked?.lost ? Math.min(this.waited, LONGEST - 20000) : 0;      // the tile beside one that never came: not all of that time again
-      this.blocked = t; this.retryAt = 1000;
-      if (!t && this.told) { this.told = false; this.onWait?.(false); }
+    const far = Math.min(20, this.radius), missing = t => !t.near && !t.lost && this.dist(t, x, y) < far && (!this.tiles.has(t.id) || this.close(t, this.comes()));
+    let t = this.index.find(missing);
+    // Time the rider's requests, not the work that goes on while the map is open. A jump
+    // starts a new stop even within one tile. Four tiles underfoot still share one deadline.
+    if (t) {
+      const now = performance.now();
+      if (!this.blocked || Math.hypot(x - this.stopX, y - this.stopY) > 60) {
+        this.stopX = x; this.stopY = y; this.waited = 0; this.retryAt = 1000;
+      } else if (now - this.asked <= 2000) this.waited += now - this.asked;
+      this.asked = now;
     }
+    if (t && this.waited >= LONGEST) {
+      const left = this.index.filter(missing);
+      this.queue = this.queue.filter(j => !left.includes(j));
+      for (const w of [...this.workers]) if (w.jobs.some(j => left.includes(j)) && !w.jobs.some(j => j.received != null && !stalled(j))) this.lose(w, 'waiting for ground', true);
+      for (const j of left) {
+        if (j.state === 1) { j.lost = true; this.failed++; }      // no longer blocking, but still coming: found() clears it
+        else { j.tries = 2; this.miss(j); }
+      }
+      t = undefined;
+    }
+    this.blocked = t;
+    if (!t && this.told) { this.told = false; this.onWait?.(false); }
     return !t;
   }
 }

@@ -3,7 +3,8 @@
 // pale metal ledge at every floor, and stretches where the glass of a storey steps back under the ledge above it.
 // Measured in the laser scan of 26 August 2025 (LidarBC): the outline between 45 and 118 m, the 27 ledges (3.658 m apart), roof, rim and
 // plant on the roof, both canopies, the bay with fins and the wall in the north-west. Read off an open photo of 10 April 2026, laid
-// flat on that outline (commons.wikimedia.org/wiki/File:Curved_glass_towers_against_a_blue_sky,_downtown_Vancouver_-_April_2026.jpg): panes, the ledges' shape, the stretches that step back on the northern side, columns, colours.
+// flat on that outline (commons.wikimedia.org/wiki/File:Curved_glass_towers_against_a_blue_sky,_downtown_Vancouver_-_April_2026.jpg
+// by Tetiana Stepanets, CC BY-SA 4.0, seen 27 December 2026): panes, the ledges' shape, the stretches that step back on the northern side, columns, colours.
 // Estimated is also how blue the glass is: calmer than in that photo, for it mirrors the deep blue sky there.
 // Estimated: the two straight sides in the south (their recesses follow the same rhythm), how deep the glass steps back (1.25 m), where
 // the glass of the street floor stands, its doors, everything behind it, and the light at night.
