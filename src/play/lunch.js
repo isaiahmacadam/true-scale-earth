@@ -10,7 +10,6 @@ const SEE = 24, CONE = .95, REACH = .55, STRIKE = .85;     // m, how far a targe
 const EAT = 1.7, PEACE = 2.1, CHAIN = 45, MOST = 5;       // s to eat it, m without anybody near, s until the next one still counts double, and the highest that goes
 const FORGET = .005, NOTE = .15;                          // how fast people calm down, each second, and how much each theft puts them on their guard
 const LAMPS = new Set([8, 11, 22, 23]), ARM = [2.1, 8.63], MORE = { 4: .87, 7: .97, 34: .56, 35: .9 };  // object kinds that are lamps; m, how far out and how high the top of a street lamp is; m, bike racks, bollards and boulders, which only a tame gull sits on
-export const LAMP_POST = { 8: .08, 11: .08 };              // object kind -> m, how thick the post of a street lamp is at eye height
 const FREE = new Set(['walk', 'visit', 'gather', 'jog']);
 export const HEAD = 1.74;                                 // m, the top of a head for somebody of height 1
 const CROWN = .06;                                       // m, how far in front of the middle of the body that is: nobody holds their head straight above it
