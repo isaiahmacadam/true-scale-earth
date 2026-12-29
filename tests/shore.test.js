@@ -1,5 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { COMING, HIGH, Shore, SHORE, SURF } from '../src/world/shore.js'; import { Rafts, beachAt, rise } from '../src/world/heave.js'; import { sea } from '../src/world/swell.js'; import { COMMON } from '../src/core/shared.js'; import { breaking } from '../src/world/spray.js'; import { Beach, beaches } from '../src/world/beach.js'; import { parse } from '../src/city/format.js';
+import { stones } from '../src/world/shoreside.js';
+import { Pool } from '../src/world/scatter.js';
 const data = new URL('../public/data/vancouver/', import.meta.url), read = (n) => { const b = gunzipSync(readFileSync(new URL(n, data))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 // a map of five by three cells, the shore in the middle column, the numbers along a row stored as differences like in the file
 const row = (...v) => v.map((a, i) => a - (v[i - 1] ?? 0) & 255), all = (r) => new Uint8Array([...r, ...r, ...r]);
@@ -66,6 +68,20 @@ test('a low wall ends only where it is known to end, and stands from the sand to
   const set = JSON.parse(readFileSync(new URL('../cities/vancouver/beaches.json', import.meta.url))).walls[0], one = [[0, 0], [2, 0], [4, 0], [4, 2]], two = [[4, 9], [4, 11]], at = [one, two].flatMap((l) => [...l.flatMap(([x, y]) => [x * 5, y * 5]), -32768, 0]), hard = [];
   const line = Beach.prototype.walls.call({ t: { ground: (x, y) => y > 1 || x > 5 ? 3.5 : 2.8 }, city: { addWalls: (a) => hard.push(...a) } }, at, set); assert.ok(!('gaps' in set) && set.lines.length === 4);
   assert.equal(line.length, 4, 'every piece, and none across the opening'); assert.equal(hard.length, 4 * 6); const [, , , , high, z] = line[0]; assert.ok(Math.abs(z - 2.9) < 1e-6 && Math.abs(z + high - 3.6 - set.top) < 1e-6, `from ${z} to ${z + high}`);
+});
+test('the three granite stones share one top and neighbouring spans meet on a slope, stopping at the steps', () => {
+  const shape = stones(), { position, normal } = shape.attributes, cap = [];
+  for (let i = 0; i < position.count; i++) if (normal.getY(i) > .99) cap.push(position.getY(i));
+  assert.ok(cap.length && cap.every((h) => h === 1), 'no repeated high and low stone within a span');
+  const stone = new Pool({ add() {} }, shape, null, 8), row = { t: { ground: (x) => 3 + x / 10 }, city: { addWalls() {} }, set: {}, things: [], rafts: { set() {} }, stones: stone, reach: 1 };
+  row.line = Beach.prototype.walls.call(row, [0, 0, 10, 0, 15, 0, 25, 0, -32768, 0, 50, 0, 60, 0], {});
+  Beach.prototype.summer.call(row, 0, 0);
+  const e = stone.m.instanceMatrix.array, top = (i, end) => e[16 * i + 13] + e[16 * i + 5] + end * e[16 * i + 9];
+  assert.equal(stone.n, 4);
+  for (const [i, z] of [[0, 3.85], [1, 3.95]]) {
+    assert.ok(Math.abs(top(i, 1) - z) < 1e-5 && Math.abs(top(i + 1, -1) - z) < 1e-5, `join ${i} follows the path`);
+  }
+  assert.ok(Math.abs(top(2, 1) - 4.05) < 1e-5 && Math.abs(top(3, -1) - 4.75) < 1e-5, 'no slope across the opening');
 });
 test('in a gale the waves are bigger and break over, but none reaches the logs, and a usual day stays as it was', () => {
   const run = (rough) => { const s = new Shore(0), out = []; s.chart(beaches(small, () => 1)); s.heard = () => {}; for (let t = 0; t < 900; t += .2) { s.update(t, 100, 204, rough); if (t > 60) for (const w of s.list) if (!out.includes(w)) out.push(w); } return out; }, usual = run(1), gale = run(2.6), most = (l, k) => Math.max(...l.map((w) => w[k]));
