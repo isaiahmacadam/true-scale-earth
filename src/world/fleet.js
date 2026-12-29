@@ -62,6 +62,19 @@ special('boat', {
 });
 export const boatMaterial = () => kitMaterial({ key: 'boat', slim: true, vMain: 'vOwn = vec4(position, 0.);\n#ifdef USE_INSTANCING\nvOwn.w = tone.w;\n#endif' });
 
+// Short lists don't get a second list in Views. Fit one sphere around them each
+// time the boats move, then test it separately for the eye and each shadow map.
+function cullBoats({ m }) {
+  let last, version;
+  m.frustumCulled = true;
+  m.intersectsFrustum = (frustum) => {
+    if (!m.count) return true;      // Views took over the colour draw. The full list still casts shadows.
+    const at = m.instanceMatrix;
+    if (at !== last || at.version !== version) { m.computeBoundingSphere(); last = at; version = at.version; }
+    return frustum.intersectsObject(m);
+  };
+}
+
 export class Fleet {
   constructor(scene, man) {
     const b = this.b = man.boats || [], n = b.length / 6, count = BOATS.map(() => 0), mat = boatMaterial(); this.loose = man.loose || new Uint8Array(n); this.z = man.seaLevel; this.at = [1e9, 0, 0]; this.reach = 1; this.t = 0; this.live = []; this.state = new Float32Array(n * 6);
@@ -73,6 +86,7 @@ export class Fleet {
     this.makes = makes;
     const { count } = this, pool = (geo, k, cast) => new Pool(scene, slim(geo), mat, Math.max(1, k), { cast, share: true }), low = makes.map(([make]) => make(true)), full = makes.map(([make]) => make(false)); this.ties = full.map((g) => g.userData.ties);
     this.near = full.map((g, k) => pool(g, count[k], true)); this.mid = low.map((g, k) => pool(g, count[k], false));
+    this.near.forEach(cullBoats);
     this.far = [.7, 1.6].map((size) => PLAIN.map((k, group) => k < 0 ? null : pool(without(low[k], size), count.reduce((a, c, m) => a + (BOATS[m][3] === group ? c : 0), 0), false))); this.all = [...this.near, ...this.mid, ...this.far.flat()].filter(Boolean); this.at = [1e9, 0, 0];
   }
   // for decks.js: the boats around a place, as solid as they are drawn. Those that move are where they are now
