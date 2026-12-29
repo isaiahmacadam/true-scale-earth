@@ -12,6 +12,7 @@ from common import CACHE, OX, OY, X0, Y0
 from scipy import ndimage as ndi
 
 SAND, UNDER, KERB = 1024, 2048, .15                             # as in shore.py and src/city/tile.worker.js
+CLEARANCE = .32                                                 # metres kept below decks by overhead.caps, including the steps themselves
 FINE = 2                                                        # squares to a metre, for the outline of the land
 DROP, WALL = .3, .8                                             # m: a lower edge is no fault, and a wall this near closes it
 SHUT = 99                                                       # m: stands for land whose edge a wall closes already
@@ -118,9 +119,9 @@ def beach_wall(h, L, W, high):
     return np.round(v).astype(h.dtype) | (h & ~np.uint16(1023))
 
 
-def landings(h, origin, flights):
+def landings(h, origin, flights, ceiling=None):
     """Closing a seam can put sand back over the lowest tread. Keep the
-    exposed sand below it across the whole width, including the neighbouring
+    exposed sand at the foot across the whole width, including the neighbouring
     posts from which the game interpolates the height between metres."""
     for line, width, _, foot, *_ in flights:
         a, b = np.asarray(line.coords)[[0, -1]] - origin
@@ -139,6 +140,19 @@ def landings(h, origin, flights):
         z = h[y:end, x:right]
         on = ((z & (SAND | UNDER | shore.LEVEL)) == SAND) & (run <= 1) & (side <= .7) & ((z & 1023) > top)
         z[on] = SAND | top[on]
+        # Clearing the steps cuts the ground up to 40 cm below them (below_steps).
+        # Restore the landing only where dry sand falls short at the foot.
+        # Even a buried or rocky corner of that square affects the tread.
+        height = z & 1023
+        dry = (height > (overhead.WATER + 1) * 100) & (z & shore.LEVEL == 0)
+        floor = np.round((foot + 1) * 100 - 30 * d)
+        low = dry & (height < floor) & (height >= (foot + 1) * 100 - 40)
+        if not (low & (z & (SAND | UNDER) == SAND) & (run <= .5) & (side <= 0)).any(): continue
+        lift = low & (run <= 1) & (side <= .7)
+        # The lowest walk here includes the stairs themselves. Meet the
+        # walking surface at the foot, never raise the beach above it.
+        if ceiling is not None: lift &= floor <= np.round((ceiling[y:end, x:right] + CLEARANCE + 1) * 100)
+        z[lift] = (z[lift] & ~np.uint16(1023)) | floor[lift].astype(h.dtype)
 
 
 def even(h, sea):
@@ -195,7 +209,7 @@ class City:
             m, d = read(out / f"tiles/{t[0]}_{t[1]}.bin"); x, y = man["grid"][0] + t[0] * T - self.E0, man["grid"][1] + t[1] * T - self.N0; w = (slice(y * FINE, (y + T) * FINE), slice(x * FINE, (x + T) * FINE)); self.L[w] = land(d, T); self.W[w] = walls(d, T)
             if d["fore"].size: q = np.cumsum(d["fore"].reshape(T + 1, T + 1).astype(np.int32), axis=1) & 65535; o = self.h[y:y + T + 1, x:x + T + 1]; o[:] = np.maximum(o, q); self.data[t[0], t[1]] = (x, y)
 
-        t = overhead.caps(); j, i = self.N0 - (Y0 - OY), self.E0 - (X0 - OX); self.top = t[int(j):int(j) + H + 1, int(i):int(i) + W + 1]
+        t = overhead.caps(room=CLEARANCE); j, i = self.N0 - (Y0 - OY), self.E0 - (X0 - OX); self.top = t[int(j):int(j) + H + 1, int(i):int(i) + W + 1]
 
     def settled(self): self.low = np.where(self.high, SHUT, self.low)      # nothing to close there
 
@@ -234,7 +248,7 @@ def close_all(out, man, read, low, write):
         if q is h: continue
         v, u = slice(v.start, min(v.stop, b - a) + 1), slice(u.start, min(u.stop, d - x) + 1)
         new[a + v.start:a + v.stop, x + u.start:x + u.stop] = q[v, u]
-    if (CACHE / "ground.pkl").exists(): landings(new, (c.E0, c.N0), shore.down())
+    if (CACHE / "ground.pkl").exists(): landings(new, (c.E0, c.N0), shore.down(), c.top)
     c.h = new
     for (i, j), (x, y) in c.data.items():
         w = (slice(y, y + T + 1), slice(x, x + T + 1))
