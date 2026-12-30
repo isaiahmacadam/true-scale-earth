@@ -13,6 +13,9 @@ import laspy, numpy as np
 from laspy.copc import Bounds
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "pipeline"))
+from check_place import data_only
+
 OFFICIAL = ("https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/",)      # a new host needs the maintainer's yes
 ROOF = 2.0        # m, how far the middle roof height of a building may be from the scan: less than one storey
 GROUND = 1.0      # m, the same for open ground, for at least 95% of it
@@ -58,6 +61,9 @@ def compare():
 def main():
     if not conf.get("lidar_base"): print(f"{city} has no laser scan, so its areas can be called \"mapped\" at most."); return 0
     if not conf["lidar_base"].startswith(OFFICIAL): print("WRONG the laser scan is not from a known official host:", conf["lidar_base"]); return 1
+    if data_only(city):
+        print(f"{city}: no map yet. Stage 0 is checked in tests/world_test.py.")
+        return 0
     about, apart, off, *_ = compare(); share = float((off <= GROUND).mean()); wrong = []
     print(f"ground: {share:.1%} within {GROUND:g} m of the scan, at least 95% needed")
     if share < .95: wrong.append("ground"); print(f"WRONG {city} open ground that is off the scan: {(1 - share) * 100:.1f}%, limit 5%")

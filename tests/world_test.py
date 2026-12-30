@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT / "pipeline"))
 sys.path.insert(1, str(ROOT / "tools"))
-import check_lists, looks
+import check_lists, check_place, looks
 from check_place import wrong_neighbours, wrong_place, wrong_seasons, wrong_sources
 
 CITY = json.loads((ROOT / "cities/vancouver/city.json").read_text())
@@ -21,6 +21,35 @@ def at(crs, half=1000, **more):
 
 
 class Place(unittest.TestCase):
+    def test_data_only_cities_pass_the_place_check(self):
+        for config in (ROOT / "cities").glob("*/city.json"):
+            city = config.parent.name
+            if check_place.data_only(city):
+                with self.subTest(city=city):
+                    self.assertEqual(check_place.main(city), 0)
+
+    def test_only_an_unbuilt_stage_zero_city_has_no_surfaces_to_check(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            manifest = root / "public/data/town/city.json"
+            manifest.parent.mkdir(parents=True)
+            places = root / "public/places.json"
+            places.write_text("{}")
+            region = root / "packs/regions/region.json"
+            region.parent.mkdir(parents=True)
+            region.write_text('{"cities":[{"id":"town","state":"data-checked"}]}')
+            self.assertTrue(check_place.data_only("town", root))
+            self.assertFalse(check_place.data_only("other", root))
+            manifest.write_text("{}")
+            self.assertFalse(check_place.data_only("town", root))
+            manifest.unlink()
+            places.write_text('{"town":{}}')
+            self.assertFalse(check_place.data_only("town", root))
+            places.write_text("{}")
+            region.write_text('{"cities":[{"id":"town","state":"core-started"}]}')
+            self.assertFalse(check_place.data_only("town", root))
+
+
     def says(self, city, word): self.assertTrue(any(word in w for w in wrong_place(city)), wrong_place(city))
 
     def test_vancouver_is_right(self): self.assertEqual(wrong_place(CITY), [])

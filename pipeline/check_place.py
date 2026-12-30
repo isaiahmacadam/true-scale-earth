@@ -92,6 +92,17 @@ def wrong_sources(sources):
     return out
 
 
+def data_only(city, root=ROOT):
+    """Stage 0 has source files but no surfaces to compare. A published city must always have its map."""
+    if (root / "public/data" / city / "city.json").exists() or city in json.loads((root / "public/places.json").read_text()):
+        return False
+    for region in (root / "packs/regions").glob("[a-z]*.json"):
+        for entry in json.loads(region.read_text())["cities"]:
+            if entry["id"] == city:
+                return entry["state"] == "data-checked"
+    return False
+
+
 def main(city):
     folder = ROOT / "cities" / city; c = json.loads((folder / "city.json").read_text()); place = wrong_place(c)
     if not place: place = wrong_neighbours(c, [json.loads(f.read_text()) for f in sorted(folder.parent.glob("*/city.json")) if f.parent != folder and not f.parent.name.startswith("area-") and "TODO" not in f.read_text()])
