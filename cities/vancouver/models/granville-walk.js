@@ -1,4 +1,5 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+// 3D made with: Claude Opus 5.6
 // The walk that leaves the sidewalk of Granville Street, stays level while the street falls beside it, passes the way into Sinclair Centre and crosses
 // West Cordova Street to Granville Square. Below it the sidewalk of the street goes on. Beside the old post office a stair leads down to the lower
 // doors, and five steps lead up to the landing in front of the upper ones.
@@ -14,7 +15,6 @@
 // below too, the plate of .3 m, the kerbs, the distance of the posts, what the ground below is paved with, and that the side along the
 // wall of the square, which the photo doesn't show, has a railing.
 // Along the right edge of the bridge the scan also sees something level 3.4 m above the road. What it is is unknown, so it is left out.
-// 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { visited } from '../../../src/world/later.js';
 
