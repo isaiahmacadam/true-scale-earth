@@ -6,11 +6,12 @@
 // wall beside the street, both walls of the bridge, the three flights and landings beside it, the stair down and the landing. That the sidewalk goes on
 // below the walk follows from the scan too, which sees that ground up to 1.7 m inside the edge and no wall there. The steps in the wall and its plain
 // concrete: also a photo of 2007. That the walk still stands: the federal project brief for Sinclair Centre of 2021. Links: docs/OLD-BUILDINGS.md.
-// Estimated: how thick the deck is, the supports and where they stand, the pier in the street, railings, the finish of the concrete, all lamps, and how
-// much room the bridge leaves over the roadway: 4.2 m here. The scan puts the ledge on which it rests 3.9 m above the road, so it is not less than that.
-// The three flights beside the bridge: a photo of 2012 shows the open railing with several rails, as high as here, and on the upper flight an edge that
-// reaches only 25 to 30 cm below the steps. Estimated from that one: that the two lower flights, whose underside the photo doesn't show, are as thin and
-// open below too, the plate of .3 m, the kerbs, and the distance of the posts.
+// Estimated: how thick the deck is, the supports and where they stand, the pier in the street, railings except beside the bridge, the finish of the
+// concrete, all lamps, and how much room the bridge leaves over the roadway: 4.2 m here. The scan puts the ledge on which it rests 3.9 m above the road, so
+// it is not less than that.
+// The three flights beside the bridge: a photo of 2012 shows an open railing with several rails, its top about 1.06 m above the steps, and on the upper flight
+// an edge that reaches only 25 to 30 cm below the steps. Estimated: that the two lower flights, whose underside the photo doesn't show, are as thin and open
+// below too, the plate of .3 m, the kerbs, the distance of the posts, and that the side along the wall of the square, which the photo doesn't show, has a railing.
 // Along the right edge of the bridge the scan also sees something level 3.4 m above the road. What it is is unknown, so it is left out.
 // 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
@@ -105,10 +106,9 @@ function beside(s) {
   // a plate of .3 m with a kerb and a railing on both sides, open below. The map has no ground where a stair hangs less than 2.2 m above it, so that piece is laid here
   const e = [.71264, -.70153], off = (p, w) => [p[0] + e[0] * w, p[1] + e[1] * w]; for (const [p, w] of [[A, .15], [B, -.15]]) for (let i = 2; i < rows.length; i++) { const [[a, za], [b, zb]] = [rows[i - 1], rows[i]], q = off(p, w); s.coping([at(q, a, za), at(q, b, zb)], .28, .3, smooth, { sink: THICK, solid: false }); s.railing(steps(0, 1, 1 / Math.round((b - a) / 1.2)).map((t) => at(q, mix(a, b, t), mix(za, zb, t) + .28)), .78, steel, 1.5); }
   const C = off(A, .3), D = off(B, -.3), low = ([d, z]) => [at(C, d, z - THICK), at(D, d, z - THICK)]; for (let i = 2; i < rows.length; i++) { const [a, b] = low(rows[i - 1]), [c, d] = low(rows[i]); s.face([a, b, d, c], under, false); }
-  const [c, d] = low(rows.at(-1)); s.panel(c, d, [d[0], d[1], d[2] + THICK], [c[0], c[1], c[2] + THICK], smooth); const f = (p, d) => at(p, d, null); s.ground([f(A, .3), f(B, .3), f(B, 3.45), f(A, 3.45)], sidewalk); s.ground([f(A, 3.45), f(B, 3.45), f(B, 6.95)], sidewalk);
-  { const deep = (p, d) => { const [x, y] = at(p, d); return [x, y, s.height([x, y]) - .05]; }, l = off(A, .25), r = off(B, -.25); for (const [a, b] of [[.3, 3.45], [3.45, 7.2]]) s.face([deep(l, a), deep(r, a), deep(r, b), deep(l, b)], sidewalk); }      // it runs on below the edge of the mapped ground, or one would look down through the joint
-  // From the side of the bridge one can walk below. What stops people there hangs 30 cm below the second flight, at its sides and across, as below the covered ways of the station: only where the head would be in the concrete
-  const z = (d) => mix(14.45, 16.66, (d - 3.45) / 3.5) - THICK, rail = (p, a, q, b, h) => s.rails.push(...at(p, a).slice(0, 2), ...at(q, b).slice(0, 2), z(a), h - .3); for (let d = 3.45; d < 6.9; d += .5) for (const p of [C, D]) rail(p, d, p, d + .5, z(d)); for (let d = 6.2; d > 3.5; d -= .76) rail(C, d, D, d, z(d - .38));
+  const f = (p, d) => at(p, d, null); s.ground([f(A, .3), f(B, .3), f(B, 3.45), f(A, 3.45)], sidewalk); s.ground([f(A, 3.45), f(B, 3.45), f(B, 6.95)], sidewalk);
+  // From the side of the bridge one can walk below. What stops people there hangs 30 cm below the second flight, at its open side and across, as below the covered ways of the station: only where the head would be in the concrete
+  const z = (d) => mix(14.45, 16.66, (d - 3.45) / 3.5) - THICK, rail = (p, a, q, b, h) => s.rails.push(...at(p, a).slice(0, 2), ...at(q, b).slice(0, 2), z(a), h - .3); for (let d = 3.45; d < 6.9; d += .5) rail(C, d, C, d + .5, z(d)); for (let d = 6.2; d > 3.5; d -= .76) rail(C, d, D, d, z(d - .38));
 }
 
 function fine(s) {
