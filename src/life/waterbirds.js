@@ -18,7 +18,7 @@ export class Waterbirds {
   get list() { return this.flocks.flatMap((f) => f.birds); }
 
   // open ground to graze on: grass or sand, no tree or building, not too steep
-  lawn(x, y) { const W = this.w; return !!W.city.soft?.(x, y) && W.surface(x, y) === null && W.sky.top(x, y) - W.terrain.ground(x, y) < .5 && !W.sky.deck(x, y); }
+  lawn(x, y) { const W = this.w; return !!W.city.soft?.(x, y) && !W.kept(x, y) && W.surface(x, y) === null && W.sky.top(x, y) - W.terrain.ground(x, y) < .5 && !W.sky.deck(x, y); }
   // Looks for places to be, a few at a time so that no picture has to wait for it; `spots` is swapped when all are found
   survey(x, y) { this.at = [x, y]; this.look = { x, y, i: 0, s: { calm: [], shore: [], lawn: [] } }; }
   search(n) {

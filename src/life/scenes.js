@@ -40,8 +40,8 @@ export class Scenes {
     const n = HAND[side], h = p.height, a = p.a + (p.veer || 0), c = cos(a), s = sin(a), J = JOINT[n], m = p.live, b = m ? null : bones(CLIPS[p.clip].pose(p.phase % 1))[n];      // m: the pose with feet that hold, life/footwork.js
     const [x, y, z] = [0, 1, 2].map((k) => m ? m[n * 12 + k * 4] * J[0] + m[n * 12 + k * 4 + 1] * (J[1] - .08) + m[n * 12 + k * 4 + 2] * J[2] + m[n * 12 + k * 4 + 3] : b.p[k] + b.r[k * 3 + 1] * -.08); return [p.x + p.ox + (c * x + s * z) * h, p.y + p.oy + (s * x - c * z) * h, p.z + y * h];
   }
-  // room for one person, off the road and never in a building: a class once stood on the lawn that the land has below a hall
-  free(x, y) { const P = this.people, z = P.terrain.surface(x, y, P.terrain.ground(x, y) + 1); return P.free(x, y, z, .35) && P.city.step(x, y) !== 0 && !P.skyline?.roofed(x, y); }
+  // room for one person, off the road, out of the places that stay free (`keep` in people.json), and never in a building: a class once stood on the lawn that the land has below a hall
+  free(x, y) { const P = this.people; if (P.place?.keep?.some(([u, v, r]) => hypot(x - u, y - v) < r)) return false; const z = P.terrain.surface(x, y, P.terrain.ground(x, y) + 1); return P.free(x, y, z, .35) && P.city.step(x, y) !== 0 && !P.skyline?.roofed(x, y); }
 }
 
 // A guitar player and a few people who stopped to listen. Between two songs they clap.

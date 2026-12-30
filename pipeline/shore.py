@@ -117,6 +117,7 @@ def steps_down(length, top, foot):
 def descents(rows, sea, near, path, read, foot, things=(), ways=()):
     """Steps from the seawall down to the beach or the rocks: [(line from the top to the foot, width, heights of the top and the foot, the row of the map, the ground they take)].
     The game knows the height of the land only, which goes on level past the wall, so these had no way down. The foot is measured in the scan, at five places across the flight, and the second lowest counts: a bank beside it may begin right there.
+    Steps between two paths, the lower one along the water, are none of these: see passes().
     rows: the steps that are built, see flights.py. near: where the seawall is. path: what the paths themselves cover, a flight begins at their edge. read, foot: x, y -> height of the land, and of the shore.
     The map draws many flights shorter than their drop needs: such a one runs on over the beach by up to LONGER, which is an estimate, if it stays above the water, off the `ways` (lines) and
     clear of `things`: rocks, houses, models. In any doubt a flight is left out, with the wall closed: too steep, too long, or with a bend."""
@@ -126,7 +127,7 @@ def descents(rows, sea, near, path, read, foot, things=(), ways=()):
         if not near.intersects(l): continue
         a, b = (Point(l.coords[k]) for k in (0, -1))
         if a.distance(sea) < b.distance(sea): a, b, l = b, a, l.reverse()
-        if b.distance(sea) > 4 or a.distance(sea) == 0: continue
+        if b.distance(sea) > 4 or a.distance(sea) == 0 or passes(b, [ways.geometries[k] for k in ways.query(b, "dwithin", distance=.3)]): continue
         left = [q for q in shapely.get_parts(l.difference(path)) if q.length > .6 and q.distance(b) < .01]
         if not left: continue
         c = np.array(left[0].coords)[[0, -1]]; straight = LineString(c)
@@ -145,6 +146,14 @@ def descents(rows, sea, near, path, read, foot, things=(), ways=()):
         landing = more and any(ways.geometries[k].dwithin(Point(np.array(l.coords[1]) + v * .5), wide / 2) for k in nearby)
         out.append((l, wide, top, low, r, notch(l, wide, sea, landing)))
     return out
+
+
+def passes(foot, ways):
+    """Whether a path goes by where the steps end, to both sides: then they lead down to that path and not to the beach. It may be mapped in one piece or in two that meet there."""
+    go = []
+    for w in ways:
+        s = w.project(foot); go += [np.subtract(w.interpolate(t).coords[0][:2], foot.coords[0]) for t in (max(s - 2, 0), min(s + 2, w.length)) if abs(t - s) > 1]
+    return any(p @ q < -.5 * np.hypot(*p) * np.hypot(*q) for p in go for q in go)
 
 
 def onward(way, foot, v, more, new):
