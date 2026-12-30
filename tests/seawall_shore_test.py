@@ -158,6 +158,11 @@ assert built(short, ways=[on]) and not built(short, things=[rock]) and not built
 landing, = shore.descents([row((50, 5), (50, 3))], sea, near, box(-10, 5, 110, 20), flat(4), flat(2.2), ways=[on])
 assert landing[5].contains(Point(50, 2.1)) and not landing[5].contains(Point(50, 1.9)), "the stair cut took the onward path"
 assert not built(dict(short, top=1.95, foot=.15)) and not built(short, ways=[LineString([(40, 1.2), (60, 1.2)])]), "a flight runs on into the water"
+# steps that end on a path which goes by are steps between two paths: the wall stays closed, whether the lower one is mapped in one piece or in two
+low = [[(40, 3), (60, 3)], [(40, 2), (50, 3.1), (60, 4)]]
+for w in low: assert not built(short, ways=[LineString(w)]) and not built(whole, ways=[LineString([(x, y - 3 + whole["line"][1][1]) for x, y in w])]), "a flight between two paths opens the wall"
+assert not built(whole, ways=[LineString([(x, whole["line"][1][1]), whole["line"][1]]) for x in (40, 60)]) and built(whole, ways=[LineString([(40, whole["line"][1][1]), whole["line"][1]])]), "a lower path in two pieces, or one that ends at the steps"
+assert built(whole, ways=[LineString([(40, whole["line"][0][1]), (60, whole["line"][0][1])])]), "the path at their head closes the wall"
 # a path that begins at their foot may only go straight on: one that turns across them, or comes back over them, keeps the wall closed
 turns, back, aside = LineString([(50, 3), (50, 2.5), (60, 2.5)]), LineString([(50, 3), (56, 3), (56, 1.5), (45, 1.5)]), LineString([(50, 3), (58, 3)])
 for y in (2.9, 2.5, 2.1, 2., 1.9, 1.5): assert not built(short, ways=[LineString([(50, 3), (50, y), (60, y)])]), f"a flight that ends at 2 lies on a path that turns at {y}"
