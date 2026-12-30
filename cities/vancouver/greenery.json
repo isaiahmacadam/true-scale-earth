@@ -43,6 +43,7 @@
    "date": "2026-12-25",
    "source": "Places and sizes measured in photos of the front that were only looked at, see docs/OLD-BUILDINGS.md; the hedge towards Bayswater Street from the laser scan of 2016.",
    "guess": "The low shrubs along the walls, marked so.",
+   "trees": [],
    "shrubs": [
     { "note": "azaleas along the path", "at": [[-3595.03, -1509.55, 1.7, 0.75], [-3595.01, -1511.35, 1.4, 0.65], [-3594.71, -1513.86, 1.6, 0.75], [-3594.95, -1516.15, 1.2, 0.6], [-3594.52, -1520.56, 1.6, 0.7], [-3599.83, -1509.47, 1.6, 0.75], [-3599.92, -1511.57, 1.4, 0.65], [-3600.21, -1513.76, 1.6, 0.75], [-3600.15, -1516.46, 1.2, 0.6], [-3600.82, -1520.45, 1.7, 0.7]] },
     { "note": "round shrubs beside the door", "at": [[-3594.15, -1527.87, 2.5, 1.05, 1], [-3601.08, -1529.55, 1.9, 1, 1], [-3602.36, -1528.53, 2.4, 1.1, 1], [-3593.69, -1529.88, 2.4, 2, 1], [-3603.74, -1527.0, 2, 1.4], [-3591.22, -1526.22, 2, 1.2]] },
