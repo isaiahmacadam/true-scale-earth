@@ -328,6 +328,18 @@ test('ground that takes a slow phone 12 seconds is not taken away from it each t
   assert.equal(city.here(200, 200, 0), true); assert.equal(asks, 2, 'the second time it may finish'); assert.equal(city.failed, 0);
 });
 
+test('a tile that stalled twice asks past the second address from then on, and no other tile does', (test) => {
+  test.mock.timers.enable({ apis: ['setTimeout'] }); test.mock.method(console, 'error', () => {});
+  let now = 0; test.mock.method(performance, 'now', () => now);
+  const { city } = world(); city.workers.length = 1; const told = [];
+  for (let n = 0; n < 4 * 60 && told.length < 3 && !city.here(200, 200, 0); n++) {
+    now += 250; test.mock.timers.tick(250); city.update(200, 200);
+    while (asked.length) { const [w, m] = asked.shift(); if (m.id === '0_0') told.push(m.direct); else { assert.ok(!m.direct, m.id); w.onmessage?.({ data: answer(m) }); } }
+  }
+  assert.deepEqual(told.map(Boolean), [false, false, true]);
+  assert.match(readFileSync(new URL('../src/city/tile.worker.js', import.meta.url), 'utf8'), /if \(data\.direct\) mirror\.missed = 2;/);
+});
+
 test('ground that never comes holds nobody for long, however often a worker is replaced, and another tile does not pay for it', (test) => {
   test.mock.timers.enable({ apis: ['setTimeout'] }); test.mock.method(console, 'error', () => {});
   let now = 0; test.mock.method(performance, 'now', () => now);

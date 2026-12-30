@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Turns one tile file into ready-to-draw buffers, off the main thread.
 import earcut from './earcut.js';
-import { EXT, load, marked, news } from './format.js';
+import { EXT, load, marked, mirror, news } from './format.js';
 import { Land, inside } from './land.js';
 import { Crags } from './profile.js';
 import { Joints, KERB, ROAD, lift } from './joints.js';
@@ -599,6 +599,8 @@ globalThis.loading = {
 globalThis.onmessage = async ({ data }) => {
   if (data.init) { marked(data.init.mark); T = new Land(data.init.terrain, data.init.extent); SEA = data.init.sea; OWN = data.init.own || []; SHOPS = data.init.shops; ROOMS = data.init.rooms || []; TUCK = !!data.init.tuck; AFAR = data.init.distant; TURN = !!data.init.first; return fetchParts().catch(() => {}); }
   if (data.fronts) { const { fronts, ox, oy } = FRONTS.get(data.fronts) || {}; if (!fronts) return; if (data.what === 'list') { postMessage({ fronts }); return; } const mesh = data.what === 'shell' ? FRONT.buildShells(fronts) : FRONT.buildDetails(fronts.map((f) => ({ ...f, ground: (x, y) => f.floor ? f.floor - .02 * ((x - f.a[0]) * f.o[0] + (y - f.a[1]) * f.o[1]) : T.level(ox + x, oy + y) + KERB }))); postMessage({ detail: data.fronts, what: data.what, mesh }, [mesh.pos.buffer, mesh.nor.buffer, mesh.loc.buffer, mesh.kind.buffer, mesh.tint.buffer, mesh.idx.buffer]); return; }
+  // Two stalls can kill two workers before either records a mirror timeout. Try the website now.
+  if (data.direct) mirror.missed = 2;
   // `near` asks for what only counts close by: exact ground, paint, kerbs. `body` asks for all the rest.
   const { id, url, near = true, body = true, shells = true, full = true, walls = false } = data;
   try {

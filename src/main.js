@@ -452,7 +452,10 @@ async function main() {
   function step(dt) {
     trees.pausedStep = paused ? dt : 0;      // The camera can still travel while the world stands still.
     // Count the whole frame for the clock, even on a slow phone. Movement still takes at most a tenth of a second.
-    if (playing && !mapOpen && (!paused || game.drone?.flies) && !document.hidden) advanceClock(state, dt, now_.year);
+    if (playing && !mapOpen && !document.hidden) {
+      if (!paused || game.drone?.flies) advanceClock(state, dt, now_.year);
+      else if (photo?.live) photo.as(() => advanceClock(state, dt, now_.year));
+    }
     dt = Math.min(.1, dt);
     if (!paused) return live(dt); input.read(dt, rider.walk, false); if (photo) photo.step(dt); else { view(dt); frozen?.step(dt); } if (photo?.live) return; camera.updateMatrixWorld(); U.uEye.value.copy(camera.position); flow(renderer, U.uTime.value, ripples, camera.position.x, -camera.position.z, water.fine);
   }

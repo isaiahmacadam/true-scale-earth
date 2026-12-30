@@ -184,7 +184,7 @@ export class City extends Solid {
       const t = this.queue.shift(); t.state = 1; t.age = 0; t.received = null; w.has++; w.jobs.push(t); this.busy++;
       const body = !this.tiles.has(t.id), full = !t.full && this.close(t, this.buildings);
       try {
-        w.postMessage({ id: t.id, fineGrass: this.fineGrass, near: !t.near && this.close(t, this.comes()), body, full: body && full, walls: !body && (full || !!t.fronts), shells: this.close(t, SHELLS), url: new URL(`${this.base}tiles/${t.id}.${EXT}`, location.href).href });
+        w.postMessage({ id: t.id, direct: t.slow >= 2, fineGrass: this.fineGrass, near: !t.near && this.close(t, this.comes()), body, full: body && full, walls: !body && (full || !!t.fronts), shells: this.close(t, SHELLS), url: new URL(`${this.base}tiles/${t.id}.${EXT}`, location.href).href });
       } catch (e) { this.lose(w, e.message, true); }
     }
   }
