@@ -26,7 +26,7 @@ const GROUND = 3.05, FIRST = 7.6, STOREY = 4.117, TOP = 32.3, POOL = 3.0, BASIN 
 const block = (s, x0, x1, y0, y1, z0, z1, m) => s.box((x0 + x1) / 2, (y0 + y1) / 2, z0, x1 - x0, y1 - y0, z1 - z0, m);
 const ring = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], on = (r, a) => [C[0] + r * Math.cos(a * Math.PI / 180), C[1] + r * Math.sin(a * Math.PI / 180)], arc = (r, a, b, n) => Array.from({ length: n + 1 }, (_, i) => on(r, mix(a, b, i / n)));
 
-export function build(s) { tower(s); stair(s); lowBlock(s); chamber(s); water(s); walk(s); }
+export function build(s) { tower(s); stair(s); lowBlock(s); chamber(s); water(s); walk(s); forecourt(s); }
 
 // One front, from a to b with the outside on the right hand: storeys of a pale band and a row of windows, white bars, and on request sunshades
 function front(s, a, b, z0, h, n, { shade = 0, bay = 1.55, sill = 1.05, id = 0 } = {}) {
@@ -71,8 +71,8 @@ function lowBlock(s) {
   // two storeys of glass to the south, a pale band between them
   for (const [a, b] of [[[W, -298.2], [69.5, -298.2]]]) { s.windows([...a, GROUND], [...b, GROUND], [...b, 7.1], [...a, 7.1], pane, { lit, share: .35, bay: 2.97, id: 201 }); s.panel([...a, 7.1], [...b, 7.1], [...b, 8.2], [...a, 8.2], mint); s.windows([...a, 8.2], [...b, 8.2], [...b, 13.2], [...a, 13.2], pane, { lit, share: .25, bay: 2.97, id: 203 }); for (const x of every(a[0], b[0], 1.485)) block(s, x - .035, x + .035, -298.28, -298.18, GROUND, 13.2, white); for (const h of [5.9, 7.1, 8.2, 10.9]) block(s, a[0], b[0], -298.28, -298.16, h - .04, h + .04, white); }
   // the sides and the back: stone with windows
-  const body = [[1.3, -286.1], [11.6, -286.1], [W, -286.3], [W, -298.2], [E - .3, -298.2], [E - .3, -286.3], [94.6, -286.3], [94.6, -278.6], [1.3, -278.6]]; s.solid(body, 13); const wall = (a, b, m = stone) => { const top = (p) => (p[1] > -286.3 ? low + (p[1] + 286.3) * .128 : z(p[1])) - .3; s.panel([...a, 1.8], [...b, 1.8], [...b, top(b)], [...a, top(a)], m); };
-  wall([94.6, -278.6], [1.3, -278.6]); wall([1.3, -278.6], [1.3, -286.1]); wall([1.3, -286.1], [11.6, -286.1]); wall([94.6, -286.3], [94.6, -278.6]); wall([W, -295.5], [W, -298.2]);
+  const body = [[1.3, -286.1], [11.6, -286.1], [W, -286.3], [W, -298.2], [E - .3, -298.2], [E - .3, -286.3], [94.6, -286.3], [94.6, -278.6], [1.3, -278.6]]; s.solid(body, 13); const wall = (a, b, m = stone) => { const top = (p) => (p[1] > -286.3 ? low + (p[1] + 286.3) * .128 : z(p[1])) - .3; s.panel([...a, 1.2], [...b, 1.2], [...b, top(b)], [...a, top(a)], m); };
+  wall([94.6, -278.6], [1.3, -278.6]); wall([1.3, -278.6], [1.3, -286.1]); wall([1.3, -286.1], [11.6, -286.1]); wall([94.6, -286.3], [94.6, -278.6]); wall([E - .3, -286.4], [94.6, -286.3]); wall([W, -295.5], [W, -298.2]);
   // above the round hall the glass goes on to the end of the roof and round its corner
   s.windows([69.5, -298.2, 7.9], [E - .3, -298.2, 7.9], [E - .3, -298.2, 13.2], [69.5, -298.2, 13.2], pane, { lit, share: .25, bay: 2.97, id: 205 }); s.panel([E - .3, -298.2, 7.9], [E - .3, -286.4, 7.9], [E - .3, -286.4, z(-286.4) - .3], [E - .3, -298.2, z(-298.2) - .3], stone); for (const x of every(69.5, E - .3, 1.485)) block(s, x - .035, x + .035, -298.28, -298.18, 7.9, 13.2, white);
   for (const [z0, z1] of [[4, 7], [8.6, 11.6]]) for (const x of every(4, 62, 4.8)) { s.windows([x + 3.4, -278.55, z0], [x, -278.55, z0], [x, -278.55, z1], [x + 3.4, -278.55, z1], pane, { lit, share: .3, bay: 3.4, id: x + z0 }); block(s, x + 1.67, x + 1.73, -278.56, -278.5, z0, z1, white); }
@@ -81,8 +81,10 @@ function lowBlock(s) {
 
 // the round council chamber: a drum of dark glass behind stone pillars, and a parapet of frosted glass with rails around its planted roof
 function chamber(s) {
-  const A = -166, B = 40, n = 15, z = 7.9, rim = arc(14.35, A - 4, B + 4, 40); s.prism([...rim, [82, -286.5], [69.7, -286.5]], 1.4, GROUND + .1, curb, { top: paving }); s.floor([...rim, [82, -286.5], [69.7, -286.5]], GROUND + .1);
-  const drum = arc(12, A, B, 30); for (let i = 0; i < drum.length - 1; i++) { s.windows([...drum[i], GROUND], [...drum[i + 1], GROUND], [...drum[i + 1], z - .5], [...drum[i], z - .5], pane, { lit, share: .5, bay: 2, id: 300 + i }); s.rod([...drum[i], GROUND], [...drum[i], z - .5], .04, white, 4); for (const h of [4.2, 5.3, 6.4]) s.rod([...drum[i], h], [...drum[i + 1], h], .035, steel, 4); } s.solid([...drum, [90, -286.5], [72, -286.5]], z);
+  const A = -166, B = 40, n = 15, z = 7.9, rim = arc(14.35, A - 4, B + 4, 40); s.prism([...rim, [92.4, -286.35], [69.7, -286.35]], 1.4, GROUND + .1, curb, { top: paving }); s.floor([...rim, [92.4, -286.35], [69.7, -286.35]], GROUND + .1);
+  // glass from the long block to both ends of the drum
+  const drum = arc(12, A, B, 30); for (const [a, b] of [[[69.5, -298.2], drum[0]], [drum.at(-1), [drum.at(-1)[0], -286.3]]]) s.windows([...a, GROUND], [...b, GROUND], [...b, z - .5], [...a, z - .5], pane, { lit, share: .4, bay: 2, id: 340 });
+   for (let i = 0; i < drum.length - 1; i++) { s.windows([...drum[i], GROUND], [...drum[i + 1], GROUND], [...drum[i + 1], z - .5], [...drum[i], z - .5], pane, { lit, share: .5, bay: 2, id: 300 + i }); s.rod([...drum[i], GROUND], [...drum[i], z - .5], .04, white, 4); for (const h of [4.2, 5.3, 6.4]) s.rod([...drum[i], h], [...drum[i + 1], h], .035, steel, 4); } s.solid([...drum, [90, -286.5], [72, -286.5]], z);
   s.prism([...arc(13.5, A, B, 40), [90, -286.4], [72, -286.4]], z - .55, z, curb, { top: { c: '#5c6b3c', r: 1 } });
   for (let i = 0; i < n; i++) { const a = mix(A, B, i / (n - 1)), t = (a + 90) * Math.PI / 180, [x, y] = on(13.55, a); s.box(x, y, 1.4, 1.35, .95, 5.7, stone, t); s.box(...on(13.35, a), 7.1, .85, .7, 2.35, stone, t); s.solid([[-.68, -.48], [.68, -.48], [.68, .48], [-.68, .48]].map(([u, v]) => [x + u * Math.cos(t) - v * Math.sin(t), y + u * Math.sin(t) + v * Math.cos(t)]), 7.1); }
   const F = arc(13.45, A, B, 56), R = arc(14.05, A, B, 56); for (let i = 0; i < 56; i++) { s.panel([...F[i], z], [...F[i + 1], z], [...F[i + 1], 9.15], [...F[i], 9.15], frost); s.panel([...F[i + 1], z], [...F[i], z], [...F[i], 9.15], [...F[i + 1], 9.15], frost); for (const h of [7.55, 7.85, 8.15, 8.45]) s.rod([...R[i], h], [...R[i + 1], h], .035, white, 4); if (i % 4 === 0) s.rod([...R[i], 7.45], [...R[i], 8.55], .045, white, 4), s.rod([...R[i], 7.9], [...F[i], 7.9], .035, white, 4); }
@@ -94,17 +96,30 @@ const surface = (poly, z) => { const g = new THREE.ShapeGeometry(new THREE.Shape
 
 function water(s) {
   // the pool around the chamber, with a narrow arm to the west; its edge towards the avenue is the lip of the cascade
-  const E = 98.3, L = 62.6, F = -321.6, big = [[L, F], [E, F], [E, -287], ...arc(14.3, 44, -166, 34), [66.9, -300.8], [66.9, -303.4], [L, -303.4]], arm = ring(39, L - .5, F, -316.4); s.clear([[37.8, -325.65], [L, -325.65], [L, -326.35], [104.5, -326.35], [104.5, -323.15], [98.8, -323.15], [98.9, -286.8], ...arc(14.3, 45, -166, 34), [66.9, -300.8], [66.9, -303.4], [37.8, -303.4]]);
-  for (const p of [big, arm]) { s.face(p.map((q) => [...q, POOL - .45]), wet); s.extra.push(surface(p, POOL)); s.ground(p.map((q) => [...q, POOL - .4]), wet); }
+  const E = 98.3, L = 62.6, F = -321.6, big = [[L, F], [E, F], [E, -287], ...arc(14.3, 44, -166, 34), [66.9, -300.8], [66.9, -303.4], [L, -303.4]], arm = ring(37.8, L, F, -316.4); s.clear([[37.8, -325.65], [L, -325.65], [L, -326.35], [104.5, -326.35], [104.5, -323.15], [98.8, -323.15], [98.9, -286.8], ...arc(14.3, 45, -166, 34), [66.9, -300.8], [66.9, -303.4], [37.8, -303.4]]);
+  for (const p of [big, arm]) { s.face(p.map((q) => [...q, POOL - .45]), wet); s.extra.push(surface(p, POOL)); s.ground(p.map((q) => [...q, POOL - .2]), wet); }
   block(s, E, E + .55, F, -286.9, 1, GROUND + .2, curb); s.solid(ring(E, E + .55, F, -286.9), GROUND + .2);
   // reeds and tall grass between them, slabs to cross on
   s.ground([[37.8, -316], [L - .4, -316], [L - .4, -306.3], [37.8, -306.3]].map((q) => [...q, GROUND + .05]), reeds); s.ground([[37.8, -306.3], [L - .4, -306.3], [L - .4, -303.4], [37.8, -303.4]].map((q) => [...q, GROUND]), paving);
-  block(s, 37.8, L, -316.4, -316, 2, GROUND + .18, curb); block(s, L - .45, L, -316, -303.4, 2, GROUND + .18, curb); s.tree(50, -310, 7, 2.6, 0, GROUND); s.ground([[37.8, -325.3], [L - .1, -325.3], [L - .1, F], [37.8, F]].map((q) => [...q, GROUND]), reeds); block(s, 37.8, L - .1, -325.7, -325.3, .9, GROUND + .15, curb); block(s, L - .5, L, -325.7, F, .9, GROUND + .15, curb);
+  block(s, 37.6, L, -316.4, -316, 2, GROUND + .18, curb); block(s, 37.6, 37.95, -325.7, -303.4, 1.4, GROUND + .12, curb); block(s, 37.8, L, F - .3, F, 2, GROUND + .15, curb); block(s, L - .45, L, -316, -303.4, 2, GROUND + .18, curb); s.tree(50, -310, 7, 2.6, 0, GROUND); s.ground([[37.8, -325.3], [L - .1, -325.3], [L - .1, F], [37.8, F]].map((q) => [...q, GROUND]), reeds); block(s, 37.8, L - .1, -325.7, -325.3, .9, GROUND + .15, curb); block(s, L - .5, L, -325.7, F, .9, GROUND + .15, curb);
+  block(s, 92.4, 98.9, -287.1, -286.35, 1, GROUND + .1, curb); s.ground([[92.4, -287.1], [98.9, -287.1], [98.9, -286.35], [92.4, -286.35]].map((q) => [...q, GROUND + .11]), paving);
+  s.steps([L, -323.5, BASIN - .3], [E, -323.5, BASIN - .3], [L, F, POOL - .2], [E, F, POOL - .2]);      // carries whoever wades up or down the cascade
   // the cascade: twelve dark steps with water running over them, into a basin 1.5 m lower
   const n = 12, foot = -323.5, H = (POOL - BASIN) / n, D = (F - foot) / n; for (let i = 0; i < n; i++) { const y = F - i * D, z = POOL - i * H; s.panel([L, y - .01, z - H], [E, y - .01, z - H], [E, y - .01, z], [L, y - .01, z], wet); s.panel([L, y - D, z - H], [E, y - D, z - H], [E, y, z - H], [L, y, z - H], wet);
     // the water comes down in streaks, which go on from step to step
     for (let k = 0; k < 240; k++) { const h = (v) => { const r = Math.sin(v * 91.7) * 43758.5453; return r - Math.floor(r); }, q = h(k) * .65 + h(k * 1.7 + i * 31) * .35, x = mix(L, E, k / 240); s.panel([x, y - .02, z - H], [x + (E - L) / 240, y - .02, z - H], [x + (E - L) / 240, y - .02, z], [x, y - .02, z], foam[Math.floor(q * foam.length)]); } }
-  const bas = ring(L, 104.2, -325.8, foot); s.face(bas.map((q) => [...q, BASIN - .3]), wet); s.extra.push(surface(bas, BASIN)); s.ground(bas.map((q) => [...q, BASIN - .3]), wet); block(s, L, 104.6, -326.4, -325.8, .8, 1.98, curb); block(s, 104.2, 104.6, -325.8, -323, .8, 1.98, curb); block(s, 98.9, 104.6, foot, -323.1, .8, 1.98, curb); block(s, 98.7, 99, -323.1, -321.3, .8, 1.98, curb); s.solid([[37.8, -325.6], [L, -325.6], [L, -326.2], [104.4, -326.2]], 2, false);
+  const bas = ring(L, 104.2, -325.8, foot); s.face(bas.map((q) => [...q, BASIN - .3]), wet); s.extra.push(surface(bas, BASIN)); s.ground(bas.map((q) => [...q, BASIN - .3]), wet); block(s, L, 104.6, -326.4, -325.8, .8, 1.98, curb); block(s, 104.2, 104.6, -325.8, -323, .8, 1.98, curb); block(s, 98.9, 104.6, foot, -323.1, .8, 1.98, curb); block(s, 98.7, 99, -323.1, -321.3, .8, 1.98, curb); s.solid([[37.8, -325.6], [L, -325.6]], GROUND + .4, false); s.solid([[L, -325.6], [L, -326.2], [104.4, -326.2]], 2, false);
+}
+
+// the level that the doors open onto, 1.5 m above the street, the walk down to No. 3 Road and the grass bank beside it
+function forecourt(s) {
+  const z = GROUND + .03, E = 103.5, A = -286.35, B = -279, grass = { c: '#5c7434', r: 1, finish: FINISH.meadow }, under = (a, b) => { s.panel([a[0], a[1], .9], [b[0], b[1], .9], b, a, curb); s.panel([b[0], b[1], .9], [a[0], a[1], .9], a, b, curb); };
+  s.ground([[94.6, A], [E, A], [E, -249.2], [101.6, -249.2], [101.6, -276.6], [70, -276.6], [70, -278.55], [94.6, -278.55]].map((q) => [...q, z]), paving); s.ground([[70, -278.55, z], [70, -276.6, z], [66.8, -276.6], [66.8, -278.55]], paving);
+  const Z = [[E, z], [105.2, 2.6], [111.5, 2.6], [113.5, 2.1], [119.5, 2.1], [121.6, null]].map(([x, h]) => [x, h ?? s.height([x, -282])]); for (let i = 1; i < Z.length; i++) { const [a, h] = Z[i - 1], [b, k] = Z[i]; s.ground([[a, A, h], [b, A, k], [b, B, k], [a, B, h]], paving); for (const y of [A, B]) under([a, y, h], [b, y, k]); }
+  for (const [y, e] of [[A, .25], [B, -.25]]) { for (const [a, b, h] of [[105.2, 111.5, 2.6], [113.5, 119.5, 2.1]]) block(s, a, b, Math.min(y, y + e), Math.max(y, y + e), h - .1, h + .22, curb); s.solid([[y === A ? E : 105.2, y], [119.5, y]], 3.3, false); }      // a low edge on both sides
+  s.solid([[93, -287.1], [98.9, -287.1]], GROUND + .4, false); s.solid([[37.85, -321.6], [37.85, -316.2]], GROUND + .4, false); s.solid([[66.9, -303.3], [66.9, -300.8]], GROUND + .4, false);
+  const toe = (y) => [107.4, y, s.height([107.4, y])]; for (let y = -249.2; y > B + .1; y -= 4.95) { const e = Math.max(B, y - 4.95); s.ground([[E, e, z], toe(e), toe(y), [E, y, z]], grass); }
+  under([E, B, z], toe(B)); under([E, -249.2, z], toe(-249.2)); under([101.6, -249.2, z], [E, -249.2, z]); under([94.6, A, z], [E, A, z]);
 }
 
 // the covered walk from No. 3 Road to the door beside the glass stair, with the name on its beam
