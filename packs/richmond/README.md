@@ -3,7 +3,7 @@
 Stage 0 [city data check](../../docs/BUILD_A_CITY.md#start-a-new-city), 2026-12-29.
 Start at Richmond Centre and Richmond–Brighouse Station. The first question for a walk through the area is whether a person leaving the station can follow a continuous public path across No. 3 Road to the shopping centre.
 
-The [city configuration](../../cities/richmond/city.json), [six point clouds](../../cities/richmond/lidar_tiles.txt) and [source credits](../../cities/richmond/sources.json) cover the first square. Run `python pipeline/check_place.py richmond` from the project root to check the configuration. No map tiles are published at this stage.
+The [city configuration](../../cities/richmond/city.json), [six point clouds](../../cities/richmond/lidar_tiles.txt) and [source credits](../../cities/richmond/sources.json) cover the first square. Run `python pipeline/check_place.py richmond` from the project root to check the configuration. The map of stage 1, the first streets, is in `public/data/richmond/`. It was built on 2026-12-30 from the 2016 scan and Overture 2026-12-16.0, with the heights of 92 newer buildings in [heights.json](../../cities/richmond/heights.json).
 
 ## Position
 

@@ -14,5 +14,21 @@
         "reports": []
       }
     ]
+  },
+  "richmond": {
+    "show": "latest",
+    "checked": null,
+    "areas": [
+      {
+        "name": "City Centre around Richmond–Brighouse Station",
+        "outline": "all",
+        "label": "measured",
+        "source": "CanElevation LiDAR Point Clouds, Lower Mainland 2016",
+        "date": "2016",
+        "by": [{ "who": "peterfan727", "what": "First streets: ground, water, building shapes, streets and trees", "date": "2026-12-30" }],
+        "confirmed": null,
+        "reports": []
+      }
+    ]
   }
 }

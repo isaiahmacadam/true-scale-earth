@@ -12,12 +12,13 @@
   "overture_release": "2026-12-16.0",
   "lidar_base": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/BC/Lower_Mainland_2016/",
   "lidar_tiles": "lidar_tiles.txt",
+  "route": [[155, 487], [147, 76], [-122, -345], [-666, 484], [550, -340], [134, 891], [958, -747], [-160, -97]],
   "sea_level": 0.0,
   "low_ground": -1.0,
   "tallest": {
-    "metres": 45,
-    "name": "Estimate from the southern towers at Richmond Centre",
-    "source": "https://catalogue.data.gov.bc.ca/dataset/lidarbc-open-lidar-data-portal",
-    "date": "2026-12-29"
+    "metres": 48.3,
+    "name": "Park Towers, the tower 70 m south and 231 m west of the origin, from the street to the top of its roof",
+    "source": "Government of Canada, laser scan CanElevation 2016, https://open.canada.ca/data/en/dataset/7069387e-9986-4297-9f55-0288e9676947",
+    "date": "2026-12-30"
   }
 }
