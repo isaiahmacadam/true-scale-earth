@@ -15,6 +15,15 @@
   "route": [[155, 487], [147, 76], [-122, -345], [-666, 484], [550, -340], [134, 891], [958, -747], [-160, -97]],
   "sea_level": 0.0,
   "low_ground": -1.0,
+  "filled": [
+    { "name": "Building site west of Minoru Boulevard, 2.1 to 3.5 m high in 2024", "box": [-645, -325, -455, -155], "below": 1.5, "source": "Province of British Columbia, LidarBC 1 m ground (DEM) of 2024, https://catalogue.data.gov.bc.ca/dataset/lidarbc-open-lidar-data-portal", "date": "2026-12-30" },
+    { "name": "Building site 825 m east and 85 m south of the origin", "box": [790, -108, 855, -51], "below": 1.2, "source": "Province of British Columbia, LidarBC 1 m ground (DEM) of 2024, https://catalogue.data.gov.bc.ca/dataset/lidarbc-open-lidar-data-portal", "date": "2026-12-30" },
+    { "name": "Building site 525 m east and 906 m south of the origin", "box": [503, -936, 545, -880], "below": 1.4, "source": "Province of British Columbia, LidarBC 1 m ground (DEM) of 2024, https://catalogue.data.gov.bc.ca/dataset/lidarbc-open-lidar-data-portal", "date": "2026-12-30" },
+    { "name": "Raised ground north of Minoru Lakes", "box": [-446, 192, -332, 240], "below": 1.4, "source": "Province of British Columbia, LidarBC 1 m ground (DEM) of 2024, https://catalogue.data.gov.bc.ca/dataset/lidarbc-open-lidar-data-portal", "date": "2026-12-30" }
+  ],
+  "banks": [
+    { "name": "The wooded bank north of Minoru Lakes, which climbs from 2.2 to 3.8 m over 4 to 6 m in 2024", "box": [-480, 383, -444, 409], "source": "Province of British Columbia, LidarBC 1 m ground (DEM) of 2024, https://catalogue.data.gov.bc.ca/dataset/lidarbc-open-lidar-data-portal", "date": "2026-12-30" }
+  ],
   "tallest": {
     "metres": 48.3,
     "name": "Park Towers, the tower 70 m south and 231 m west of the origin, from the street to the top of its roof",
