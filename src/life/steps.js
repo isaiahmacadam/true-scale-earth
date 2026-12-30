@@ -135,6 +135,7 @@ export function plan(F, o, dt, ground) {
     if (!leap && !F.aside && path && gait && g.on && (g.stand || F.gait)) {
       // While it has to wait, the movement already swings it. It takes nothing of that but a raised heel.
       const held = g.stand && !s.stand, cp = held ? clamp(g.cp, -.5, 0) : g.cp, cup = held ? 0 : g.cup;
+      // Right after a dodge the movement can roll the foot fast by itself. The catching up then slows to half, or the two together would snap it
       if (!F.gait || !(g.since > dt) || held !== g.held) { g.hp = g.p - cp; g.hu = g.up - cup; } g.held = held; const q = max(Math.exp(-dt * 12), 1 - TURN * dt * (g.hop ? clamp(2 - roll / (TURN * dt + 1e-9), .5, 1) : 1) / (abs(g.hp) + 1e-9)); g.p = cp + (g.hp *= q); g.up = max(0, cup + (g.hu *= q));
       // and its heel comes up early, but no higher, when it has been left farther behind than a steady walk has it at this moment
       const on = ((g.x - X) * c + (g.y - Y) * n) / h, back = down[i].off + go * (((down[i].left - t) % 1 + 1) % 1) * period / h - on, tip = F.gait && g.stand && on < 0 ? clamp((back - .09) * 2, 0, .5) : 0; g.tip = F.gait ? g.tip + clamp(tip - g.tip, -TURN * dt, TURN * dt) : 0; g.p = min(g.p, max(0, g.p) - g.tip);
