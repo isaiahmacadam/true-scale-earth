@@ -3,7 +3,7 @@
 // Measured: every roof plane was fitted to the 2016 federal LiDAR (median error 7 to 27 cm).
 // Seen in photos: glass leaning out over the water, timber ceilings, planted roof, white concrete promenade.
 import { FINISH } from '../../../src/world/site.js';
-import { below, EAST, harbour, shift } from './convention-centre-harbour.js';
+import { A, below, EAST, harbour, shift } from './convention-centre-harbour.js';
 
 const meadow = { c: '#76803f', r: 1, finish: 2 }, metal = { c: '#66686a', r: .6, m: .3, finish: 4 }, lip = { c: '#75777a', r: .55, m: .3 }, timber = { c: '#b87f42', r: .7, glow: .03, finish: 1, run: .55 };
 // finish numbers are listed in src/world/site.js
@@ -35,6 +35,7 @@ const ROOF = [
 ];
 // The glass stands well back under the roof. Going round from the north corner: [east, north, floor]. Read in the LiDAR, which
 // looks in under the roof from the side, and in the city's plans; `floor` is the ground in front of it.
+const EAST_SILL = 16.9, DOOR = EAST(95.8, -1.2);
 const GLASS = [[...EAST(0, -1.2), 18.05], [...EAST(100, -1.2), 12.7], [419, 437, 13], [417.16, 438.2, 14.05], [407.2, 423, 14.05], [404.69, 424.64, 14.05], [397.42, 413.55, 13.1], [381.64, 419.87, 13.62], [341.6, 437.9, 14.5], [296.88, 454.92, 15.12], [288.8, 463.73, 15.36], [257.99, 494.55, 16.02], [277.34, 513.26, 16.6], [300, 535.17, 17.97], [347.6, 581.17, 18.05], [407, 557.5, 18.05], [428, 549, 18.05]].map((p) => p.length > 3 ? [p[0], p[1], p[3]] : p);
 // how thick the edge of the roof is: an estimate from photos, by the height of people and storeys beside it
 const THICK = 1.7, CANOPY = 24.4;      // and the height of the low roof in the gap between the two halls
@@ -80,11 +81,20 @@ export function build(s) {
   // glass from the floor to the ceiling, with a pale rail at every third row and a darker one at the floors behind it
   const ring = [...GLASS, GLASS[0]];
   for (let i = 0; i < ring.length - 1; i++) tall(ring[i], ring[i + 1], (a, b, za, zb) => {
-    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 1.5)), on = (t, z) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z], hi = (t) => za + (zb - za) * t, low = (t) => i === 0 ? 16.9 : a[2] + (b[2] - a[2]) * t;
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 1.5)), on = (t, z) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z], hi = (t) => za + (zb - za) * t, low = (t) => i === 0 ? EAST_SILL : a[2] + (b[2] - a[2]) * t;
     s.panel(on(0, low(0)), on(1, low(1)), on(1, zb), on(0, za), { ...glass, glow: (x, y, z) => Math.max(0, Math.min(1, ((za + zb) / 2 - z) / 25)) }, s.glass); for (let k = 0; k <= n; k++) s.rod(on(k / n, low(k / n)), on(k / n, hi(k / n)), k % 6 ? .035 : .06, frame, 4);
     for (const z of RAILS) { const t0 = za > z ? 0 : zb > z ? (z - za) / (zb - za) : 1, t1 = zb > z ? 1 : za > z ? (z - za) / (zb - za) : 0; if (t1 - t0 > .02 && z > Math.max(low(0), low(1)) + 1.2) s.rod(on(t0, z), on(t1, z), z === 25.4 || z === 18.2 ? .16 : .075, band, 4); }
   });
-  for (const [a, b] of ring.slice(0, -1).map((p, i) => [p, ring[i + 1]])) s.solid([a, b], 24, false);
+  // Over the promenade the shopfront below is set back. Bound the upper
+  // wall by the bottom of its panes so the passage stays open underneath.
+  for (let i = 0; i < GLASS.length; i++) {
+    const a = ring[i], b = ring[i + 1];
+    if (i === 0) {
+      s.rails.push(a[0], a[1], DOOR[0], DOOR[1], 24, EAST_SILL);
+      s.solid([DOOR, b], 24, false);      // the entrance panes reach the ground
+    } else if (a[2] === A && b[2] === A) s.rails.push(a[0], a[1], b[0], b[1], 24, A);
+    else s.solid([a, b], 24, false);
+  }
   inside(s);
   // towards the streets a pair of white tubes stands off the glass at each floor, on short arms
   for (let i = 3; i < 10; i++) { const [a, b] = [GLASS[i], GLASS[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 4.5)), on = (t, o, z) => [a[0] + (b[0] - a[0]) * t - (b[1] - a[1]) / L * o, a[1] + (b[1] - a[1]) * t + (b[0] - a[0]) / L * o, z];
@@ -116,7 +126,7 @@ function inside(s) {
   s.face(wall.map(([x, y]) => [x, y, 22.6]), floor);      // the halls behind the glass between the roofs: without a floor one looked through that glass down to the sea. Their real height is not known, this is just below the lowest ceiling
   const points = [], slab = move([...ring, ring[0], ring[1]], .14).slice(0, ring.length); slab[0] = move([ring.at(-1), ring[0], ring[1]], .14)[1];
   // the lobby at Burrard Street also has a piece of the east side, as far as the last shop
-  const e0 = [...EAST(95.8, -1.2)].slice(0, 2), e1 = GLASS[1], e2 = [...EAST(95.8, -8.9)].slice(0, 2), up = (p, z) => [p[0], p[1], z]; s.panel(up(e0, 12.55), up(e1, 12.65), up(e1, 17), up(e0, 17), glass, s.glass); s.face([up(e0, 12.6), up(e1, 12.72), up(slab[1], 12.72), up(wall[1], 12.72), up(e2, 12.6)], floor); s.panel(up(wall[1], 12.3), up(e2, 12.3), up(e2, 17.4), up(wall[1], 17.4), wood); s.panel(up(e0, 12.4), up(e2, 12.4), up(e2, 17.4), up(e0, 17.4), dark); for (const t of [0, .33, .67]) { const p = [0, 1].map((k) => e0[k] + (e1[k] - e0[k]) * t); s.rod(up(p, 12.5), up(p, 17), .05, frame, 4); }
+  const e0 = DOOR.slice(0, 2), e1 = GLASS[1], e2 = [...EAST(95.8, -8.9)].slice(0, 2), up = (p, z) => [p[0], p[1], z]; s.panel(up(e0, 12.55), up(e1, 12.65), up(e1, 17), up(e0, 17), glass, s.glass); s.face([up(e0, 12.6), up(e1, 12.72), up(slab[1], 12.72), up(wall[1], 12.72), up(e2, 12.6)], floor); s.panel(up(wall[1], 12.3), up(e2, 12.3), up(e2, 17.4), up(wall[1], 17.4), wood); s.panel(up(e0, 12.4), up(e2, 12.4), up(e2, 17.4), up(e0, 17.4), dark); for (const t of [0, .33, .67]) { const p = [0, 1].map((k) => e0[k] + (e1[k] - e0[k]) * t); s.rod(up(p, 12.5), up(p, 17), .05, frame, 4); }
   for (let i = 1; i < 14; i++) s.face([[...ring[i], foot(i, 0) + .01], [...ring[i + 1], foot(i, 1) + .01], [...slab[i + 1], foot(i, 1) + .01], [...slab[i], foot(i, 0) + .01]], dark);      // the sill between glass and floor
   for (let i = 1; i < 14; i++) s.panel([...ring[i], foot(i, 0) - .12], [...ring[i + 1], foot(i, 1) - .12], [...ring[i + 1], foot(i, 1) + .01], [...ring[i], foot(i, 0) + .01], dark);      // its face, where the terrace outside lies a few centimetres lower
   for (let i = 1; i < 14; i++) s.face([[...slab[i], foot(i, 0) + .02], [...slab[i + 1], foot(i, 1) + .02], [...wall[i + 1], foot(i, 1) + .02], [...wall[i], foot(i, 0) + .02]], floor);

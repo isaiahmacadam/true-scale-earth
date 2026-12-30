@@ -40,6 +40,7 @@ Kinds of doors: `lobby` (glass front 7 m wide with a canopy), `hotel` (10 m, lar
 - No street prettier than it is: around East Hastings Street in Vancouver, read "Not prettier than it is" in [OLD-STREETS.md](OLD-STREETS.md) first.
 - No names. The only text is the house number and the height of a garage door.
 - A building with a model of its own (`landmarks.json`) is not in the list and can't be described here.
+- When a model includes its own shop fronts, set `"own_shops": true` on each building that has them in `landmarks.json`. Step 11 then leaves the survey points inside that outline to the model. Other buildings on the same lot or in the same model file keep their shops unless marked too.
 - At most 15 KB for an area. Doors cost no draw call of their own where a map tile has shops, and are drawn up to 180 m away, with all parts from 70 m.
 - A new kind of door is code: `src/city/entries.js` draws them, `KINDS` in the step and `ENTRIES` there have to match.
 

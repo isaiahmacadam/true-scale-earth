@@ -2,7 +2,7 @@
   "_help": "ways: written by pipeline/gangways.py: start on the quay x, y, end on the dock x, y, 1 where the ground has no kerb, width. Found in the federal laser scan, those after `guess` ways are set by rule. seen: read from the scan by hand, where a gangway hides beside a pier or is wide enough for a truck; they come first in ways. areas: where the rule may add some, west, south, east, north. piers: piers read from the scan by hand, height and outline, in place of the one on the map. own: x, y, radius of a model that draws its own ways and floats.",
   "areas": [[-2000, -1900, 1300, -600], [-1000, 740, -100, 1400]],
   "seen": [[156.6, -1716.3, 156.1, -1700.6, 0, 1.1]],
-  "piers": [[2.35, [[1727.7, 190.3], [1742.4, 190.9], [1739.5, 229.0], [1724.3, 228.7]]]],
+  "piers": [[2.35, [[1727.7, 190.3], [1742.4, 190.9], [1739.5, 229.0], [1724.3, 228.7]]], [3.1, [[2056.25, 3185.0], [2058.55, 3185.0], [2058.25, 3188.0], [2061.5, 3188.0], [2061.5, 3192.5], [2055.5, 3192.5], [2055.5, 3188.0], [2056.0, 3188.0]]]],
   "own": [[1086, 250, 60], [845, 245, 62], [-1340, -893, 20]],
   "guess": 67,
   "ways": [

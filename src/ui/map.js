@@ -1,9 +1,11 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The small map and the full map share one drawing of the city.
-import { plan, spread, write } from './names.js';
+import { tries } from '../core/patient.js';
+
+export const NEAREST = 2.4, FURTHEST = .08;      // dots for one metre
 
 const NS = { water: '#1d4a60', land: '#24333a', built: '#3b4c53', park: '#2c5340', road: '#8b9da3', major: '#d5dee0', bridge: '#f0f4f4' };
-const BIG = new Set(['primary', 'secondary', 'trunk', 'motorway']), SPOT = { stop: 4, km: 9, start: 7, finish: 7 }, font = (weight, size) => `${weight} ${size}px "Figtree Variable", sans-serif`;
+export const BIG = new Set(['primary', 'secondary', 'trunk', 'motorway']), SPOT = { stop: 4, km: 9, start: 7, finish: 7 }, font = (weight, size) => `${weight} ${size}px "Figtree Variable", sans-serif`;
 
 export class CityMap {
   constructor(man, streets) {
@@ -30,24 +32,15 @@ export class CityMap {
     const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = NS.water; g.fillRect(0, 0, S, S); g.translate(S / 2, S * .6); g.rotate(a - Math.PI / 2); g.scale(s / this.k, s / this.k); g.drawImage(this.c, -(x - this.x0) * this.k, -(this.y1 - y) * this.k);
     g.setTransform(1, 0, 0, 1, 0, 0); const c = Math.cos(a - Math.PI / 2), q = Math.sin(a - Math.PI / 2); if (this.walk) { g.strokeStyle = this.walk.colour; g.lineWidth = S * .016; g.lineJoin = 'round'; g.beginPath(); for (const [i, [u, v]] of this.walk.p.entries()) { const dx = (u - x) * s, dy = -(v - y) * s; g[i ? 'lineTo' : 'moveTo'](S / 2 + c * dx - q * dy, S * .6 + q * dx + c * dy); } g.stroke(); } this.man.finds.forEach((f, i) => { const dx = (f[1] - x) * s, dy = -(f[2] - y) * s, X = S / 2 + c * dx - q * dy, Y = S * .6 + q * dx + c * dy; if (Math.hypot(X - S / 2, Y - S / 2) < S / 2 - 8) this.dot(g, X, Y, S * .022, this.found.has(i) ? '#7ad465' : '#ffc94d'); }); for (const b of this.berths || []) { const dx = (b.x - x) * s, dy = -(b.y - y) * s, X = S / 2 + c * dx - q * dy, Y = S * .6 + q * dx + c * dy; if (Math.hypot(X - S / 2, Y - S / 2) < S / 2 - 10) this.wings(g, X, Y, S * .042, b.kind, b.mark); } this.arrow(g, S / 2, S * .6, 0, S * .055);
   }
-  // says whether a name is still fading in or out: then it wants to be drawn once more
-  full(cv, v, me) {
+  // The names are a part of the program of their own, which follows once the city stands. A map that is opened earlier shows all else, and they fade in when they come.
+  // What doesn't come is asked for three times more, and then again when the map is opened the next time
+  letter(get = () => import('./names.js'), waits = [2000, 6000, 20000]) { return this.called ||= tries(get, waits).then((m) => { this.names = m; this.sheet = null; }).catch(() => { this.called = null; }); }
+  // says whether a name is still fading in or out: then it wants to be drawn once more. `soon` asks for that later, when the names have come
+  full(cv, v, me, soon) {
     const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight; if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; } const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = NS.water; g.fillRect(0, 0, W, H); const P = (x, y) => [W / 2 + (x - v.x) * v.s, H / 2 - (y - v.y) * v.s], [a, b] = P(this.x0, this.y1); g.imageSmoothingQuality = 'high'; g.drawImage(this.c, a, b, this.c.width / this.k * v.s, this.c.height / this.k * v.s);
     const drawn = this.drawn; g.lineCap = g.lineJoin = 'round'; for (const r of drawn) for (const [w, col] of [[8, 'rgba(8,18,24,.8)'], [4.5, r.colour]]) { g.strokeStyle = col; g.lineWidth = w; for (const run of r.runs) { g.beginPath(); for (let i = 0; i < run.length; i += 2) g[i ? 'lineTo' : 'moveTo'](...P(run[i], run[i + 1])); g.stroke(); } }
     g.textAlign = 'center'; g.textBaseline = 'middle'; for (const r of drawn) for (const [kind, km, x, y] of r.spots) { if (!SPOT[kind]) continue; const [X, Y] = P(x, y); this.dot(g, X, Y, SPOT[kind], kind === 'km' ? r.colour : '#fff'); if (kind === 'km') { g.fillStyle = '#fff'; g.font = font(700, 11); g.fillText(km, X, Y + .5); } }
     this.man.finds.forEach((f, i) => this.dot(g, ...P(f[1], f[2]), 6, this.found.has(i) ? '#7ad465' : '#ffc94d')); for (const b of this.berths || []) this.wings(g, ...P(b.x, b.y), 11, b.kind, b.mark);
-    const busy = write(g, this.names(g), v, W, H, performance.now()); this.arrow(g, ...P(me.x, me.y), Math.PI / 2 - me.a, 12); return busy;
-  }
-  // every name on the full map, the important ones first. Worked out again only when something else is on the map, or when the typeface has arrived
-  names(g) {
-    g.font = font(500, 12); const berths = this.berths || [], drawn = this.drawn, key = [g.measureText('West Broadway').width, ...drawn, ...berths.flatMap((b) => [b.name, Math.round(b.x), Math.round(b.y)])], old = this.planned; if (old && old.key.length === key.length && key.every((k, i) => k === old.key[i])) return old.names;
-    const list = [], wide = new Map(), mark = (x, y, w) => list.push({ x, y, w }), name = (t, x, y, f, col, more) => { let w = wide.get(f + t); if (!w) { g.font = f; wide.set(f + t, w = g.measureText(t).width / 2 + 5); } list.push({ t, x, y, w, font: f, col, ...more }); };
-    for (const r of drawn) for (const [kind, km, x, y] of r.spots) if (kind === 'km') mark(x, y, 10); else if (kind === 'stop') name(km, x, y, font(550, 13), '#e6f5dc', { dy: -14, min: .9 }); else if (SPOT[kind]) name(kind === 'start' ? 'Start' : 'Finish', x, y, font(700, 14), '#fff', { dy: -17 });
-    for (const f of this.man.finds) mark(f[1], f[2], 9); for (const b of berths) mark(b.x, b.y, 14);
-    for (const b of berths) if (b.name) name(b.dock ? `${b.name} boat` : b.name, b.x, b.y, font(650, 13), '#ffc3b1', { dy: 21, other: { dy: -21 }, min: b.dock ? 0 : .2 }); for (const [n, x, y] of this.man.neighbourhoods) name(n, x, y, font(650, 15), '#fff'); for (const f of this.man.finds) name(f[0], f[1], f[2], font(550, 13), '#ffe3a0', { dy: 17, min: .28 });
-    // in the middle of a piece of street, away from the corners
-    const signs = []; for (const s of this.streets.list) { if (!s.name || s.n < 2) continue; const m = Math.floor((s.n - 1) / 2) * 2, p = s.p; let long = 0; for (let i = 2; i < p.length; i += 2) long += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); signs.push({ t: s.name, x: (p[m] + p[m + 2]) / 2, y: (p[m + 1] + p[m + 3]) / 2, big: BIG.has(s.cls), long }); }
-    for (const { t, x, y } of spread(signs)) name(t, x, y, font(500, 12), '#dfe8e9', { street: true, min: .5 });
-    return (this.planned = { key, names: plan(list) }).names;
+    if (!this.names && this.sheet !== cv) { this.sheet = cv; this.letter().then(() => this.names && soon?.()); } const busy = !!this.names && this.names.write(g, this.names.named(this, g), v, W, H, performance.now()); this.arrow(g, ...P(me.x, me.y), Math.PI / 2 - me.a, 12); return busy;
   }
 }

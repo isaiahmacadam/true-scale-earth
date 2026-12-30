@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Instanced things near the viewer: props, parked cars. Lists are rebuilt as you move.
-import { ACROSS, height, range } from './approach.js';
+import { ACROSS, height, range, steady, waiting } from './approach.js';
 import * as THREE from 'three';
 import { kitMaterial } from './kit.js';
 import { propModels, shelterPanes, KINDS, PIECES } from './props.js';
@@ -21,6 +21,9 @@ export class Pool {
     // only the first `close` items stand inside the shadow range, so only they are drawn into it, and only into the maps that one of them reaches
     this.m.onBeforeShadow = (r, o, eye, light) => { this.m.count = this.close && this.reaches(eye, light) ? this.close : 0; }; this.m.onAfterShadow = () => { this.m.count = this.n; };
   }
+  // A lower limit takes effect even if a busier setting has already grown the buffers.
+  get cap() { return this.limit; }
+  set cap(n) { this.limit = n; if (this.m) this.room = Math.min(n, this.m.instanceMatrix.count); }
   // Room for `room` things. Most pools stand empty most of the time, so each begins small and grows as it fills, up to `cap`
   make(room) {
     const { m, tone } = this, list = (k, old) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(room * k).fill(1), k); if (old) a.array.set(old.array); return a.setUsage(THREE.DynamicDrawUsage); }, at = list(16, m.instanceMatrix);
@@ -75,11 +78,59 @@ const CAR = 190, CARS = 1500;                          // m, up to here a parked
 const STEP = 7, seats = KINDS.map(([name]) => name.startsWith('bench')), stones = KINDS.map(([name]) => STONE.has(name));
 const grown = (d, r) => Math.min(1, (r - d) / (r * .15));     // things rise out of the ground at the edge of their reach, too small to notice
 
+// A span centred on a crest or hollow misses both neighbouring caps if only its slope changes.
+// The post at each end follows the ground there, including the offset of the handrail from the panel axis.
+export function railHeight(T, x, y, z, angle, kind, half) {
+  const c = Math.cos(angle), s = Math.sin(angle), off = [.015, 0, -.1, -.02][kind - 16];
+  // City.settle puts the panel on a built walk. Do not give it the slope of the bank below.
+  // At the end of the walk the next post can already stand on ordinary paving.
+  const floor = T.land?.at(x, y), built = floor != null && Math.abs(floor - z) < .02;
+  const lift = built ? 0 : z - T.level(x, y);
+  const post = (u, v) => {
+    if (!built) return T.level(u, v) + lift;
+    const h = T.land.at(u, v) ?? T.level(u, v) + T.step(u, v);
+    return Math.abs(h - z) < .8 ? h : z;
+  };
+  const a = post(x + c * off - s * half, y + s * off + c * half);
+  const b = post(x + c * off + s * half, y + s * off - c * half);
+  return [(a + b) / 2, (b - a) / 2];
+}
+
+// One extra instance at the end of a run, in the same draw. Only the first post survives,
+// two metres further along in model space. The shadow uses the same vertices.
+const END = [1, 1, 1, -1], POST = 'if (tone.w < 0.) transformed = post > .5 ? transformed + vec3(0., 0., 2.) : vec3(0.);';
+const railDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+railDepth.onBeforeCompile = (s) => { s.vertexShader = 'attribute float post; attribute vec4 tone;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + POST); };
+
+// The depth shader only moves closing posts. Compare the nearby matrices and the post flag
+// when the list is refilled, so drawing the same rails again leaves the kept shadow alone.
+function railStamp(pool) {
+  let last, version, stamp = 0, count = 0, saved = new Float32Array(0);
+  return () => {
+    const a = pool.m.instanceMatrix;
+    if (a === last && version === a.version) return stamp;
+    last = a; version = a.version;
+    const n = pool.close, tone = pool.tone.array;
+    let changed = n !== count; count = n;
+    if (saved.length < n * 17) saved = new Float32Array(pool.room * 17);
+    for (let i = 0; i < n * 17; i++) {
+      const v = i < n * 16 ? a.array[i] : tone[(i - n * 16) * 4 + 3];
+      if (saved[i] !== v) { saved[i] = v; changed = true; }
+    }
+    if (changed) stamp++;
+    return stamp;
+  };
+}
+
 export class Scatter {
   constructor(scene, city, terrain) {
     this.scene = scene; this.city = city; this.terrain = terrain; this.at = [1e9, 1e9]; this.version = this.came = -1; this.reach = 1;
-    const mat = kitMaterial({ key: 'prop', slim: true }), P = propModels(), caps = { lamp: 900, lampLow: 300, signal: 500, pole: 400, rack: 300, bench: 200, railBlack: 360, railWhite: 360, railGrey: 360, railCable: 360, blocks: 360, lowWall: 360, coping: 520, rockSmall: 900, rock: 900, rockBig: 400, riprap: 1400 };
-    this.pools = {}; for (const k in P) this.pools[k] = new Levels(scene, slim(P[k]), mat, caps[k] || 160, P[k].userData.near ? [[0, () => slim(P[k].userData.near())], [24, () => slim(P[k].userData.mid())], [80, 0]] : P[k].index.count > 700 ? [[0, 0], [110, .2], [230, .4]] : [[0, 0]]);
+    const mat = kitMaterial({ key: 'prop', slim: true }), rail = kitMaterial({ key: 'quayRail', slim: true, vPars: 'attribute float post;', vMain: POST }), P = propModels(), caps = { lamp: 900, lampLow: 300, signal: 500, pole: 400, rack: 300, bench: 200, railBlack: 360, railWhite: 360, railGrey: 360, railCable: 360, blocks: 360, lowWall: 360, coping: 520, rockSmall: 900, rock: 900, rockBig: 400, riprap: 1400 };
+    this.pools = {}; for (const k in P) {
+      const panel = P[k].attributes.post;
+      this.pools[k] = new Levels(scene, slim(P[k]), panel ? rail : mat, caps[k] || 160, P[k].userData.near ? [[0, () => slim(P[k].userData.near())], [24, () => slim(P[k].userData.mid())], [80, 0]] : P[k].index.count > 700 ? [[0, 0], [110, .2], [230, .4]] : [[0, 0]]);
+      if (panel) for (const pool of this.pools[k].pools) { pool.m.customDepthMaterial = railDepth; pool.m.userData.still = railStamp(pool); }
+    }
     this.panes = new Pool(scene, slim(shelterPanes()), kitMaterial({ key: 'pane', slim: true, std: { transparent: true, opacity: .26, depthWrite: false } }), 40, { cast: false });
     const paint = kitMaterial({ key: 'car', slim: true }); this.cars = carModels().map(([hi, lo]) => [new Pool(scene, slim(hi), paint, 160, { stays: true }), new Pool(scene, slim(lo), paint, 500, { stays: true })]); this.contact = new Contact(scene, 260); this.block = carBlock(CAR, CARS); this.balconies = new Balconies(mat);
   }
@@ -101,22 +152,33 @@ export class Scatter {
   }
   update(x, y, up = 0) {
     if (this.came !== this.city.came) { this.came = this.city.came; for (const t of this.city.tiles.values()) { this.blocks(t); this.seen(t, x, y); } }      // the plain cars of a tile come with it, however far away
-    if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < STEP && this.version === this.city.version) return false; this.at = [x, y]; this.up = up; this.version = this.city.version;
+    const moved = Math.hypot(x - this.at[0], y - this.at[1], up - this.up);
+    if (moved < STEP && this.version === this.city.version && waiting(this, moved)) return false;
+    this.at = [x, y]; this.up = up; this.version = this.city.version; this.nextRange = 0;
     const all = [...Object.values(this.pools), this.panes]; for (const p of all) p.begin(); this.contact.begin(); for (const c of this.cars) { c[0].begin(); c[1].begin(); }
     const q = this.reach, above = height(this.terrain, x, y, up), fine = allParts(q), near = this.city.near(x, y, 430 * q); this.block.near.value = CAR * q; this.block.end.value = CARS * q; this.balconies.update(this.city, x, y, q); for (const t of this.city.tiles.values()) this.seen(t, x, y);
     // Work out each limit once, outside the loop over all the objects on the loaded tiles.
     const limits = this.limits ||= new Float64Array(KINDS.length);
     for (let k = 0; k < limits.length; k++) {
       const r = KINDS[k][1] * q;
-      limits[k] = seats[k] || stones[k] ? range(this.city, r, above, stones[k] && r < ACROSS ? STEP : 0) : r;
+      limits[k] = seats[k] || stones[k] ? steady(this, limits[k], range(this.city, r, above, stones[k] && r < ACROSS ? STEP : 0), moved) : r;
     }
     for (const t of near) {
       for (let i = 0, o = t.objs; i < o.length; i += 5) { const k = o[i + 4], far = limits[k]; if (!far) continue;
         const dx = o[i] - x, dy = o[i + 1] - y, dz = o[i + 2] - up, r2 = dx * dx + dy * dy + dz * dz;
         if (r2 > far * far) continue;
         const d = Math.sqrt(r2), name = KINDS[k][0];
-        // railings and low walls lean with the ground along their length, so that each piece meets the next
-        const rise = PIECES.has(o[i + 4]) ? this.slope(o[i], o[i + 1], o[i + 2], Math.sin(o[i + 3]), Math.cos(o[i + 3])) : 0;
+        // Sample both ends of the actual span. Use the same slope for the closing post.
+        const scale = t.scales?.[i / 5] ?? 1, half = Math.abs(scale);
+        let z = o[i + 2], rise;
+        if (t.scales && k >= 16 && k <= 19 && !t.high[i / 5]) [z, rise] = railHeight(this.terrain, o[i], o[i + 1], z, o[i + 3], k, half);
+        else rise = PIECES.has(k) ? this.slope(o[i], o[i + 1], o[i + 2], Math.sin(o[i + 3]) * half, Math.cos(o[i + 3]) * half) : 0;
+        if (k >= 16 && k <= 19) {
+          const pool = this.pools[name], height = grown(d, far), close = d < pool.shade;
+          pool.put(d, o[i], o[i + 1], z, o[i + 3], 1, height, half, GREY, 0, close, rise);
+          if (scale < 0) pool.put(d, o[i], o[i + 1], z, o[i + 3], 1, height, half, END, 0, close, rise);
+          continue;
+        }
         // When extending the reach of small stones, use their simpler models in proportion. Shadows keep the real distance.
         const base = KINDS[k][1] * q, detail = stones[k] && base < ACROSS && far > base ? d * (Math.min(ACROSS, far) / base) : d;
         const wide = stones[k] ? .72 + .62 * Math.abs(Math.sin(o[i] * 12.9 + o[i + 1] * 7.7)) : 1; this.pools[name]?.put(detail, o[i], o[i + 1], o[i + 2], o[i + 3], wide, grown(d, far) * wide * (stones[k] ? .68 + .3 * Math.abs(Math.sin(o[i] * 5.3 + o[i + 1] * 3.1)) : 1), wide, name === 'bench' ? weathered(o[i], o[i + 1]) : wide !== 1 ? TONES[Math.abs(Math.round(o[i] * 7 + o[i + 1] * 13)) % 6] : undefined, 0, d < this.pools[name]?.shade, rise); if (name === 'shelter' && d < 120) this.panes.put(o[i], o[i + 1], o[i + 2], o[i + 3]); }

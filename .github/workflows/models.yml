@@ -12,7 +12,7 @@ concurrency:
 jobs:
   compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 120          # one kind takes about 20 minutes here. With eight kinds changed, 60 were not enough
     steps:
       - uses: actions/checkout@v7
         with:

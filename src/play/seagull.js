@@ -13,6 +13,7 @@ import { Homeward } from './homeward.js';
 import { Lunch } from './lunch.js';
 import { VEHICLES } from './vehicles.js';
 import { free, pose, perch, soar } from './wings.js';
+import { good, out, pond } from './way-out.js';
 
 const { cos, sin, hypot, min, max, abs } = Math, wrap = (a) => Math.atan2(sin(a), cos(a)), BY = 3.2, STEP = .7, SIGHT = 220, CLOSE = 45;      // m, how near you have to be; m, how far you step aside from it; m from which nobody sees a gull any more, and within which you might turn round or look up to it at any moment
 // what it can do, always in this order: antics/lessons.js ticks off what has been tried
@@ -49,7 +50,8 @@ export class Seagull {
   // back on your own feet beside the gull, if a person can stand there
   leave(r) {
     const f = r.fl, { game } = this; if (!f || f.up || f.perch || f.wet !== null || abs(r.v) > 2) return false; const z = r.t.surface(r.x, r.y, r.z + .6); if (abs(z - r.z) > .5) return false;
-    for (let k = 0; k < 24; k++) { const a = r.a + Math.PI + (k % 2 ? 1 : -1) * Math.ceil((k % 12) / 2) * Math.PI / 6, d = STEP + (k > 11 ? .7 : 0), x = r.x + cos(a) * d, y = r.y + sin(a) * d, h = r.t.surface(x, y, z + .6); if (abs(h - z) > .45 || h < r.sky.sea + .3 || hypot(...r.collide(x, y, .36)) > .02) continue; this.done(); game.ui.cut(); r.fl = null; r.walk = true; r.place(x, y, [r.x, r.y], h); return true; }
+    if (pond(r, r.x, r.y, z) !== null) { const to = out(r, r.x, r.y, z); if (!to) return false; const [x, y, h, a] = to; this.done(); game.ui.cut(); r.fl = null; r.walk = true; r.place(x, y, [x + cos(a), y + sin(a)], h); return true; }      // from a lake onto its shore, and the gull flies back to its beach
+    for (let k = 0; k < 24; k++) { const a = r.a + Math.PI + (k % 2 ? 1 : -1) * Math.ceil((k % 12) / 2) * Math.PI / 6, d = STEP + (k > 11 ? .7 : 0), x = r.x + cos(a) * d, y = r.y + sin(a) * d, h = r.t.surface(x, y, z + .6); if (abs(h - z) > .45 || hypot(...r.collide(x, y, .36)) > .02 || !good(r, x, y, h)) continue; this.done(); game.ui.cut(); r.fl = null; r.walk = true; r.place(x, y, [r.x, r.y], h); return true; }
     return false;
   }
   done() { const l = this.lunch; if (!l.on) return; if (l.score > this.best) { this.best = l.score; this.store.set('gull.best', this.best); } l.stop(); this.antics?.end(); this.screen.show(false); this.rider.kin = this.rider.city.high = false; }

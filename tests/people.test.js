@@ -14,7 +14,7 @@ import { Footwork } from '../src/life/footwork.js';
 const read = (name) => { const b = gunzipSync(readFileSync(new URL(`../public/data/vancouver/${name}.bin`, import.meta.url))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 const place = JSON.parse(readFileSync(new URL('../cities/vancouver/people.json', import.meta.url))), net = new Network(read('network'));
 const robson = [-60, 60], { T, city, streets } = await around({ x: robson[0], y: robson[1] }, [], 200);
-const make = () => { for (const w of net.walks) w.done = w.ok = false; const P = new People({ net, city, terrain: T, streets, place, man, seed: 7 }); P.set('heavy'); P.feet = new Footwork(P); return P; };
+const make = (seed = 7) => { for (const w of net.walks) w.done = w.ok = false; const P = new People({ net, city, terrain: T, streets, place, man, seed }); P.set('heavy'); P.feet = new Footwork(P); return P; };
 const now = { hour: 13, day: 357, rain: 0 }, me = (o) => ({ x: robson[0], y: robson[1], z: T.ground(...robson), a: 0, look: 0, v: 0, walk: true, high: 0, ...o });
 const spot = (p) => [p.x + p.ox, p.y + p.oy];
 
@@ -31,13 +31,17 @@ test('nobody starts across at a red light', () => {
   assert.ok(starts > 5, `only ${starts} crossings`); assert.equal(bad, 0);
 });
 
+function pass(seed, kmh, walk, least) {
+  const P = make(seed); let close = 9; const w = net.around(net.wgrid, ...robson, 80).filter((v) => v.kind !== 1 && v.line.L > 40); P.update(1 / 30, me(), now); const q = {};
+  for (const line of w.filter((v) => v.ok).slice(0, 5)) for (let s = 0; s < line.line.L; s += kmh / 3.6 / 30) { line.line.at(s, 0, q); P.update(1 / 30, me({ x: q.x, y: q.y, z: T.ground(q.x, q.y), a: q.a, look: q.a, v: kmh / 3.6, walk }), now); for (const p of P.list) { if (Math.abs(p.z - T.ground(q.x, q.y)) > 2 || !P.feet.manners.spared(p)) continue; const [x, y] = spot(p); close = Math.min(close, Math.hypot(x - q.x, y - q.y)); } }
+  assert.ok(close >= least, `${close.toFixed(2)} m at ${kmh} km/h`);
+}
+
 test('people make room, on foot and at full speed, and children and elders always do', () => {
-  for (const [kmh, walk, least] of [[6, true, .55], [40, true, .55], [60, false, .8]]) {
-    const P = make(); let close = 9; const w = net.around(net.wgrid, ...robson, 80).filter((v) => v.kind !== 1 && v.line.L > 40); P.update(1 / 30, me(), now); const q = {};
-    for (const line of w.filter((v) => v.ok).slice(0, 5)) for (let s = 0; s < line.line.L; s += kmh / 3.6 / 30) { line.line.at(s, 0, q); P.update(1 / 30, me({ x: q.x, y: q.y, z: T.ground(q.x, q.y), a: q.a, look: q.a, v: kmh / 3.6, walk }), now); for (const p of P.list) { if (Math.abs(p.z - T.ground(q.x, q.y)) > 2 || !P.feet.manners.spared(p)) continue; const [x, y] = spot(p); close = Math.min(close, Math.hypot(x - q.x, y - q.y)); } }
-    assert.ok(close >= least, `${close.toFixed(2)} m at ${kmh} km/h`);
-  }
+  for (const [kmh, walk, least] of [[6, true, .55], [40, true, .55], [60, false, .8]]) pass(7, kmh, walk, least);
 });
+
+test('an elder has room when a rider arrives at 60 km/h (seed 211)', () => pass(211, 60, false, .8));
 
 test('people follow the setting, the hour and the rain', () => {
   const count = (level, o) => { const P = make(); P.max = 900; P.set(level); P.update(1 / 30, me(), { ...now, ...o }); return P.want ?? 0; };
@@ -54,4 +58,21 @@ test('nobody hangs in the air or sinks into the ground, on a slow device either'
     const P = make(), dt = 1 / fps; let n = 0, off = 0, worst = 0; for (let i = 0; i < fps * 40; i++) { P.update(dt, me(), now); if (i > fps) for (const p of P.list) if (p.d < 45 && !p.moves) { const gap = Math.abs(p.z - T.surface(p.x + p.ox, p.y + p.oy, p.z + .7)); n++; worst = Math.max(worst, gap); if (gap > .05) off++; } }
     assert.ok(n > 1000, `${n} looks`); assert.ok(off / n < .006, `${(off / n * 100).toFixed(1)}% of the time off the ground at ${fps} pictures a second`); assert.ok(worst < .2, `${worst.toFixed(2)} m off the ground at ${fps} pictures a second`);
   }
+});
+
+test('ordinary walking parties arrive alone, as two adults or with a child', () => {
+  const P = make(), you = me({ ghost: true });
+  P.update(1 / 30, you, now);
+  P.seats = [];
+  const w = { ...P.walks.find(v => v.kind !== 1 && v.line.L > 40), area: { who: { visit: 1 } } };
+  const n = 10000, counts = [0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    P.list.length = 0;
+    P.arrive(w, w.line.L / 2, you);
+    const [p, q] = P.list;
+    assert.ok(p && !p.still && P.list.length <= 2);
+    if (q) assert.equal(q.with, p);
+    counts[q ? q.child ? 2 : 1 : 0]++;
+  }
+  for (const [i, share] of [.80, .17, .03].entries()) assert.ok(Math.abs(counts[i] / n - share) < .015, counts.join(', '));
 });

@@ -46,13 +46,14 @@ const columns = new Map();                             // bundles of tiles and s
 const STILL = 40000;
 export async function get(url, signal, how, still = STILL) {
   const stop = new AbortController(); let t; const on = () => { clearTimeout(t); t = setTimeout(() => stop.abort(new Error(`${url}: no answer`)), still); }; signal?.addEventListener('abort', () => stop.abort(signal.reason)); on();
-  try { const r = await ask(url, { ...how, signal: stop.signal }); if (!r.ok) throw Object.assign(new Error(`${url}: ${r.status}`), { gone: r.status === 404 || r.status === 410 }); if (!r.body) { clearTimeout(t); return r; } on(); return new Response(r.body.pipeThrough(new TransformStream({ transform(part, to) { on(); globalThis.loading?.beat(); to.enqueue(part); }, flush() { clearTimeout(t); } })), { headers: r.headers }); } catch (e) { clearTimeout(t); throw e; }
+  try { const r = await ask(url, { ...how, signal: stop.signal }); if (!r.ok) throw Object.assign(new Error(`${url}: ${r.status}`), { gone: r.status === 404 || r.status === 410 }); if (!r.body) { clearTimeout(t); return r; } on(); return new Response(r.body.pipeThrough(new TransformStream({ transform(part, to) { on(); globalThis.loading?.beat(url); to.enqueue(part); }, flush() { clearTimeout(t); } })), { headers: r.headers }); } catch (e) { clearTimeout(t); throw e; }
 }
 export const json = (url, how, waits) => again(async () => (await get(url, null, how)).json(), waits);
 
 // tiles come two columns at a time, shops four: tools/text-data.mjs bundles them so
+export const columnOf = (i, shops) => `c${i & (shops ? ~3 : ~1)}`;
 async function column(url, i) {
-  const u = url.replace(/[^/]+$/, `c${i & (url.includes('/shops/') ? ~3 : ~1)}.json`); let c = columns.get(u); if (!c) { c = get(u).then((r) => r.json()); c.catch(() => columns.delete(u)); } columns.delete(u); columns.set(u, c);
+  const u = url.replace(/[^/]+$/, `${columnOf(i, url.includes('/shops/'))}.json`); let c = columns.get(u); if (!c) { c = get(u).then((r) => r.json()); c.catch(() => columns.delete(u)); } columns.delete(u); columns.set(u, c);
   if (columns.size > 4) columns.delete(columns.keys().next().value); return c;
 }
 

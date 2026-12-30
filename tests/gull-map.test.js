@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The gull of the beach on the maps: there once you have passed near it, like the seaplane, where it is now, and without a word.
 // The lines that find things are taken from the game and run here.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { CityMap } from '../src/ui/map.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { CityMap } from '../src/ui/map.js'; import * as names from '../src/ui/names.js';
 const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), lines = src('main.js').match(/ {2}(function finds\(\) \{\n[\s\S]*?\n {2}\})\n/)[1], [, found] = src('play/seagull.js').match(/garage\.rides\.gull = \{.*? found: (\{.*?\}),/), [, MARK] = src('play/seagull.js').match(/const MARK = '([^']+)'/);
 const { hypot } = Math;
 
@@ -19,7 +19,7 @@ test('it is on the map once you have passed as near as to the helicopter, stays 
 
 test('both maps draw its shape, and the large one gives it no name', () => {
   const drawn = [], texts = []; globalThis.Path2D = class { constructor(d) { this.d = d; } }; const pen = new Proxy({ measureText: (t) => ({ width: t.length * 6 }), fill: (p) => { if (p) drawn.push(p.d); }, fillText: (t) => texts.push(t) }, { get: (o, k) => k in o ? o[k] : () => {}, set: () => true }), cv = { width: 200, clientWidth: 200, clientHeight: 200, getContext: () => pen };
-  const m = Object.assign(Object.create(CityMap.prototype), { man: { finds: [], neighbourhoods: [] }, found: new Set(), berths: [{ kind: 'gull', mark: MARK, x: 5, y: 5 }], x0: 0, y1: 0, k: .5, c: { width: 9, height: 9 }, streets: { list: [] } }); globalThis.devicePixelRatio = 1;
-  m.mini(cv, 0, 0, 0); assert.deepEqual(drawn, [MARK]); m.full(cv, { x: 0, y: 0, s: 1 }, { x: 0, y: 0, a: 0 }); assert.deepEqual(drawn, [MARK, MARK]); assert.deepEqual(texts, []); assert.ok(m.names(pen).every((n) => !n.t), 'no name'); delete globalThis.Path2D;
+  const m = Object.assign(Object.create(CityMap.prototype), { man: { finds: [], neighbourhoods: [] }, found: new Set(), berths: [{ kind: 'gull', mark: MARK, x: 5, y: 5 }], x0: 0, y1: 0, k: .5, c: { width: 9, height: 9 }, streets: { list: [] }, names }); globalThis.devicePixelRatio = 1;
+  m.mini(cv, 0, 0, 0); assert.deepEqual(drawn, [MARK]); m.full(cv, { x: 0, y: 0, s: 1 }, { x: 0, y: 0, a: 0 }); assert.deepEqual(drawn, [MARK, MARK]); assert.deepEqual(texts, []); assert.ok(names.named(m, pen).every((n) => !n.t), 'no name'); delete globalThis.Path2D;
   const n = MARK.match(/-?(?:\d+\.?\d*|\.\d+)/g).map(Number); assert.ok(Math.max(...n.map(Math.abs)) <= 9, 'inside its circle');
 });

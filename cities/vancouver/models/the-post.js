@@ -92,10 +92,10 @@ export function build(s) {
   };
   // South Tower, parallel to Georgia Street: a deep upright slot near Homer Street, and a lower end towards Hamilton Street
   { const a = [454.6, -434.2], b = [505.1, -484.8], c = [527.3, -460.8], d = [477, -411.8], f = frame(a, b), L = f.l, q = (u, w) => f(u, 0, w).slice(0, 2), cut = 45, H = 114.9, h2 = 104, D = Math.hypot(c[0] - b[0], c[1] - b[1]);
-    tower([a, q(10.5, 0), q(10.5, -3.4), q(13.5, -3.4), q(13.5, .5), q(L, .5), c, d], H, 1, { 4: [[0, cut - 13.5, H], [cut - 13.5, L - 13.5, h2]], 5: [[0, D + .5, h2]], 6: [[0, L - cut, h2], [L - cut, L, H]] }); F.flat([a, q(10.5, 0), q(10.5, -3.4), q(13.5, -3.4), q(13.5, .5), q(cut, .5), q(cut, -D), d].map((p) => [...p, H]), roof).flat([q(cut, .5), q(L, .5), c, q(cut, -D)].map((p) => [...p, h2]), roof); F.glazing(frame(q(cut, .5), q(cut, -D)), 0, D, h2, H, { bay: 2.6, floor: 3.6, list: blue, id: 77, line: steel }); F.rect(frame(b, q(L, .5)), 0, 60, .5, h2, 0, steel);
-    F.prism([q(17, -9), q(38, -9), q(38, -23), q(17, -23)], H, H + 3.4, shade, roof); }
+    tower([a, q(10.5, 0), q(10.5, -3.4), q(13.5, -3.4), q(13.5, .5), q(L, .5), c, d], H, 1, { 4: [[0, cut - 13.5, H], [cut - 13.5, L - 13.5, h2]], 5: [[0, D + .5, h2]], 6: [[0, L - cut, h2], [L - cut, L, H]] }); F.roof([a, q(10.5, 0), q(10.5, -3.4), q(13.5, -3.4), q(13.5, .5), q(cut, .5), q(cut, -D), d].map((p) => [...p, H]), roof).roof([q(cut, .5), q(L, .5), c, q(cut, -D)].map((p) => [...p, h2]), roof); F.glazing(frame(q(cut, .5), q(cut, -D)), 0, D, h2, H, { bay: 2.6, floor: 3.6, list: blue, id: 77, line: steel }); F.rect(frame(b, q(L, .5)), 0, 60, .5, h2, 0, steel);
+    F.box([q(17, -9), q(38, -9), q(38, -23), q(17, -23)], H, H + 3.4, shade, roof); }
   // North Tower, towards Dunsmuir Street, with stepped ends
-  { const p = [[519.6, -362.2], [517.1, -372.7], [564.4, -419.2], [574.8, -416.7], [594.9, -397.1], [597, -389.5], [544.9, -337]]; tower(p, 111.4, 2); F.flat(p.map((q) => [...q, 111.4]), roof).prism([[540, -362], [571, -393], [578, -386], [547, -355]], 111.4, 114.6, shade, roof); }
+  { const p = [[519.6, -362.2], [517.1, -372.7], [564.4, -419.2], [574.8, -416.7], [594.9, -397.1], [597, -389.5], [544.9, -337]]; tower(p, 111.4, 2); F.roof(p.map((q) => [...q, 111.4]), roof).box([[540, -362], [571, -393], [578, -386], [547, -355]], 111.4, 114.6, shade, roof); }
   // a plain slab at the corner in place of the carved figure
   { const g = sides[1], z = s.terrain.ground(...S) - .5; F.block((u, y, d) => g(u + 2.4, y, d), 0, z, 1.7, z + 5.4, .35, 1.25, red); s.solid([[2.4, .35], [4.1, .35], [4.1, 1.25], [2.4, 1.25]].map(([a, d]) => g(a, 0, d).slice(0, 2)), z + 5.4); }
   F.done();

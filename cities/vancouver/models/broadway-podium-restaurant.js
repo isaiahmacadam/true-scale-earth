@@ -32,7 +32,7 @@ function block(s) {
   }
   // the tower: blue glass in bands
   for (const f of walls(tower)) glazed(q, f, ROOF, HIGH);
-  q.flat(tower.map(([x, y]) => [x, y, HIGH]), felt).parapet(tower, HIGH, HIGH + .9, white, line, { t: .3 }); for (const f of walls(tower)) q.rect(f, 0, HIGH, f.l, HIGH + .9, .03, white); q.prism([[44, -14], [58, -14], [58, -28], [44, -28]].map((c) => xy(...c)), HIGH, HIGH + 3.6, line, felt);
+  q.flat(tower.map(([x, y]) => [x, y, HIGH]), felt).parapet(tower, HIGH, HIGH + .9, white, line, { t: .3 }); for (const f of walls(tower)) q.rect(f, 0, HIGH, f.l, HIGH + .9, .03, white); q.box([[44, -14], [58, -14], [58, -28], [44, -28]].map((c) => xy(...c)), HIGH, HIGH + 3.6, line, felt);
   // bay windows over the sidewalk: blue panes over a white box, one to every field of the stone
   const n = F([64.4, 0], [0, 0]); for (let i = 0; i < 5; i++) { const m = n.l - 3.6 - i * 5.6; for (const [lo, hi] of [[46.5, 49.4], [50.5, 53.6]]) q.fine((k) => { k.block(n, m - 1.35, lo - .45, m + 1.35, lo, 0, .72, white).block(n, m - 1.35, hi, m + 1.35, hi + .16, 0, .72, white); }).block(n, m - 1.25, lo, m + 1.25, hi, 0, .62, pane[1 + (i + (lo > 48)) % 4], { back: false }).bars(n, [m - 1.25, lo, m + 1.25, hi], 3, 2, .62, .06, bronze, .04); }
   q.done(); s.solid(tower, HIGH); s.roofs.push(ROOF, 1, poly.length, ...poly.flat(), 0);

@@ -74,7 +74,7 @@ export class Ferries {
       }
       const now = b.legs[b.leg], p = now.pose(b.s, 4), near = Math.min(b.s, now.length - b.s); if (near < 5) p.a += turn(now.ends[+(b.s > near)], p.a) * (1 - near / 5);       // flat against the dock
       b.a = b.a === null ? p.a : b.a + turn(p.a, b.a) * Math.min(1, dt * 1.6); b.x = p.x; b.y = p.y; w.afloat?.push([b.x, b.y, this.sea, speed]);
-      const d = you(b), low = d > CLOSE; if (d > SEEN) continue;
+      const d = you(b), low = b.simple = d > CLOSE - (b.simple ? .5 : 0); if (d > SEEN) continue;
       const c = Math.cos(b.a), s = Math.sin(b.a), { L, B } = b.size, u = L * .42, v = B * .45, f = L / 7.6;
       if (d < 70 && w.ripples && speed > .4) { const k = speed / CRUISE; w.ripples.follow(w.x, w.y); w.ripples.press(b.x + c * 2.4 * f, b.y + s * 2.4 * f, 1.1, .16 * k, dt); w.ripples.press(b.x - c * 1.5 * f, b.y - s * 1.5 * f, 1.3, .12 * k, dt); w.ripples.churn(b.x - c * 3.9 * f, b.y - s * 3.9 * f, .7, dt * 1.6 * k); }
       ride(b.state, 0, dt, swell(b.x + c * u, b.y + s * u), swell(b.x - c * u, b.y - s * u), wave(b.x - s * v * 2, b.y + c * v * 2), wave(b.x + s * v * 2, b.y - c * v * 2), L, B, this.t, b.seed); b.z = this.sea + b.state[0]; b.up = b.p = b.state[2] + .012 * speed / CRUISE; b.bank = b.q = b.state[4];

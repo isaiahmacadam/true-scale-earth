@@ -39,11 +39,11 @@ function tower(f) {
     if (i === n - 3) { const a = 3.4, b = w.l - 3.4; rooms(f, part(w, 0, a), BASE, 95.6, 60, { curve: true }); rooms(f, part(w, b, w.l), BASE, 95.6, 61, { curve: true }); return sheet(f, part(w, a, b), BASE, 95.6, night, 62); }
     rooms(f, w, STEP - .1, 90.9, i, { curve }); sheet(f, w, 90.9, 95.6, blue, i, { floor: 1.55, bay: 2.1 });
   });
-  const top = at(T); f.flat(top.map((p) => [...p, 94.6]), roof).parapet(top, 94.6, 95.6, plain, shade);
+  const top = at(T); f.roof(top.map((p) => [...p, 94.6]), roof).parapet(top, 94.6, 95.6, plain, shade);
   // the block of dark glass in front of the white wall, with a slanting end
-  const D = [[-3.6, 9], [1.8, 6.7], [24, 6.7], [26.9, 12.3], [5, 12.3]]; [[1, night], [2, sky]].forEach(([i, g]) => sheet(f, wall(D[i], D[i + 1]), STEP - .1, 73.5, g, 80 + i)); f.flat(at(D.slice(1)).map((p) => [...p, 73.5]), roof);
+  const D = [[-3.6, 9], [1.8, 6.7], [24, 6.7], [26.9, 12.3], [5, 12.3]]; [[1, night], [2, sky]].forEach(([i, g]) => sheet(f, wall(D[i], D[i + 1]), STEP - .1, 73.5, g, 80 + i)); f.roof(at(D.slice(1)).map((p) => [...p, 73.5]), roof);
   // the harbour end steps down in rounded terraces
-  for (const [u, z] of [[55.6, 71.2], [59.4, 57.4]]) { const p = [[44, 11.65], ...nose(u, 9.05), [44, 29.75]], q = at(p); walls(q).slice(0, -1).forEach((w, i) => rooms(f, w, STEP - .1, z, 90 + i + u, { curve: i > 0 && i < 9 })); f.flat(q.map((c) => [...c, z - .8]), roof).parapet(q, z - .8, z, plain, plain, { skip: [q.length - 1] }); }
+  for (const [u, z] of [[55.6, 71.2], [59.4, 57.4]]) { const p = [[44, 11.65], ...nose(u, 9.05), [44, 29.75]], q = at(p); walls(q).slice(0, -1).forEach((w, i) => rooms(f, w, STEP - .1, z, 90 + i + u, { curve: i > 0 && i < 9 })); f.roof(q.map((c) => [...c, z - .8]), roof).parapet(q, z - .8, z, plain, plain, { skip: [q.length - 1] }); }
 }
 // a stretch of a wall as a wall of its own
 const part = (w, a, b) => { const g = (u, z, d) => w(u + a, z, d); g.l = b - a; g.a = w.a; return g; };
@@ -52,8 +52,8 @@ const part = (w, a, b) => { const g = (u, z, d) => w(u + a, z, d); g.l = b - a; 
 function steps(f) {
   const P = [[6, 3.4], [26.9, 3.4], [26.9, 0], [59, 0], ...ring(61, 17.5, 15.5, -50, 60, 8), [47, 70.6], [-11, 70.6], [-11.5, 40], [-3, 9]], q = at(P), n = P.length;
   walls(q).forEach((w, i) => { if (i === 0 || i === n - 2 || i === n - 1) sheet(f, w, BASE, STEP, night, 120 + i); else if (i === n - 3) ribbon(f, w, BASE, STEP, [[44.8, 46.7], [48.6, 50.4]], 130); else if (i === 2) return; else sheet(f, w, i === 1 ? BASE : BASE - .1, STEP, sky, 120 + i, { bay: 2.9, floor: 1.95 }); });
-  f.flat(q.map((p) => [...p, STEP - .5]), roof).parapet(q, STEP - .5, STEP, plain, shade);
-  const c = at([[62, 1.5], ...ring(66, 18, 15, -52, 66, 8), [60, 32]]); walls(c).slice(0, -1).forEach((w, i) => sheet(f, w, BASE - .1, 47.6, sky, 140 + i, { bay: 2.9, floor: 2 })); f.flat(c.map((p) => [...p, 47.2]), roof).parapet(c, 47.2, 47.6, plain, plain, { skip: [c.length - 1] });
+  f.roof(q.map((p) => [...p, STEP - .5]), roof).parapet(q, STEP - .5, STEP, plain, shade);
+  const c = at([[62, 1.5], ...ring(66, 18, 15, -52, 66, 8), [60, 32]]); walls(c).slice(0, -1).forEach((w, i) => sheet(f, w, BASE - .1, 47.6, sky, 140 + i, { bay: 2.9, floor: 2 })); f.roof(c.map((p) => [...p, 47.2]), roof).parapet(c, 47.2, 47.6, plain, plain, { skip: [c.length - 1] });
 }
 // a wall of white panels with long windows, the glass set back
 function ribbon(f, w, z0, z1, rows, id, u0 = 0, u1 = w.l) {
@@ -73,7 +73,7 @@ function base(f, s) {
   const under = at(drum); f.flat([...under, W(66.5, 30)].map((p) => [...p, 36.2]), shade, false); const lounge = at(ring(70, 19, 9.6, -80, 88, 9)); walls(lounge).slice(0, -1).forEach((w, i) => f.glazing(w, 0, w.l, TOP, 36.2, { bay: 1.5, floor: 3.75, list: sky, lit: .4, id: 170 + i, line, w: .06, d: 0, out: .06 })); for (const [u, v] of ring(72, 19, 11, -55, 65, 4)) s.rod([...W(u, v), TOP], [...W(u, v), 36.2], .5, plain, 12);
   // to the harbour, over the sails: not seen in a photo from close by, so kept quiet
   ribbon(f, side[3 + drum.length - 1], TOP, BASE, [[35.9, 37.9], [39.4, 41.5]], 21);
-  f.flat(q.map((p) => [...p, BASE]), roof).parapet(q, BASE, BASE + .4, plain, plain, { skip: [0] });
+  f.roof(q.map((p) => [...p, BASE]), roof).parapet(q, BASE, BASE + .4, plain, plain, { skip: [0] });
   // below it: open decks between the columns, the wall set back in the shade
   const back = wall([0, 8.04], [68.6, 8.04]), wide = 66.5, open = [[QUAY, 9.4], [10.6, 15.4], [DECK, 21.7], [TOP - 2, U]]; f.rect(back, 0, QUAY, back.l, U, 0, shade).flat(at([[0, 0], [wide, 0], [wide, 8.04], [0, 8.04]]).map((p) => [...p, U]), shade, false);
   for (const [a, b] of [[9.4, 10.6], [15.4, DECK], [21.7, 22.9]]) f.rect(e, 0, a, wide, b, 0, plain).flat(at([[0, 0], [wide, 0], [wide, 8.04], [0, 8.04]]).map((p) => [...p, a]), shade, false).flat(at([[0, 0], [wide, 0], [wide, 8.04], [0, 8.04]]).map((p) => [...p, b]), roof);
@@ -93,13 +93,13 @@ function street(f, s) {
   f.shape(w, LEAF.map(([x, y]) => [m + x * 4.9, h + y * 4.9]), .78, .82, red);
   // the wall round the corner to the plaza: an overhang with two ribbons, a balcony and columns with wide heads
   const p = wall([48, 70.8], [-27.5, 70.8]), L = p.l, K = 58.5; f.rect(p, 0, LOW, L, 34.6, 0, white).rect(p, K, 34.6, L, 37.8, 0, white).rect(p, K, 40.4, L, BASE, 0, white).glazing(p, K, L - .3, 37.8, 40.4, { bay: 2.4, floor: 9, list: blue, lit: .1, id: 41, line: plain, w: .06, d: -.2, out: -.1 }).rect(p, L - .3, 37.8, L, 40.4, 0, plain).quad(p(K, 37.8, 0), p(L, 37.8, 0), p(L, 37.8, -.2), p(K, 37.8, -.2), plain).quad(p(K, 40.4, -.2), p(L, 40.4, -.2), p(L, 40.4, 0), p(K, 40.4, 0), plain);
-  const o = at([[48, 74], [-10.5, 74], [-10.5, 70.8], [48, 70.8]]), W2 = [wall([48, 74], [-10.5, 74]), wall([-10.5, 74], [-10.5, 70.8]), wall([48, 70.8], [48, 74])]; for (const x of W2) ribbon(f, x, 34.6, BASE, [[36, 37.9], [39.6, 41.5]], 43); f.flat(o.map((q) => [...q, 34.6]), shade, false).flat(o.map((q) => [...q, BASE]), roof);
+  const o = at([[48, 74], [-10.5, 74], [-10.5, 70.8], [48, 70.8]]), W2 = [wall([48, 74], [-10.5, 74]), wall([-10.5, 74], [-10.5, 70.8]), wall([48, 70.8], [48, 74])]; for (const x of W2) ribbon(f, x, 34.6, BASE, [[36, 37.9], [39.6, 41.5]], 43); f.flat(o.map((q) => [...q, 34.6]), shade, false).roof(o.map((q) => [...q, BASE]), roof);
   const n = wall([10, 65.8], [-27.5, 65.8]), t = wall([-27.5, 70.8], [-27.5, 65.8]); f.rect(n, 0, DECK - 1, n.l, LOW, 0, shade).glazing(n, 12, n.l - 1, DECK, 20.2, { bay: 2, floor: 9, list: night, lit: .4, id: 47, line, w: .07, d: .03, out: .1 }).flat(at([[10, 65.8], [10, 70.8], [-27.5, 70.8], [-27.5, 65.8]]).map((q) => [...q, LOW]), shade, false);
   const g = at([[10, 65.8], [10, 70.4], [-24.5, 70.4], [-24.5, 65.8]]); f.prism(g, 20.4, 22.2, plain, roof, true); f.quad(t(0, LOW, 0), t(5, LOW, 0), t(5, LOW + .02, 0), t(0, LOW + .02, 0), plain);
   for (const u of [-26.2, -17.2, -8.2, .8, 9.2]) { const [x, y] = W(u, 70.2); column(s, x, y, DECK - .6, LOW); } s.rod([...W(10, 70.6), LOW], [...W(-27.3, 70.6), LOW], .55, plain, 10);
   // round turrets towards the street corner, stepping up to the tower, with dark glass between them
   const Q = [[-27.5, 37], [-25.5, 25], [-14, 8.5], [-6.5, 7], [0, 0]]; for (let i = 0; i < 4; i++) { const x = wall(Q[i], Q[i + 1]); f.glazing(x, 0, x.l, 20.4, BASE, { bay: 1.5, floor: 1.9, list: night, lit: .1, id: 50 + i, line: dim, w: .05, d: 0, out: .06 }); }
-  for (const [u, v, r, z] of [[-25.2, 32.6, 4.3, 40.6], [-20.6, 17.6, 4.6, 44.6], [-7, 9, 4.6, 48.2]]) { const c = at(ring(u, v, r, 0, 345, 23)); walls(c).forEach((x, i) => { f.rect(x, 0, 20.3, x.l, z - 4.2, 0, white).rect(x, 0, z - 2, x.l, z, 0, white); if (i % 4 === 1) f.rect(x, 0, z - 4.2, x.l, z - 2, 0, plain); else f.rect(x, 0, z - 4.2, x.l, z - 2, 0, night[1 + i % 3]); }); f.flat(c.map((q) => [...q, 20.3]), plain, false).flat(c.map((q) => [...q, z - .5]), roof).parapet(c, z - .5, z, plain, plain, { t: .25 }); }
+  for (const [u, v, r, z] of [[-25.2, 32.6, 4.3, 40.6], [-20.6, 17.6, 4.6, 44.6], [-7, 9, 4.6, 48.2]]) { const c = at(ring(u, v, r, 0, 345, 23)); walls(c).forEach((x, i) => { f.rect(x, 0, 20.3, x.l, z - 4.2, 0, white).rect(x, 0, z - 2, x.l, z, 0, white); if (i % 4 === 1) f.rect(x, 0, z - 4.2, x.l, z - 2, 0, plain); else f.rect(x, 0, z - 4.2, x.l, z - 2, 0, night[1 + i % 3]); }); f.flat(c.map((q) => [...q, 20.3]), plain, false).roof(c.map((q) => [...q, z - .5]), roof).parapet(c, z - .5, z, plain, plain, { t: .25 }); }
 }
 
 export function column(s, x, y, z0, z1) {

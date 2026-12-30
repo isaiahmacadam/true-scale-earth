@@ -2,6 +2,7 @@
 // Buildings from a kilometre and more away: one box for each part of a building, with the walls, windows and roof colour of the real one
 // (core/materials.js draws both). A box takes 44 bytes, a building some thousands, and from there you can't tell them apart.
 import * as THREE from 'three';
+import { inFrame } from './small.js';
 
 export const FULL = 1400, SLACK = 150;                   // m, within the first a tile gets its real buildings, beyond both together it gives them back
 
@@ -31,5 +32,5 @@ function blockMesh({ at, dim, sty, tint, lid }, mat) {
   const g = new THREE.InstancedBufferGeometry(), b = box(), n = at.length / 4, bb = g.boundingBox = new THREE.Box3(), v = new THREE.Vector3(); g.setAttribute('position', b.position); g.setAttribute('normal', b.normal); g.setIndex(b.index); g.instanceCount = n;
   g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('dim', new THREE.InstancedBufferAttribute(dim, 4)); g.setAttribute('sty', new THREE.InstancedBufferAttribute(sty, 4)); g.setAttribute('tint', new THREE.InstancedBufferAttribute(tint, 4)); g.setAttribute('lid', new THREE.InstancedBufferAttribute(lid, 4));
   for (let i = 0; i < n * 4; i += 4) { const r = Math.hypot(dim[i], dim[i + 2]) / 2; bb.expandByPoint(v.set(at[i] - r, at[i + 1], at[i + 2] - r)).expandByPoint(v.set(at[i] + r, at[i + 1] + dim[i + 1], at[i + 2] + r)); }
-  g.boundingSphere = bb.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; return m;
+  g.boundingSphere = bb.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.onBeforeRender = (r, s, camera) => { g.instanceCount = inFrame(m, camera) ? n : 0; }; return m;
 }

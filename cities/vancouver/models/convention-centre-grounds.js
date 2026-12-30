@@ -2,12 +2,12 @@
 // The ground around the convention centre: here the seawall on its two levels and the promenade over
 // the harbour; the planted banks, the plaza and the street corners are in the files beside this one.
 // Outlines: OpenStreetMap (via Overture, 2025). Heights: federal LiDAR 2016, read at each corner. Finishes: seen in photos.
-// 3D made with: Claude Opus 5.6
+// 3D made with: Claude Opus 5.6, GPT-6.3 Astra
 import { Site } from '../../../src/world/site.js';
 import { bar, brick, edge, kerb, lampglow, post, seat, slab, smooth, tube, wall, white } from './convention-centre-finishes.js';
 import { bank, R, ROWS } from './convention-centre-bank.js';
 import { burrard, E, pavement, thurlow } from './convention-centre-corners.js';
-import { kerbs } from './convention-centre-harbour.js';
+import { apron, kerbs } from './convention-centre-harbour.js';
 import { plaza, Q } from './convention-centre-plaza.js';
 import { CORNER, MEETS, seats, shore } from './convention-centre-shore.js';
 
@@ -41,6 +41,7 @@ export function build(s) {
   // pale bands cross the bricks every nine metres
   const cross = []; for (let i = 3; i < WALK.length - 1; i++) { const [[a, b], [c, d]] = [WALK[i], WALK[i + 1]], n = Math.max(1, Math.round(Math.hypot(c[0] - a[0], c[1] - a[1]) / 9)); for (let k = 0; k < n; k++) { const t = (k + .5) / n, m = (p, q) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; cross.push({ line: [m(a, c), m(b, d)], width: .35, style: edge, on: brick }); } }
   s.inlay(cross, () => { s.run(rows.slice(0, OPEN + 1), BANDS); s.run(rows.slice(OPEN), BANDS, { under: 1.1 }); });
+  apron(s, WALK.slice(24).map(([, p]) => p));
   s.run(LOW, slab); shore(s, slab);
 
   bank(s, WALK); seats(s);

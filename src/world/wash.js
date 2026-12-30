@@ -19,7 +19,9 @@ export function wash(s, sheets, { veil = 0 } = {}) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(index);
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthWrite: false })); m.renderOrder = 2; s.extra.push(m);
-  s.moving.push(() => { const n = U.uNight.value; m.visible = n > .05; m.material.opacity = n; m.material.color.setScalar(n); }); return m;
+  // A camera jump can build the light after the last live step. A still picture settles the scene without advancing time.
+  m.visible = false;
+  s.moving.push(m.userData.settle = () => { const n = U.uNight.value; m.visible = n > .05; m.material.opacity = n; m.material.color.setScalar(n); }); return m;
 }
 // a flat piece of a wall at depth d, and a piece of a round column on the point c
 export const sheetOn = (f, u0, z0, u1, z1, d) => (a, b) => f(u0 + (u1 - u0) * a, z0 + (z1 - z0) * b, d);

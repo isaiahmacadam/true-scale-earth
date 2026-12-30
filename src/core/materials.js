@@ -128,19 +128,26 @@ export function groundMaterial() {
   return patch(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), {
     key: 'ground', contact: true, uniforms: { ...SHORE, ...TURF_AT }, shadowAt: 'vW + vec3(0., .6, 0.)',
     after(s) { if (s.batching) s.fragmentShader = '#define ROAD_MARKINGS\n' + s.fragmentShader; },
-    vPars: 'attribute vec4 mat; flat varying float vMat; flat varying float vAng; flat varying vec2 vHub; flat varying vec3 vInk;',
-    vMain: `vMat = mat.x; vAng = mat.y / 255. * 3.1415927; vHub = mat.zw;
+    vPars: 'attribute vec4 mat; flat varying float vMat; flat varying float vAng; flat varying vec2 vHub; varying float vShoreSand; flat varying vec3 vInk;',
+    vMain: `vMat = mat.x; vShoreSand = float(mat.x == 32.); vAng = mat.y / 255. * 3.1415927; vHub = mat.zw;
       #ifdef USE_BATCHING
         vInk = textureSize(batchingTexture, 0).y > 1 ? texelFetch(batchingTexture, ivec2(gl_VertexID / ${BLOCK}, 1), 0).xyz : vec3(0.);
       #endif
     `,
     fPars: `${GLASS}
 ${MARKINGS}
-flat varying float vMat; flat varying float vAng; flat varying vec2 vHub; vec3 gN; uniform sampler2D uLitter; uniform sampler2DArray uScatter; uniform vec4 uLitterAt;
+flat varying float vMat; flat varying float vAng; flat varying vec2 vHub; varying float vShoreSand; vec3 gN; uniform sampler2D uLitter; uniform sampler2DArray uScatter; uniform vec4 uLitterAt;
       const vec3 SURF[${rows.length}] = vec3[](${rows.map(([n, s, b]) => `vec3(${L(n)}, ${f(s)}, ${f(b)})`).join(',')});
       const vec3 HUE[${rows.length}] = vec3[](${rows.map((r) => tint(r[3])).join(',')});\n${WEAR}${LAID}\n${TURF}\n${TRODDEN}\n${SURF}\n${SAND}\n${STREET}\n${NEEDLES}`,
     fColor: `
-      int m = int(vMat + .5); float vert = step(abs(N.y), .5); vec2 p = vec2(vW.x, -vW.z), q; float lay_ = vAng; bool bar_ = m == 32; if (bar_) m = 4;
+      int m = int(vMat + .5); float vert = step(abs(N.y), .5); vec2 p = vec2(vW.x, -vW.z), q; float lay_ = vAng;
+      // A shore triangle can have sand and rock at different corners. Follow
+      // their shared edge across the face instead of giving it one corner's finish.
+      if ((m == 31 || m == 32) && vShoreSand > .001 && vShoreSand < .999) {
+        float edge_ = (vnoise(p * 2.1) - .5) * .42 + (vnoise(p * 8.) - .5) * .18;
+        m = vShoreSand + edge_ > .5 ? 32 : 31;
+      }
+      bool bar_ = m == 32; if (bar_) m = 4;
       // where a lawn and a beach meet, tufts and drifts of sand reach into each other instead of a line
       vec4 sea_ = vec4(0., 99., 9., -8.); float dry_ = 0.; if (vert < .5 && (m == 2 || m == 3 || m == 4 || m == 6 || m == 7 || m == 10 || m == 11 || m == 31)) { sea_ = beachAt(p); if (sea_.w > -3. && (m == 2 || m == 4 && sea_.w < 3. || m == 10)) { float e_ = sea_.w + (hfbm(p * .45) - .5) * 3.4 + (hnoise(p * 2.7) - .5) * 1.5 + (hnoise(p * 19.) - .5) * 1.1; m = e_ > 0. ? 4 : m == 10 ? 10 : 2; dry_ = m == 4 ? 0. : smoothstep(-2.2, 0., e_); } }
 ${WAYS}
@@ -152,11 +159,11 @@ ${WAYS}
       if (m == 25) q = q.yx;                                          // boards lie across the walk
       vec2 uv = q / sf.y;
       float dist = length(vW - cameraPosition), macro = hfbm(p * .045), mid = vnoise(p * .37);
-      vec3 col = texture(uSurf, vec3(uv, sf.x)).rgb;
-      vec3 det = texture(uSurfN, vec3(uv, sf.x)).rgb;
+      vec4 finish_ = texture(uSurf, vec3(uv, sf.x));
+      vec3 col = finish_.rgb, det = vec3(texture(uSurfN, vec3(uv, sf.x)).rg, finish_.a);
       // break up repetition with a second, larger, rotated copy
       vec2 uv2 = mat2(.8, -.6, .6, .8) * q / (sf.y * (m == 2 || m == 10 || m == 4 ? 1.43 : 3.7));      // blades of grass stay as small as they are
-      bool laid = m == 1 || m == 11 || m == 7 || m == 13 || m == 15 || (m >= 18 && m < 31);    // stones in rows must not be blended
+      bool laid = m == 1 || m == 11 || m == 7 || m == 12 || m == 13 || m == 14 || m == 15 || (m >= 18 && m < 31);    // keep stone courses and concrete pour joints horizontal
       bool tar_ = m == 0 || m == 5 || m == 17;      // asphalt: the larger copy comes without cracks, they would be as wide as a foot
       if (!laid) col = mix(col, tar_ ? texture(uSurf, vec3(uv2, ${L('path')})).rgb * vec3(.80, .83, .88) : texture(uSurf, vec3(uv2, sf.x)).rgb, .45);
       if (tar_) { vec3 even = texture(uSurf, vec3(p / 6.3, ${L('path')})).rgb * vec3(.80, .83, .88); col = mix(even, col, m == 17 ? 0. : (m == 5 ? .12 : .05) + .55 * smoothstep(.68, .86, vnoise(p * .05 + 11.))); }   // mostly sound asphalt, cracked in places
@@ -436,6 +443,9 @@ vec3 T = vec3(N.z, 0., -N.x); if (abs(N.y) > .5) T = vec3(1., 0., 0.); T = norma
 float open_ = wallOpen(vW + N * 3.); float up = clamp((vF.y) / 60., 0., 1.); occ = ambient(open_) * mix(.5, 1., smoothstep(-.2, 1.8, vF.y)); occS = open_;
 if (st == 5 && mod(floor(flags / 8.), 2.) > .5) {      // a painted part of a house, or a pane or lamp on it, see world/porches.js
   bool pane = mod(floor(flags / 16.), 2.) > .5; col = vC.rgb * (pane ? .3 : mix(.88, 1.04, fbm(vW.xz * 1.7 + vW.y))); rough = pane ? .12 : .62; if (pane) emi = vec3(1., .62, .32) * uNight * mix(.1, 1., step(.4, h11(seed * 3.7))) * .8;
+} else if (vC.a > .5 && vF.x > .5) {                   // the edge of a flat roof, see city/flats.js: its top, and the inner side, dirtier towards the roof
+  float up_ = vF.x - 1.; if (up_ < .999) { vec3 e = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); N = gN = normalize((vec4(e, 0.) * viewMatrix).xyz * vec3(1., 0., 1.) + 1e-5); }
+  col *= mix(.86, 1.06, fbm(vW.xz * 1.7 + vW.y)) * mix(.72, 1., smoothstep(0., .5, up_)); rough = mix(.7, .3, uWet * .6); occ = mix(.8, .95, up_); occS = .8;
 } else if (vC.a > .5) {                                // roofs
   vec2 p = vec2(vW.x, -vW.z); bool pitched = N.y < .98 && st == 5;
   float g = fbm(p * .13), k = texture(uSurf, vec3(p / 3., ${L('gravel')})).g;
@@ -576,7 +586,8 @@ if (st == 5 && mod(floor(flags / 8.), 2.) > .5) {      // a painted part of a ho
   if (st == 7 && era == 1. && !lane_) fr = max(fr, win * (1. - tiny) * (1. - band(mod(y - w.y, .5), .017, .483, aa.y)));       // steel windows in small panes
   if (bar2 > 0.) fr = max(fr, win * (1. - tiny) * band(y, bar2 - frame * .5, bar2 + frame * .5, aa.y));
   // wall surface, left out where there is only glass
-  float gl = win * (1. - fr); vec2 wuv = vec2(dot(vW, T), vW.y) / sc; vec3 wc = vec3(0.), tx = texture(uSurf, vec3(wuv, lay)).rgb, dt = texture(uSurfN, vec3(wuv, lay)).rgb;
+  float gl = win * (1. - fr); vec2 wuv = vec2(dot(vW, T), vW.y) / sc; vec4 finish_ = texture(uSurf, vec3(wuv, lay));
+  vec3 wc = vec3(0.), tx = finish_.rgb, dt = vec3(texture(uSurfN, vec3(wuv, lay)).rg, finish_.a);
   float back_ = spandrel * (1. - win) * (crown ? 0. : 1.);       // painted glass in front of the floors
   if (gl < 1.) {
   float grime = fbm(vec2(dot(vW, T) * .23, vW.y * .07) + seed); wc = wallc * tx * mix(.84, 1.12, grime) * 1.12;

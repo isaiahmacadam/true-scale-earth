@@ -1,4 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+import { U } from '../core/shared.js';
+
 // The eye may be on a bridge even at the edge of the rideable strip. Never count a deck overhead.
 export function height(terrain, x, y, up) {
   const z = terrain.ground(x, y);
@@ -26,6 +28,27 @@ export function ahead(city, x, y) {
   if (!lead || !eye || Math.hypot(x - eye[0], y - eye[1]) > LEAD) return [x, y];
   const dx = lead[0] - eye[0], dy = lead[1] - eye[1], k = Math.min(1 / 3, LEAD / (Math.hypot(dx, dy) || 1));
   return [x + dx * k, y + dy * k];
+}
+
+// Going over the edge of a bridge can change the height above ground in a single step.
+// Limit the change in drawing distance, in metres per update. A jump starts fresh.
+// Finish a change even if the drone stops moving. While moving, give the usual distance
+// check another tenth of a second per metre travelled, so a steady flight does no extra scans.
+const CHANGE = 12, PAUSE = .5;
+export function waiting(layer, moved) {
+  if (layer.nextRange) return U.uTime.value < layer.nextRange + moved * .1;
+  if (!layer.city.high || !moved) return true;
+  // Even a few centimetres can cross the deck cutoff. Each scan replaces at. Check once
+  // more when the distance from that point stays within 2% for half a second.
+  if (layer.watchFrom !== layer.at || Math.abs(moved - layer.progress) > moved * .02) {
+    layer.watchFrom = layer.at; layer.progress = moved; layer.checkAt = U.uTime.value + PAUSE;
+  }
+  return U.uTime.value < layer.checkAt;
+}
+export function steady(layer, last, target, moved) {
+  if (!layer.city.high || !last || moved > LEAD || Math.abs(target - last) <= CHANGE) return target;
+  layer.nextRange = U.uTime.value + PAUSE;
+  return last + Math.sign(target - last) * CHANGE;
 }
 
 // Nearest edge, including the ends of long rows. Size breaks a close race in favour of a bigger piece of the picture.

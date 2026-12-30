@@ -9,4 +9,4 @@ const at = (day, h) => { const i = Math.floor(h) % 24, t = h % 1; return day[i] 
 
 export const drivingShare = (level, hour) => TRAFFIC[level] * at(DRIVE, hour);
 // parked cars, in steps of a twentieth so that streets are not redrawn all the time; with traffic off a rare one is left
-export const parkedShare = (level, hour) => level === 'none' ? .03 : Math.round(TRAFFIC[level] * at(PARK, hour) * 20) / 20;
+export const parkedShare = (level, hour) => level === 'none' ? .03 : Math.min(1, Math.round(TRAFFIC[level] * at(PARK, hour) * 20) / 20);

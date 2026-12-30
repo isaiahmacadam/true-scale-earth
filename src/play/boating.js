@@ -54,7 +54,7 @@ function others(r, reach = 14) {
 // On land also what stands about: cars, benches, posts, and the trunks of trees
 function about(r, out) {
   r.gather(); const k = r.z - KEEL; for (const b of r.boxes) if (b.z < k + 1.5 && b.z + (b.h ?? 1.5) > k + .2) out.push({ x: b.x, y: b.y, a: b.a, l: b.l, w: b.w, flat: true });
-  for (const t of r.city.near(r.x, r.y, 12)) for (let i = 0, o = t.trees || []; i < o.length; i += 6) if (abs(o[i] - r.x) < 12 && abs(o[i + 1] - r.y) < 12) { const w = clamp(o[i + 3] * .016, .1, .5); out.push({ x: o[i], y: o[i + 1], a: 0, l: w, w, round: true }); } return out;
+  for (const [x, y, top, z, w] of r.trunks || []) if (z < k + 1.5 && top > k + .2) out.push({ x, y, a: 0, l: w, w, round: true }); return out;
 }
 // Boulders and logs of the shore, just as they are drawn: every one of them near the viewer, as wide as it is where the hull meets it.
 // What lies deeper than the hull reaches is passed over, what lies higher up on the beach is in the way only of a boat that slides there.
@@ -194,7 +194,7 @@ const wake = { x: 0, y: 0, a: 0, v: 0 };                // what the water draws 
 
 Object.assign(VEHICLES, { motorboat: Object.assign(SPEC, {
   move: sail, put: settle, fits: beside, board, leave: ashore, again, free, eyes, card: CARD, found: { title: 'You found a boat', text: 'Anyone can take it out. There is one at every dock: look for the coral sign.' }, views: ['At the helm', 'From behind'],
-  hello: ['Hold W to go, A and D to steer. V gets you out at any dock or beach.', 'Push your left thumb up to go. The vehicle button gets you out at any dock or beach.', 'Push the left stick up to go. Y gets you out at any dock or beach.'],
+  hello: ['Hold W to go, A and D to steer. V gets you out at any dock or beach.', 'Thumb up to go. At a dock, the vehicle button gets you out.', 'Push the left stick up to go. Y gets you out at any dock or beach.'],
   stay: (r) => (abs(r.v) > 2.2 ? 'Slow down first, then step out' : 'Come closer to a dock or a beach to get out'),
 }) });
 

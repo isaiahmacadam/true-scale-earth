@@ -10,6 +10,7 @@ import json
 import sys
 import numpy as np
 from scipy import ndimage as ndi
+from common import grid_weights
 
 DRY = .1                                    # m above the sea that the land has at least
 SAND = (4, 31, 32)                          # sand, rock and sand of the shore: numbers of materials as in src/city/tile.worker.js
@@ -31,8 +32,8 @@ def packed(q):
 
 def level(q, x, y):
     """The land that the game draws through these heights (Land.grid in src/city/land.js). x, y: metres from the corner of the map; cm above -20 m"""
-    h, w = q.shape; u, v = np.clip(np.asarray(x) / 4, 1, w - 1.001), np.clip(np.asarray(y) / 4, 1, h - 1.001); i, j = u.astype(int), v.astype(int); u, v = u - i, v - j; f = lambda t: ((1 - t) ** 2 / 2, 1 - (1 - t) ** 2 / 2 - t * t / 2, t * t / 2)
-    return sum(a * b * q[np.minimum(j + n, h - 1), np.minimum(i + m, w - 1)] for m, a in zip((-1, 0, 1), f(u)) for n, b in zip((-1, 0, 1), f(v)))
+    i, wx = grid_weights(np.asarray(x) / 4, q.shape[1]); j, wy = grid_weights(np.asarray(y) / 4, q.shape[0])
+    return sum(a * b * q[j + n, i + m] for m, a in zip((-1, 0, 1), wx) for n, b in zip((-1, 0, 1), wy))
 
 
 def lift(q, x, y, sea, sand=None):

@@ -12,7 +12,7 @@ import { FINISH, Site } from '../../../src/world/site.js';
 import { Front, ccw, frame, near, pick, len } from '../../../src/world/front.js';
 import { glassFront, room as lobby } from '../../../src/world/lobby.js';
 import { letters, textWidth } from '../../../src/world/oldfront.js';
-import { BAYS, CROWN, EIGHT, FIRST, FLOOR, FOOT, FRONTS, GARDEN, HUB as O, IN, NINE, OPEN, OUT as R, PORTALS, RING as ring, ROOF, SHELF, SIDE, SKY, WEST, arc as arcAt, bend, openings, oval, rim, sill, spot, TURNED, well } from '../rooms/parts/central-library-plan.js';
+import { BAYS, CROWN, EIGHT, FIRST, FLOOR, FOOT, FRONTS, GARDEN, HUB as O, IN, NINE, OPEN, OUT as R, PORTALS, RING as ring, ROOF, SHELF, SIDE, SKY, WEST, arc as arcAt, bend, level, openings, oval, own, rim, sill, spot, TURNED, well } from '../rooms/parts/central-library-plan.js';
 import { crown, garden } from '../rooms/parts/central-library-garden.js';
 import { square } from '../rooms/parts/central-library-square.js';
 import { pylon, terraces } from '../rooms/parts/central-library-terraces.js';
@@ -28,6 +28,7 @@ const on = (c, r, deg) => [c[0] + Math.cos(deg * Math.PI / 180) * r, c[1] + Math
 export const at = { x: 405, y: -545, radius: 80 };
 
 export function build(s) {
+  s.indoors((x, y, z) => level(...own(x, y), z) > 0);      // the upper storeys only: at street level the plan takes in some open pavement outside the curved wall
   // what gives way to the real inside: panes, and the wall between the passage and the library
   const shut = new Site(s.terrain), V = new Front(shut).glass(clear), F = new Front(s).glass(clear, roofing), posts = [], g = (p) => s.terrain.ground(...p);
   const outer = ring.map((p) => oval(p)), fine = [];
@@ -65,7 +66,7 @@ export function build(s) {
   for (let u = 7.4; u < 53; u += 4.15) { s.rod([...spot(u, WEST), ROOF - .1], [...spot(u, rim(u)), ROOF - .1], .15, steel, 5); } for (const k of [.33, .66]) for (let u = 7.4; u < 48; u += 4.15) s.rod([...spot(u, WEST + (rim(u) - WEST) * k), ROOF + .2], [...spot(u + 4.15, WEST + (rim(u + 4.15) - WEST) * k), ROOF + .2], .05, steel, 4);
 
   // the two top floors of the library itself, a square block, with a garden on the passage side of level 9 and planted roofs
-  F.flat(SHELF.map((q) => [...spot(...q), GARDEN]), roof); pierced(F, NINE.map((q) => spot(...q)), SKY.map(([a, b, c, d]) => [[a, b], [c, b], [c, d], [a, d]].map((q) => spot(...q))), CROWN, roof);
+  F.roof(SHELF.map((q) => [...spot(...q), GARDEN]), roof); { const top = NINE.map((q) => spot(...q)), sky = SKY.map(([a, b, c, d]) => [[a, b], [c, b], [c, d], [a, d]].map((q) => spot(...q))); pierced(F, top, sky, CROWN, roof); F.stand(top, CROWN, sky); for (const q of sky) q.forEach((a, i) => s.rails.push(...a, ...q[(i + 1) % 4], CROWN + .6, CROWN)); }      // the glass stops whoever walks against it
   FRONTS.forEach((walls, k) => { const z = k ? GARDEN : ROOF + .05, z1 = k ? CROWN : GARDEN, low = k ? [[0, 63], [.12, 63.1], [.12, CROWN + .3], [-.35, CROWN + .3], [-.35, CROWN]] : [[0, 58.8], [.12, 58.9], [.12, GARDEN + .3], [-.35, GARDEN + .3], [-.35, GARDEN]];
     walls.forEach((w, i) => { const f = frame(spot(...w[0]), spot(...w[1])), l = f.l, b = l / w[2], glazed = w[4];
       openings(w, l).forEach(([x0, y0, x1, y1, door], j) => { const h = [x0, z + y0, x1, z + y1]; F.hole(f, j * b, z - .05, j * b + b, z1, h, .2, { wall: glazed ? steel : stone, side: glazed ? steel : dark }); V.rect(f, ...h, -.2, pick(panes, .5, i, j, 9 + k)); if (!glazed) fine.push([f, [x0, door ? z + 2.6 : h[1], x1, h[3]], -.2, 3, 2]); }); });
@@ -144,7 +145,7 @@ function tower(s, F, fine) {
   const side = (p, q, cuts, id) => { const f = frame(p, q); for (const [u0, u1, top, kind] of cuts) { if (kind) { glass(f, u0, u1, top, id); continue; } const n = Math.max(1, Math.round((u1 - u0) / 4.1)); for (let i = 0; i < n; i++) bay(f, u0 + (u1 - u0) * i / n, u0 + (u1 - u0) * (i + 1) / n, top, id * 20 + i, id > 4); } };
   side(N, a, [[0, len(N, a), 110.2]], 2); side(a, b, [[0, len(a, b), 96.8, 1]], 3); side(c, d, [[0, len(c, d), 105, 1]], 4); side(d, S, [[0, len(d, S), 110.2]], 5); side(S, E, [[0, 28, 110.2], [28, 43.1, 100.8, 1]], 6); side(E, N, [[0, 15, 100.8, 1], [15, 42.7, 110.2]], 7);
   const all = [N, a, ...west, d, S, E]; F.flat(all.map((p) => [...p, 96.8]), roof); const e = (f, u, w) => f(u, 0, w).slice(0, 2), se = frame(S, E), ne = frame(E, N);
-  F.prism([...west.slice(3), d, e(se, 5, -9), [444, -512]], 96.8, 105, stone, roof); F.prism([N, a, [446.9, -502.7], [441.6, -512.2], [446.7, -517.7], [441.3, -523.2], [447.1, -532.4], d, S, e(se, 28, 0), [460.4, -524.1], [460.2, -511.2], e(ne, 15, 0)], 96.8, 110.2, stone, roof); F.prism([e(se, 28, 0), E, e(ne, 15, 0), [460.2, -511.2], [460.4, -524.1]], 96.8, 100.8, stone, roof);
-  F.prism([[449, -513], [458, -513], [458, -524], [449, -524]], 110.2, 113, { c: '#8d9294', r: .6, finish: FINISH.ribs }, roof); F.cornice(west.slice(0, 4), [[0, 96.2], [.3, 96.3], [.3, 97.1], [-.4, 97.1]], trim, { closed: false }); F.cornice(west.slice(3), [[0, 104.4], [.3, 104.5], [.3, 105.4], [-.4, 105.4]], trim, { closed: false });
+  F.box([...west.slice(3), d, e(se, 5, -9), [444, -512]], 96.8, 105, stone, roof); F.box([N, a, [446.9, -502.7], [441.6, -512.2], [446.7, -517.7], [441.3, -523.2], [447.1, -532.4], d, S, e(se, 28, 0), [460.4, -524.1], [460.2, -511.2], e(ne, 15, 0)], 96.8, 110.2, stone, roof); F.prism([e(se, 28, 0), E, e(ne, 15, 0), [460.2, -511.2], [460.4, -524.1]], 96.8, 100.8, stone, roof);
+  F.box([[449, -513], [458, -513], [458, -524], [449, -524]], 110.2, 113, { c: '#8d9294', r: .6, finish: FINISH.ribs }, roof); F.cornice(west.slice(0, 4), [[0, 96.2], [.3, 96.3], [.3, 97.1], [-.4, 97.1]], trim, { closed: false }); F.cornice(west.slice(3), [[0, 104.4], [.3, 104.5], [.3, 105.4], [-.4, 105.4]], trim, { closed: false });
   F.prism([[435.3, -546.8], [436.9, -541.8], [433.1, -540.6], [431.4, -545.5]], 20, 82.6, stone, roof); s.solid(all, 100.8);
 }

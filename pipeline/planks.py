@@ -339,6 +339,124 @@ def in_the_way(rails, ways, piers, ground, half=1., most=1.45):
     return out
 
 
+def at_gangways(edges, ways, deck, walk):
+    """Open a parapet by the width of a gangway where the two floors meet.
+    The same ramp may run under another bridge further down. Test each crossing separately."""
+    from shapely.ops import substring
+    axes = [shapely.LineString([w[:2], w[2:4]]) for w in ways]
+    tree = shapely.STRtree(axes); out = []
+    for line, kind in edges:
+        cuts = []
+        for i in tree.query(line, "crosses"):
+            axis = axes[i]; width = ways[i][5] if len(ways[i]) > 5 else 1.5
+            for part in shapely.get_parts(line.intersection(axis.buffer(width / 2, cap_style="flat"))):
+                if part.geom_type != "LineString" or not part.crosses(axis): continue
+                for p in shapely.get_parts(part.intersection(axis)):
+                    if p.geom_type == "Point" and abs(deck(p.x, p.y) - walk(p.x, p.y)) <= .15:
+                        middle = line.project(part.interpolate(.5, normalized=True))
+                        cuts.append((middle - part.length / 2, middle + part.length / 2)); break
+        if not cuts: out.append((line, kind)); continue
+        # Work along the line. Subtracting a clipped copy can leave its first and last
+        # segments behind when the two ends fall between vertices.
+        start = 0.
+        # Keep the side under the ramp. Only the parapet is missing (bit 128).
+        for a, b in sorted(cuts):
+            a, b = max(start, a), min(line.length, b)
+            if a > start: out.append((substring(line, start, a), kind))
+            if b > a: out.append((substring(line, a, b), kind | 128))
+            start = max(start, b)
+        if start < line.length: out.append((substring(line, start, line.length), kind))
+    return out
+
+
+def rail_spans(props, ways, tops):
+    """Fit the surviving quay panels to each other after the cuts at piers and gangways.
+    Return [x, y, kind, angle, length in cm, last]. Measure joins along the handrail, which
+    on the blue posts stands 10 cm inland. A terminal panel needs the post its neighbour normally carries."""
+    from scipy.spatial import cKDTree
+    rows = np.column_stack([props[:, 1:3], props[:, 0], props[:, 3], np.full(len(props), 200), np.zeros(len(props))])
+    ids = np.flatnonzero(np.isin(rows[:, 2].astype(int) & 63, [16, 17, 18, 19]))
+    if not len(ids): return rows
+    x, y, kind, angle = rows[ids, :4].T
+    offset = np.choose((kind.astype(int) & 63) - 16, [.015, 0., -.1, -.02])
+    normal = np.column_stack([np.cos(angle), np.sin(angle)]); along = normal[:, ::-1] * [1, -1]
+    p = rows[ids, :2] + offset[:, None] * normal; a, b = p - along, p + along
+    # A panel slid away from a pier can double back over its neighbour. Divide their shared
+    # length at the middle, or end both at the crossing on a sharp turn.
+    keep = np.ones(len(ids), bool)
+    for i, k in sorted(cKDTree(p).query_pairs(1.9)):
+        if kind[i] != kind[k] or not (keep[i] and keep[k]): continue
+        if along[i] @ along[k] > .98:
+            if (p[k] - p[i]) @ along[i] < 0: i, k = k, i
+            if abs((a[k] - b[i]) @ normal[i]) > .12: continue
+            if np.linalg.norm(p[k] - p[i]) < .25: keep[k] = False; continue
+            b[i] = a[k] = (b[i] + a[k]) / 2
+        else:
+            hit = shapely.LineString([a[i], b[i]]).intersection(shapely.LineString([a[k], b[k]]))
+            if hit.geom_type != "Point" or hit.is_empty: continue
+            q = np.asarray(hit.coords[0])
+            if np.linalg.norm(b[k] - a[i]) < np.linalg.norm(b[i] - a[k]): i, k = k, i
+            if min(np.linalg.norm(q - a[i]), np.linalg.norm(b[k] - q)) >= .45: b[i] = a[k] = q
+    # Both neighbours have to agree. A short overlap on a bend belongs half to each.
+    live = np.flatnonzero(keep); dist, j = cKDTree(a[live]).query(b); j = live[j]; prev = live[cKDTree(b[live]).query(a)[1]]
+    joint = keep & (prev[j] == np.arange(len(j))) & (kind == kind[j]) & (dist > .035) & (dist < .85)
+    # Leave room for a wheel beyond both ends of the rectangle where a railing approaches at a shallow angle.
+    def opening(w):
+        line = foot(w); half = (w[5] if len(w) > 5 else 1.5) / 2
+        # A skew panel can graze the wheel just beyond the rounded end. Keep the first
+        # two metres clear by the wheel radius, the post and the rounding of the tile.
+        wheel = shapely.LineString([w[:2], line.coords[-1]]).buffer(.5, cap_style="square")
+        return line.buffer(half - .05, cap_style="flat").buffer(.17).union(line.buffer(.56)).union(wheel)
+    mouths = shapely.union_all([opening(w) for w in ways])
+    shapely.prepare(mouths)
+    use = np.flatnonzero(joint)
+    use = use[~shapely.intersects(mouths, shapely.linestrings(np.stack([b[use], a[j[use]]], axis=1)))]
+    a[j[use]] = b[use] = (b[use] + a[j[use]]) / 2
+    # A nearly parallel bar can still lie across the first metres of a ramp. Cut at the
+    # opening itself, even when the next opening is on the same short length of quay.
+    lines = shapely.linestrings(np.stack([a, b], axis=1))
+    # A corner can graze the middle of a return. Keep the guard on both sides of the cut.
+    extra = []
+    for i in np.flatnonzero(keep & shapely.intersects(mouths, lines)):
+        parts = [q for q in shapely.get_parts(lines[i].difference(mouths)) if q.length >= .45]
+        if not parts: keep[i] = False; continue
+        a[i], b[i] = parts[0].coords
+        extra.extend((i, *q.coords) for q in parts[1:])
+    if extra:
+        source, starts, ends = zip(*extra)
+        take = np.r_[np.arange(len(ids)), list(source)]
+        a = np.vstack([a, starts]); b = np.vstack([b, ends])
+        rows = np.vstack([rows, rows[ids[list(source)]]])
+        ids = np.r_[ids, np.arange(len(rows) - len(extra), len(rows))]
+        p, along, offset, keep = p[take], along[take], offset[take], keep[take]
+    length = np.linalg.norm(b - a, axis=1)
+    keep &= length > 0
+    if not keep.any(): return np.delete(rows, ids, axis=0)
+    tangent = (b - a) / np.where(keep, length, 1)[:, None]
+    end = cKDTree(a[keep]).query(b)[0] > .05
+    moved = (np.linalg.norm(a - p + along, axis=1) + np.linalg.norm(b - p - along, axis=1)) > 1e-6
+    centre = (a + b) / 2 - tangent[:, ::-1] * [-1, 1] * offset[:, None]
+    top = {tuple(q[:2]): q for q in tops}
+    for i in np.flatnonzero(keep & moved):
+        old = top.get(tuple(rows[ids[i], :2]))
+        if old is not None:
+            if i < len(x): old[:2] = centre[i]
+            else: tops.append([*centre[i], old[2]])
+        rows[ids[i], :2] = centre[i]
+        rows[ids[i], 3] = math.atan2(tangent[i, 0], -tangent[i, 1])
+    rows[ids, 4] = np.round(length * 100); rows[ids, 5] = end
+    return np.delete(rows, ids[~keep], axis=0)
+
+
+def rail_sizes(rows, meta):
+    """Index among the rails only: later steps can remove a rock or put in a sign."""
+    rails = rows[np.isin(rows[:, 2].astype(int) & 63, [16, 17, 18, 19])]
+    sizes = [[int(i), int(rails[i, 4])] for i in np.flatnonzero(rails[:, 4] != 200)]
+    if sizes: meta["spans"] = sizes
+    ends = np.flatnonzero(rails[:, 5])
+    if len(ends): meta["last"] = ends.tolist()
+
+
 def together(found, mapped, land, ways, roof=None):
     """The docks to draw: what the scan saw, what is only mapped (built later, or hidden below boat houses), and without the strips that are gangways.
     `mapped` holds [outline, whether it says that it floats]. The second list are the piers that stand on piles, with their height. `roof`: the covered moorings.

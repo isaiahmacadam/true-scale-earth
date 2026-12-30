@@ -50,23 +50,32 @@ function worn(k, w, h, sink, seed, fine = 3, crisp = 0) {
 export const shoreStone = (seed, fine) => { const k = new Kit(); worn(k, 1, .62, .25, seed, fine, .5); return k.build(); };
 const STONES = ['#706f6c', '#5f5f5d', '#7a7975', '#545453', '#696865'];
 
+// A final panel can draw its first post again at the other end, with the very same parts and material.
+function panel(k) {
+  for (const p of k.parts) {
+    p.computeBoundingBox();
+    p.setAttribute('post', new THREE.BufferAttribute(new Uint8Array(p.attributes.position.count).fill(p.boundingBox.max.z < -.8 ? 1 : 0), 1));
+  }
+  return k.build();
+}
+
 // railing of the walks at Yaletown: a thick pale blue tube on posts that bend over to the walk, below it four flat bars and a thin rod
 export function mistRail() {
   const k = new Kit(), mist = { c: '#8fa3b4', r: .42, m: .35 }; for (const z of [-1, 0]) k.tube([[.03, 0, z], [.03, .5, z], [.028, .78, z], [-.01, .95, z], [-.09, 1.04, z]], .034, mist, 6, 6).box(.13, .02, .13, mist, .03, .01, z);
-  along(k, 1.05, -.1, .055, mist, 8); for (const y of [.17, .36, .57, .76]) k.box(.014, .042, 2.02, mist, -.012, y, 0); return along(k, .9, 0, .011, mist, 4).build();
+  along(k, 1.05, -.1, .055, mist, 8); for (const y of [.17, .36, .57, .76]) k.box(.014, .042, 2.02, mist, -.012, y, 0); return panel(along(k, .9, 0, .011, mist, 4));
 }
 
 export function edgeModels() {
   const g = {}; let k = new Kit();
   // marina railing: heavy posts that curve out at the top, thin rails, a round hand rail
   for (const z of [-1, 0]) k.tube([[-.02, 0, z], [.02, .35, z], [.09, .75, z], [.02, 1.08, z]], .034, black, 7, 6).cyl(.07, .06, .05, 8, black, -.02, .025, z);
-  along(k, 1.09, .015, .032, black, 8); for (const [y, x] of [[.2, .005], [.37, .025], [.54, .05], [.71, .075], [.88, .07]]) along(k, y, x, .011, black, 5); g.railBlack = k.build();
+  along(k, 1.09, .015, .032, black, 8); for (const [y, x] of [[.2, .005], [.37, .025], [.54, .05], [.71, .075], [.88, .07]]) along(k, y, x, .011, black, 5); g.railBlack = panel(k);
   // thick white tubes with four thin bars
   k = new Kit(); for (const z of [-1]) k.cyl(.045, .045, 1.05, 10, white, 0, .525, z).cyl(.08, .08, .03, 10, white, 0, .015, z); k.cyl(.03, .03, 1.0, 8, white, 0, .52, 0);
-  along(k, 1.06, 0, .045, white, 10); along(k, .14, 0, .03, white, 8); for (const y of [.32, .5, .68, .86]) along(k, y, 0, .012, white, 5); g.railWhite = k.build();
+  along(k, 1.06, 0, .045, white, 10); along(k, .14, 0, .03, white, 8); for (const y of [.32, .5, .68, .86]) along(k, y, 0, .012, white, 5); g.railWhite = panel(k);
   g.railGrey = mistRail();
   // steel posts, thin cables, a round timber hand rail
-  k = new Kit(); for (const z of [-1, 0]) k.box(.09, 1.0, .02, grey, 0, .5, z).box(.12, .02, .1, grey, 0, .01, z); along(k, 1.07, -.02, .045, teak, 10); for (let i = 0; i < 8; i++) along(k, .13 + i * .11, .02, .005, silver, 4); g.railCable = k.build();
+  k = new Kit(); for (const z of [-1, 0]) k.box(.09, 1.0, .02, grey, 0, .5, z).box(.12, .02, .1, grey, 0, .01, z); along(k, 1.07, -.02, .045, teak, 10); for (let i = 0; i < 8; i++) along(k, .13 + i * .11, .02, .005, silver, 4); g.railCable = panel(k);
   // one row of rough granite blocks
   k = new Kit(); for (let i = 0; i < 3; i++) { const d = [.72, .56, .7][i]; rock(k, .46 + rnd(i) * .08, .36 + rnd(i + 5) * .08, d, 0, [-.64, .02, .65][i], i * 9 + 1, stone[i]); } g.blocks = k.build();
   // a bench of thin blue-grey steel wires, bent in one sweep from the back to the front of the seat
@@ -122,8 +131,10 @@ export function edgeModels() {
   // iron bollard with a cone body and a ball, and one that carries a chain to the next, 2.2 m on
   const stub = (q, z) => q.cyl(.12, .11, .08, 12, iron, 0, .04, z).cyl(.095, .055, .55, 12, iron, 0, .35, z).cyl(.075, .075, .04, 12, iron, 0, .64, z).ball(.07, iron, 0, .72, z, 10);
   g.stub = stub(new Kit(), 0).build(); k = stub(new Kit(), -1.1); { const p = []; for (let i = 0; i <= 8; i++) { const t = i / 8; p.push([0, .6 - Math.sin(t * Math.PI) * .2, -1.1 + t * 2.2]); } k.tube(p, .014, iron, 12, 5); } g.chain = k.build();
-  // pale slats, curved concrete ends, black arms
-  k = new Kit(); for (let i = 0; i < 6; i++) k.box(.065, .035, 1.8, pale, -.2 + i * .08, .45 + (i ? 0 : .01), 0); for (let i = 0; i < 6; i++) k.box(.03, .065, 1.8, pale, -.27 - i * .028, .54 + i * .078, 0, 0, 0, .33);
-  for (const z of [-.78, .78]) { k.box(.42, .12, .1, { c: '#a7a39a', r: .9 }, 0, .37, z).box(.12, .36, .1, { c: '#a7a39a', r: .9 }, .12, .18, z).box(.3, .08, .1, { c: '#a7a39a', r: .9 }, 0, .04, z).tube([[-.3, .72, z], [0, .7, z], [.2, .68, z], [.24, .58, z], [.18, .47, z]], .014, black, 10, 5); } g.benchIron = k.build();
+  // The bench of the harbour walk: pale slats, ends of concrete that go up behind the back and carry it, and arms of black iron that curl in at the front. Built like the one in "Time to relax (11916061615).jpg" (Don Toofee, 2013,
+  // CC BY 2.0, Wikimedia Commons, looked at on 2026-12-27). Its size is an estimate, close to that of the bench of the parks (props.js)
+  k = new Kit(); { const LEAN = .22, up = (t, out) => [-.185 - t * Math.sin(LEAN) + out * Math.cos(LEAN), .5 + t * Math.cos(LEAN) + out * Math.sin(LEAN)], stone = { c: '#a7a39a', r: .9 }; for (let i = 0; i < 6; i++) k.box(.065, .035, 1.8, pale, -.17 + i * .074, .4225, 0); for (let i = 0; i < 4; i++) k.box(.035, .08, 1.8, pale, ...up(.04 + i * .09, -.0175), 0, 0, 0, LEAN);
+    for (const z of [-.72, .72]) k.box(.4, .09, .1, stone, 0, .36, z).box(.1, .32, .1, stone, .13, .16, z).box(.1, .32, .1, stone, -.15, .16, z).box(.36, .06, .1, stone, -.01, .03, z).box(.07, .5, .1, stone, ...up(.09, -.069), z, 0, 0, LEAN)
+      .tube([[-.255, .82, z], [-.215, .66, z], [-.13, .61, z], [0, .65, z], [.11, .69, z], [.2, .64, z], [.225, .54, z], [.17, .46, z], [.1, .49, z], [.1, .55, z], [.14, .565, z]], .013, black, 16, 5); } g.benchIron = k.build();
   return g;
 }

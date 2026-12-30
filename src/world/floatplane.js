@@ -102,23 +102,24 @@ export function floats(coat = { c: COAT, r: .26 }, near = true) {
   return k;
 }
 
-// What can be seen through the windows: floor, lining, seats, the panel and somebody at the controls
+// What can be seen through the windows: floor, lining, seats with their belts, and the panel
 export function saloon() {
   const k = new Kit(), B = BODY, xs = stations(-2.6, 2.05, .25, EDGES);
   B.skin(k, xs, 1, head, 6, LINER, { off: -.035, skip: ahead }).skin(k, xs, head, sill, 1, LINER, { off: -.035, skip: open }).skin(k, xs, sill, -.8, 5, LINER, { off: -.035 }); k.box(4.7, .03, 1.16, TRIM, -.3, 1.47, 0).box(.03, 1.2, 1.05, LINER, -2.55, 2.1, 0);
   // the top of the panel, up to the foot of the windscreen, and the wall behind the engine
   const foot = [...steps(HEAD - .25, 1, 7).map((a) => B.at(2.19, a, -1, -.025)), ...steps(1, HEAD - .25, 7).slice(1).map((a) => B.at(2.19, a, 1, -.025))]; k.loft([[1.74, .025], [1.72, 0], [1.76, -.02], [1.9, -.02]].map(([x, d]) => foot.map(([, , z]) => [x, 2.335 - d, z * 1.02])).reverse().slice(2).concat([foot.map(([, , z]) => [1.76, 2.355, z * 1.02]), foot]), DARK);
   k.loft([-1, 1].map((e) => steps(1, -1, 14).map((t) => B.at(2.2, Math.sin(t * PI / 2), e, -.02))), DARK);
-  const seat = (x, z) => { k.box(.46, .11, .44, SEAT, x, 1.86, z, 0, 0, .05).box(.12, .62, .42, SEAT, x - .25, 2.18, z, 0, 0, .16).box(.10, .17, .26, SEAT, x - .32, 2.57, z, 0, 0, .16).box(.3, .3, .08, TRIM, x, 1.65, z); }; for (const x of [.98, .12, -.66, -1.4]) for (const s of [1, -1]) seat(x, s * .34);
+  const seat = (x, z) => { k.box(.46, .11, .44, SEAT, x, 1.86, z, 0, 0, .05).box(.12, .62, .42, SEAT, x - .25, 2.18, z, 0, 0, .16).box(.10, .17, .26, SEAT, x - .32, 2.57, z, 0, 0, .16).box(.3, .3, .08, TRIM, x, 1.65, z); for (const e of [-.13, .13]) k.box(.012, .5, .035, DARK, x - .180, 2.19, z + e, 0, 0, .16); }; for (const x of [.98, .12, -.66, -1.4]) for (const s of [1, -1]) seat(x, s * .34);
   k.box(.22, .5, 1.1, TRIM, 2.0, 2.08, 0, 0, 0, .15).box(.5, .22, .2, TRIM, 1.65, 1.62, 0); return k;
 }
-export function crew() {                                 // the pilot, from outside
-  const k = new Kit(), z = -.34, shirt = { c: '#e8ebee', r: .85 }, skin = { c: '#b98562', r: .7 }, navy = { c: '#1f2a3a', r: .85 }, hair = { c: '#2a201a', r: .9 }, ring = (y, x, a, b) => steps(0, 1, 14).slice(0, -1).map((t) => [x + Math.cos(t * 2 * PI) * a, y, z + Math.sin(t * 2 * PI) * b]);
-  k.loft([ring(1.92, .95, .13, .18), ring(2.1, .93, .125, .17), ring(2.3, .90, .125, .20), ring(2.42, .90, .10, .185), ring(2.47, .91, .06, .08)], shirt, { closed: true, caps: true }).loft([ring(2.45, .92, .05, .052), ring(2.55, .935, .05, .05)], skin, { closed: true });
-  k.loft([ring(2.53, .97, .05, .05), ring(2.57, .955, .085, .066), ring(2.65, .95, .098, .077), ring(2.72, .94, .095, .076), ring(2.77, .935, .06, .05)], skin, { closed: true, caps: true }).loft([ring(2.655, .925, .098, .083), ring(2.73, .93, .104, .086), ring(2.785, .932, .07, .06), ring(2.80, .932, .02, .02)], hair, { closed: true, caps: true });
-  k.torus(.105, .011, DARK, .94, 2.665, z, 0, PI / 2, PI, 14); for (const s of [1, -1]) { k.cyl(.042, .042, .035, 12, DARK, .94, 2.655, z + s * .095, PI / 2); k.tube([[.91, 2.38, z + s * .19], [1.05, 2.16, z + s * .24], [1.32, 2.08, z + s * .19], [1.58, 2.13, z + s * .14]], .038, shirt, 10, 8).ball(.045, skin, 1.6, 2.135, z + s * .14, 8).tube([[.96, 1.95, z + s * .1], [1.32, 1.98, z + s * .11], [1.45, 1.72, z + s * .11], [1.52, 1.52, z + s * .11]], .062, navy, 10, 8); }
-  k.rod([.98, 2.60, z - .1], [1.05, 2.575, z - .03], .007, DARK, 5); return k;
+// Nobody sits in an aircraft: whoever plays is the one who flies it. The headset hangs from the roof beside the seat; x, y, z is where its band lies on the hook
+export function headset(k, x, y, z) {
+  k.rod([x, y + .09, z], [x, y - .012, z], .006, ALLOY, 6).rod([x, y - .012, z], [x + .03, y - .012, z], .006, ALLOY, 6).tube(steps(0, 1, 8).map((t) => [x + .012, y - .085 + Math.sin(t * PI) * .085, z + Math.cos(t * PI) * .085]), .010, DARK, 12, 5);
+  for (const s of [1, -1]) k.box(.022, .06, .012, DARK, x + .012, y - .108, z + s * .087).cyl(.040, .040, .026, 12, DARK, x + .012, y - .15, z + s * .087, PI / 2).cyl(.036, .032, .018, 12, RUBBER, x + .012, y - .15, z + s * .066, s * PI / 2);
+  return k.tube([[x + .012, y - .165, z + .1], [x + .07, y - .20, z + .1], [x + .115, y - .205, z + .06]], .005, DARK, 6, 4).ball(.013, RUBBER, x + .118, y - .205, z + .055, 6);
 }
+// the metal ring of a dial, on a panel that leans back by `tilt`
+export const rim = (k, r, wide, [x, y, z], tilt) => k.loft([-1, 0, 1].map((e) => steps(0, 1, 26).map((t) => { const u = Math.cos(t * 2 * PI) * (r + e * wide), out = e ? 0 : wide; return [x - Math.sin(tilt) * u - Math.cos(tilt) * out, y + Math.cos(tilt) * u - Math.sin(tilt) * out, z + Math.sin(t * 2 * PI) * (r + e * wide)]; })), ALLOY);
 export function propeller(coat = { c: COAT, r: .26 }, near = true) {                                                                          // turns round x, at the origin
   const k = new Kit(), m = near ? 24 : 10; k.loft([[-.08, .205], [.06, .195], [.18, .16], [.28, .105], [.34, .045], [.355, .005]].map(([x, r]) => steps(0, 1, m).map((t) => [x, Math.sin(t * 2 * PI) * r, Math.cos(t * 2 * PI) * r])), coat, { caps: true });
   for (let i = 0; i < 4; i++) { const b = new Kit(), rows = [[.12, .05, .10, .085, 1.1], [.3, .075, .15, .06, .85], [.55, .10, .2, .04, .62], [.85, .10, .2, .03, .46], [1.1, .085, .17, .022, .38], [1.12, .085, .17, .022, .37], [1.2, .07, .14, .016, .34], [1.23, .04, .08, .01, .33]], blade = (l, s) => b.loft(l.map(([z, x, c, t, a]) => [[0, 0], [.1, .4], [.35, .5], [1, 0], [.35, -.25], [.1, -.2]].map(([u, v]) => { const p = x - u * c, q = v * t; return [p * Math.cos(a) - q * Math.sin(a), p * Math.sin(a) + q * Math.cos(a), z]; })), s, { closed: true, caps: true }); blade(near ? rows.slice(0, 5) : [rows[0], rows[2], rows[4]], INK); blade(near ? rows.slice(5) : [rows[5], rows[7]], WHITE); const g = b.build(); g.rotateX(i * PI / 2 + .4); k.parts.push(g); }

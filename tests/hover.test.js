@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The helicopter: easy to hold still, fun to bank, down on anything flat, and never stuck in anything it runs into.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Autopilot } from '../src/play/autopilot.js'; import { Garage } from '../src/play/garage.js'; import { Rider } from '../src/play/rider.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { settle } from '../src/play/hover.js'; import { solid } from '../src/play/contact.js'; import { upright } from '../src/play/chase.js';
+import { Autopilot } from '../src/play/autopilot.js'; import { Garage, grounded } from '../src/play/garage.js'; import { Rider } from '../src/play/rider.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { settle } from '../src/play/hover.js'; import { solid } from '../src/play/contact.js'; import { upright } from '../src/play/chase.js';
 import { E, SHORE, dock, plane, terrain } from './bay.js'; import { around, man } from './world.js';
 
 const S = VEHICLES.helicopter, KEYS = { go: 0, turn: 0, sharp: 0, fast: false, pitch: 0, side: 0 }, DEG = 57.3;
@@ -63,3 +63,5 @@ test('beside it and nowhere else it is offered; it takes off, lands on a roof, l
   assert.equal(g.use('walk'), 'walk'); assert.ok(r.z > roof[2] - .6 && r.stall('helicopter').left, `${r.z}`); for (let t = 0; t < 1; t += 1 / 60) r.update(1 / 60, KEYS); assert.ok(!r.lost && Math.abs(r.z - roof[2]) < .7, `standing on the roof at ${r.z}, not ${roof}`); assert.equal(g.offer(), 'helicopter'); assert.equal(g.next(), 'helicopter');
 });
 test('down on the pads and the square again', () => { const { r, g } = visit(); g.use('walk'); r.place(HOME.x + 3, HOME.y - 2, null, HOME.z); g.next(); for (const [x, y] of [[HOME.x, HOME.y], [1087.3, 252.9], [1110, 249], [1052, 265]]) { settle(r, x, y, 1, HOME.z + 8); Object.assign(r, { x, y, z: HOME.z + 8 }); Object.assign(r.fl, { up: true, ground: false, gas: .5, power: 1, hold: r.z }); fly(r, 25, { go: -1 }, () => !r.fl.up); assert.ok(!r.fl.up && Math.abs(r.z - HOME.z) < .1 && r.fl.wet === null, `${x}, ${y}: ${r.z}`); } });
+const reaches = (r, g) => { g.flies = () => !grounded({ rider: r, garage: g }); const seen = []; for (let i = 0; i < 8 && g.coming() !== 'drone'; i++) seen.push(g.next()); assert.equal(g.coming(), 'drone', seen.join(', ')); return seen; };
+test('at the heliport one button pressed again and again comes to the drone', () => { const { r, g } = visit(); g.use('walk'); r.place(HOME.x + 3, HOME.y - 2, [HOME.x, HOME.y], HOME.z); const seen = reaches(r, g); assert.equal(seen.filter((k) => k === 'helicopter').length, 1, seen.join(', ')); });

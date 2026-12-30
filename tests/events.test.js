@@ -68,8 +68,8 @@ test('every runner of a club wears a shirt of another color, in town and by the 
   });
 });
 // what is said while a club goes past. you: 'foot' stands beside the way, 'path' on it, 'bike' comes up from behind; chant: they sing this time
-const listen = async (e, spot, how, { rain = 0, chant = false, said = [], turn = 0, warns } = {}) => {
-  const w = await visit(e, spot, { off: 0, reach: 200, max: 120, rain }), { P, E, you, step } = w, o = {}, out = [], room = []; P.chatter = new Chatter(P, LINES, { year: YEAR, said, keep: (l) => { out.kept = [...l]; } }); step(10); const s = E.on, { way, cast } = s, tail = cast.at(-1), sh = P.chatter.shouts; let was = null, ride = 0; sh.chant = chant; if (warns !== undefined) sh.warns = warns; if (how !== 'path') sh.seen = true;
+const listen = async (e, spot, how, { rain = 0, chant = false, said = [], turn = 0, warns, draw } = {}) => {
+  const w = await visit(e, spot, { off: 0, reach: 200, max: 120, rain }), { P, E, you, step } = w, o = {}, out = [], room = []; P.chatter = new Chatter(P, LINES, { year: YEAR, said, keep: (l) => { out.kept = [...l]; } }); step(10); const s = E.on, { way, cast } = s, tail = cast.at(-1), sh = P.chatter.shouts; let was = null, ride = 0; sh.chant = chant; if (warns !== undefined) sh.warns = warns; if (how !== 'path') sh.seen = true; if (draw !== undefined) { step(); const { rnd } = P; P.rnd = () => draw; try { return { picks: cast.slice(0, -1).map((p) => sh.pick(p, 'pack', you, { hour: 18, day: P.day ?? 5 })?.say) }; } finally { P.rnd = rnd; } }
   for (let i = 0; i < turn; i++) P.rnd();
   if (how !== 'bike') { way.at(way.L / 2, how === 'foot' ? 2.2 : 0, o); you.x = o.x; you.y = o.y; }
   for (let i = 0; i < 30 * 75 && E.on === s; i++) {
@@ -84,7 +84,10 @@ test('a run club calls out as it passes: one or two lines, the last one late, an
 });
 test('Tuesdays Run Club meets on Mondays, and says so', async () => {
   const e = list.find((q) => q.name === 'Tuesdays Run Club'), days = Array.from({ length: 365 }, (_, i) => i + 1).filter((d) => dayFor(e, YEAR, d)); assert.ok(days.length > 50 && days.every((d) => new Date(Date.UTC(YEAR, 0, d)).getUTCDay() === 1));
-  const own = new Map(e.lines.map((l) => [l.say, l.then])); let mine = 0, said = []; for (let turn = 0; turn < 6; turn++) { const { out } = await listen(e, e.places[turn % 3], 'foot', { said, turn }), k = out.findIndex((s) => own.has(s.text)); said = out.kept || said; if (k < 0) continue; mine++; if (out[k + 1]) assert.equal(out[k + 1].text, own.get(out[k].text)); } assert.ok(mine >= 2, `${mine} of 6 times`);
+  const own = new Map(e.lines.map((l) => [l.say, l.then])), own_ = new Set(); let said = [];
+  for (let turn = 0; turn < 12; turn++) { const { out } = await listen(e, e.places[turn % 3], 'foot', { said, turn }); said = out.kept || said; out.forEach((s, k) => { if (!own.has(s.text)) return; assert.ok(!own_.has(s.text), `twice: ${s.text}`); own_.add(s.text); if (out[k + 1]) assert.equal(out[k + 1].text, own.get(s.text)); }); }
+  assert.equal(own_.size, own.size, `${own_.size} of its ${own.size} own lines in 12 passes`);      // which one comes first is drawn anew with every map
+  for (const spot of e.places) { const { picks } = await listen(e, spot, 'foot', { draw: .59 }); assert.ok(picks.length > 5 && picks.every((t) => own.has(t)), `${spot.name}: ${picks}`); }      // six times out of ten the club says something of its own
 });
 test('now and then one of them calls, the pack answers, and the last one too late', async () => {
   const e = list[0], { out } = await listen(e, e.places[2], 'foot', { chant: true }), l = LINES.lines.find((q) => q.say === out[0].text); assert.ok(answers(l).length > 1); assert.deepEqual(out.map((s) => s.text), [l.say, ...answers(l)]); assert.notEqual(out[0].p, out[1].p); assert.ok(!out[1].p.last && out[2].p.last && out[2].at - out[1].at > 4);

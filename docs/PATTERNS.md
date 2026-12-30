@@ -38,7 +38,7 @@ This page says how things are built. What went wrong before, and how to avoid it
 2. **Share materials.** Use `kitMaterial()` or `Site`. Colour, shine and glow belong to the shape, so a new colour never needs a new material.
 3. **Make surfaces in code.** No picture files, except [textures for people](PEOPLE_TEXTURES.md). Work in metres, so that nothing stretches.
 4. **Show less from far away.** Give every object a drawing distance. Things seen near and far need two versions: cars switch at 34 m, trees turn into flat cards. Nobody may see the change, and one effect fades out exactly as much as the next one comes in: [how](COMMON_FAULTS.md#things-that-move-and-things-seen-near-and-far). Every moving part costs a draw call of its own, so hide moving parts from far away, as the Steam Clock does at 160 m. Hand-made buildings get their far version by themselves (`src/world/afar.js`): every corner moves into the nearest cube of 1 m, only what `Kit` makes thinner than 1.6 m stays as it is.
-5. **What you see is what you hit.** Use `solid` for walls and roofs and `railing` or `seaRail` for rails, at the same corners as the visible shape. No invisible walls.
+5. **What you see is what you hit.** Use `solid` for walls and roofs and `railing` or `seaRail` for rails, at the same corners as the visible shape. No invisible walls. A flat roof on which one can stand is drawn with `F.roof` or `F.box`, or told with `s.stand`: then a helicopter lands there. Never a canopy or glass, and only where the drawn roof lies at that height all over: skylights are holes (`stand(outline, z, holes)`), and a curved roof is not told.
 6. **Keep the city out of the game code.** Anything true of one city only belongs in `cities/<city>/`.
 7. **Create nothing on every frame.** Reuse objects in code that runs while you ride.
 8. **Add no library or framework** without the maintainer's yes.
@@ -58,14 +58,17 @@ The checks stop anything over these limits, for the whole view and not only for 
 | Memory used by the program | 350 MB | 350 MB | 326 MB |
 | Pictures on the graphics card | | 165 MB | 154 MB |
 | Shapes, pictures and program together | | 690 MB | 669 MB |
+| Colours and surfaces that all shapes share | 8,750 | 8,750 | see the line "colours that all shapes share" in `npm run speed` |
 | Download before you can ride | 6 MB | 6 MB | 4.8 MB |
 | Picture textures of the people, on the graphics card | 64 MB | 16 MB | 2.1 MB, for a guest on computers |
-| Program at the start, compressed | 450 KB | 450 KB | 446 KB |
-| Any part of the program that loads later | 30 KB | 30 KB | 23 KB |
+| Program at the start, compressed | 450 KB | 450 KB | 432 KB |
+| Any part of the program that loads later | 30 KB | 30 KB | 28 KB |
 | One 400 m tile | 400 KB | 400 KB | 307 KB |
 | One landmark | 160,000 triangles, 16 draw calls, 15 KB | the same | see the line "landmarks" in `npm run check` |
 
 `npm run speed` rides a fixed route of ten places and looks in four directions at each. It counts, because the free machines that run the checks have no graphics card.
+
+**Colours and surfaces:** all shapes share one list, and it has room for 9,216. Every new mix of colour, roughness, metal, glow and finish takes a place in it. When the list is full, a new mix gets the nearest one that is there, so a wall may show a slightly different colour. Use a colour again where it is truly the same, and don't vary one by chance for every single thing. This limit goes up only when the list itself gets longer.
 
 **Frame rate** has to be measured by you: run `npm run speed -- --fps` on main and on your change, on the same computer, and put both results in the pull request. Your change may cost at most 5%. In the game itself, pick Unlocked under Frame rate first: everybody begins with an even 30, and that hides a difference. On a phone, use "Show the frame rate" under More in Settings, which also says how many ms the graphics take.
 

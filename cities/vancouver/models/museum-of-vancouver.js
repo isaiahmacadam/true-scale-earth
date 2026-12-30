@@ -94,7 +94,7 @@ function wings(s, F, panels) {
   // roof with the garden court cut out, two raised halls, boxes for the air
   const h = COURT.map(([a, b]) => pt(a, b)), v = (l) => l.map(([x, y]) => new THREE.Vector2(x, y)), all = [...P, pt(0, 0), ...h]; for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(v([...P, pt(0, 0)]), [v(h)])) { const [p, q, r] = [a, b, c].map((i) => [...all[i], TOP - .15]), up = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]) > 0; F.tri(...(up ? [p, q, r] : [p, r, q]), roof); }
   F.parapet([...P, pt(0, 0)], TOP - .15, TOP + .15, cream, cream, { skip: [n - 1, n] }); for (const f of walls(h)) { const g = frame(f(f.l, 0, 0), f(0, 0, 0)); F.rect(g, 0, s.height(f(f.l / 2, 0, -2).slice(0, 2)) - .5, g.l, TOP + .15, 0, cream).glazing(g, .8, g.l - .8, 12, 15.4, { bay: 1.5, floor: 3.4, list: glass, lit: .25, id: 70, line: dark, d: .06 }); }
-  for (const q of [[-35.4, 15.7, -17, 34.2], [16.9, -36.2, 35.5, -17.6]]) F.prism(box(...q), TOP - .2, 19.55, hall, roof); for (const [x, y] of [[-32, 40], [-24, 10], [28, 40], [33, 10], [12.6, -28], [39.6, -27]]) F.prism(box(x - 1.4, y - .9, x + 1.4, y + .9), TOP - .2, 18.8, metal, metal);
+  for (const q of [[-35.4, 15.7, -17, 34.2], [16.9, -36.2, 35.5, -17.6]]) F.box(box(...q), TOP - .2, 19.55, hall, roof); for (const [x, y] of [[-32, 40], [-24, 10], [28, 40], [33, 10], [12.6, -28], [39.6, -27]]) F.prism(box(x - 1.4, y - .9, x + 1.4, y + .9), TOP - .2, 18.8, metal, metal);
   s.solid([...P, pt(0, 0)], TOP);
 }
 

@@ -30,7 +30,7 @@ class Bare extends Kit {
 }
 export class Shell extends Site {
   constructor(terrain) { super(terrain); this.bare = true; this.t = []; for (const k of ['kit', 'glass', 'thin', 'lace']) this[k] = new Bare(this.t); }
-  raw(pos, style) { if (style) for (let i = 0; i < pos.length; i += 9) { for (let k = 0; k < 3; k++) V[k].fromArray(pos, i + k * 3); this.kit.tri(...V); } return this; }
+  raw(pos, style) { if (style) this.upright?.(pos); if (style) for (let i = 0; i < pos.length; i += 9) { for (let k = 0; k < 3; k++) V[k].fromArray(pos, i + k * 3); this.kit.tri(...V); } return this; }
 }
 
 // the triangles of one model in boxes: east, north, up

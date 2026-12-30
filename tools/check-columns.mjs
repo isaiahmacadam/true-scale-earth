@@ -4,7 +4,9 @@
 // 29 stood in a street and 11 in a house. pipeline/posts.py places them now, and this looks at the finished map.
 // usage: node tools/check-columns.mjs [city]        lists every column in the wrong place and exits with an error if there is one
 import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
-import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { HIGH, thick } from '../src/city/columns.js';
+import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { HIGH, thick, supports, SHAFT } from '../src/city/columns.js';
+import { Rider } from '../src/play/rider.js';
+import { Solid } from '../src/world/solid.js';
 
 const WAYS = new Set([0, 6]);       // streets and bike paths
 const ROUND = Array.from({ length: 12 }, (_, k) => [Math.cos(k * Math.PI / 6) * .95, Math.sin(k * Math.PI / 6) * .95]).concat([[0, 0]]);
@@ -34,11 +36,37 @@ export function wrong(tiles, at) {
   });
 }
 
+// Drive at four faces of every drawn shaft. Isolate each one, even the
+// ones over water: neither another wall nor a bank may stop the test bike.
+export function rideColumns(man, T, meta) {
+  const { x: ox, y: oy } = meta, [x0, y0] = man.grid || man.extent, n = man.tile;
+  const id = Math.floor((ox - x0) / n) + '_' + Math.floor((oy - y0) / n);
+  const beside = (x, y) => [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]].some(([a, b]) => man.ownDecks?.some((p) => inside(p, x + a, y + b)));
+  const drawn = [], bad = [], sides = supports(meta, T, beside, (ring, _, high) => drawn.push({ ring, high }));
+  if (drawn.length * SHAFT !== (sides?.length || 0)) throw new Error(id + ': bridge columns and their walls disagree');
+  for (const [i, { ring, high }] of drawn.entries()) {
+    const city = new Solid(man), tile = { id }, z = Math.min(high - .5, T.ground(ox + ring[0][0], oy + ring[0][1]) + .15);
+    city.tiles.set(id, tile); city.decks = null;
+    city.wait(tile, { walls: [], rails: [], roofs: [], columns: sides.subarray(i * SHAFT, (i + 1) * SHAFT) });
+    for (const k of [0, 2, 5, 7]) for (const speed of [6, 100]) {
+      const [ax, ay] = ring[k], [bx, by] = ring[k + 1], x = ox + (ax + bx) / 2, y = oy + (ay + by) / 2;
+      const a = Math.atan2(by - ay, bx - ax) - Math.PI / 2, c = Math.cos(a), s = Math.sin(a);
+      const r = new Rider(city, { surface: () => z }), v = speed / 3.6;
+      Object.assign(r, { x: x - c * 1.5, y: y - s * 1.5, z, floor: z, base: z, on: true, a, v });
+      for (let step = 0; step < Math.ceil(120 / v); step++) r.roll(1 / 120);
+      const gap = (x - r.x) * c + (y - r.y) * s;
+      if (Math.abs(gap - .96) > .002 || r.z !== z || Math.abs(r.v) > .01) bad.push(['wrong stop at ' + speed + ' km/h', x, y]);
+    }
+  }
+  return { drawn: drawn.length, bad };
+}
+
 export function checkColumns(city = 'vancouver') {
   const data = new URL(`../public/data/${city}/`, import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, data))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', data))), T = landOf(raw('terrain.bin'), man, data);
   const tiles = man.tiles.map(([a, b]) => raw(`tiles/${a}_${b}.bin`)), at = tiles.flatMap(({ meta: m }) => (m.posts || []).flatMap(([x, y, u, v, from, to, ...c]) => c.map((o) => [m.x + x + u * o, m.y + y + v * o, thick(from, to)]))).filter(([x, y]) => { const z = T.deck(x, y); return z !== null && z - T.ground(x, y) >= HIGH; });
-  return { columns: at.length, wrong: wrong(tiles, at) };
+  const rides = tiles.map(({ meta }) => rideColumns(man, T, meta));
+  return { columns: at.length, drawn: rides.reduce((n, r) => n + r.drawn, 0), wrong: wrong(tiles, at).concat(rides.flatMap((r) => r.bad)) };
 }
 export const sayColumn = ([what, x, y]) => `a column ${what} at ${x.toFixed(1)}, ${y.toFixed(1)}`;
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const r = checkColumns(process.argv[2]); for (const q of r.wrong) console.log(sayColumn(q)); console.log(`${r.columns} columns below bridges, ${r.wrong.length} in a wrong place`); process.exitCode = r.wrong.length || !r.columns ? 1 : 0; }
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const r = checkColumns(process.argv[2]); for (const q of r.wrong) console.log(sayColumn(q)); console.log(`${r.columns} columns below bridges, ${r.drawn * 8} approaches, ${r.wrong.length} in a wrong place`); process.exitCode = r.wrong.length || !r.columns ? 1 : 0; }

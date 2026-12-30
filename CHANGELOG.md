@@ -4,19 +4,52 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- A first visit begins on a clear evening in July, at half past eight. The time passes as fast as in reality, so if you keep riding, the sun sets. Under Time and weather, "Let time pass" stops the clock and "Fast time" lets the day go by quickly. Whoever has played before keeps their own choice.
+- The whole seawall can be ridden in one go, from the Convention Centre around Stanley Park and False Creek to Kitsilano Beach, and back. Steps, gaps and mounds on the way are gone, the granite edge runs on, and the boardwalk on the south shore of False Creek meets the path at both ends.
+- Columns under bridges and decks are solid. You used to ride right through them.
+- Far fewer walls, roofs and boat windows flicker as you move.
 - Car windows keep their frames off the windshield, and the bars on buses sit above the glass.
 - Fog comes in and clears in the picture while the game is paused too.
+- The ride no longer stands still for good when a part of the city doesn't arrive. That part is fetched again, and after two minutes at the most you can go on.
 - When loading stands still, the page offers you a way to try again after two minutes. It also does when a little data keeps coming.
 - Asking to walk in mid-air no longer turns the plane or helicopter, and going from the boat into the plane brings its controls.
 - Birds that fly over the water no longer leave flickering flecks in it.
-- The small map stays in its corner while you fly the drone, and shows where the drone is and which way it looks.
-- G no longer starts the drone by itself: press F to see the ways to get around, then G while they show.
-- In photo mode the boat you can take out keeps its windshield and rails when you zoom in or fly up to it. If you had stood far away, it was only its simple shape from afar.
-- Tent edges, steps and marina roofs stay steady as you move, and grass no longer sweeps across sidewalks as you fly.
+- Brockton Point has its three levels: the lighthouse stands on four open arches, with a lookout and two curved stairs. The terrace along the shore has its wall, its railing and all its benches, and you can walk under the tower and over the little bridge to its door. The number of steps is an estimate.
+- The helicopter lands on boats and sails along, and takes off again whenever you like. It works on every boat with a deck that is large and flat enough, such as the SeaBus. Wheelhouses and masts stop it.
+- Wherever the helicopter lands, you can also get out, now also on many flat roofs of well-known buildings. Above others, such as parts of Canada Place, it still hovers too high to land. Over dense trees, small spots without room and lakes it slows down and hovers instead. Getting out on a roof no longer drops you into the house, from the seaplane too.
+- Nobody sits in the helicopter and the seaplane any more: you are the pilot. Through the glass you see the controls, the seats and a headset on its hook.
+- Wooden balcony ceilings no longer stick out through the panels of the scooped tower on Alberni Street.
+- Roads and paths meet their bridges: the open slits in front of many underpasses are closed.
+- Grass no longer stands through wide front walks and paved yards on a slope.
+- On a small laptop the settings fit the window, and Time and weather needs less scrolling.
+- New under Settings, More: experimental settings, with XUltra graphics, chaotic streets and a longer view. They are off until you turn them on, and can make the game very slow. Sliders set how far you see, the wind and the rain. Phones get only the sliders.
 - No more pale blocks along the top of the granite seawall.
 - The woods across the water are whole, and no longer flash as you speed up.
-- Backspace gets you out of trouble in the seaplane. It did nothing there before.
+- Waterfront Station has its real roofs, and the tower at 320 Granville Street its real shape.
+- Tent edges, steps and marina roofs stay steady as you move, and grass no longer sweeps across sidewalks as you fly.
+- Backspace, and the button for it, bring the seaplane back out of trouble again. Nothing happened there before.
+- On a phone, messages take far less room: one small line at the top edge, one at a time. The pause, the menu and the settings are smaller too.
+- The small map stays in its corner while you fly the drone, and shows where the drone is and which way it looks.
+- Hold V to choose how to get around: the arrow keys, the mouse or a number mark one, and letting go takes it. You ride on meanwhile. A short press still takes the next one.
+- The drone has a battery, shown in its bar: 10 minutes at the usual speed or hovering, about 7 at full speed. Then you are back where you took off, and it charges for 45 seconds.
+- The drone has a pause: with P, Esc or the button at the top, and you fly on from the same spot. Settings, time and weather are in reach up there too, so you can switch the frame rate on. Esc used to end the flight, now V does.
+- While you write a report, nothing behind it can be pressed. The pause button used to let the ride go on there. And a pause stays silent when you come back from another tab.
+- A key or finger still down when the map, a pause or a report opens does nothing more until you press again. It used to go on behind it.
+- G no longer starts the drone by itself: press F to see the ways to get around, then G while they show.
+- In photo mode the boat you can take out keeps its windshield and rails when you zoom in or fly up to it. If you had stood far away, it was only its simple shape from afar.
+- The seaplane and the helicopter get their full detail in photo mode as well when you zoom in or fly up to them. While the game stood still they kept their simple shape from afar.
 - Leaves no longer float beside hedges and round shrubs. They sit on the plant, are as small as real ones, and give a hedge an uneven edge.
+- Cars and bikes wait right behind the painted stop line. At two lights in three they stood past it, by up to 7 m, or well before it.
+- If even the lightest graphics are too slow, the game now draws 720 instead of 900 lines during the ride. That is a little softer, but faster. A resolution you picked yourself stays, and during a pause the game tries once to bring back 900 lines.
+- Fewer short stops in the first minutes of a ride, above all on phones. A landmark that arrives while you ride is put up a little at a time, and no longer makes the game draw up all distant trees of the city again. Forest trails, the streets for the traffic, trolley wires and the shapes of people come in small steps too.
+- Grass and trolley wires take less time away from the ride. Both looked at everything around you again and again, though hardly anything had changed.
+- The picture goes out first, and details of buildings and parks are put together while the graphics card draws it. So a new building holds up a picture less often.
+- Buildings you leave behind free up colours for the next neighbourhood.
+- Stanley Park's stone seawall has fewer gaps: it runs on in many places where it broke off, and at some openings steps lead down to the beach. Boulders, tall grass and garden plants that stood on a path are gone.
+- Far views are easier for phones to draw: distant suburbs and the open sea take fewer steps.
+- Distant houses no longer appear or vanish in whole groups as you move. With lighter graphics, some other houses stand there than before: those that look larger from the city centre.
+- The ground no longer splits along straight lines, as it did in the lawn and the bike path beside the marina at Coal Harbour.
+- Woods and lawns lie smoother: no more sharp ridges and dark grooves where the land rises or falls between two points.
 - Making a film or streaming? Go ahead: credit True Scale Earth, and don't present it as official.
 - No more short stops while new streets load on Macs and iPhones. In 8 seconds with the drone over downtown 30 pictures came late on an M5, now it is 1 or 2.
 - Every street runs smoother on Macs and iPhones: the clouds made the graphics card wait in each picture. On High at 1080p an M5 needs 1 to 2 ms less of about 12.
@@ -31,6 +64,8 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - People with a shopping bag no longer turn into somebody else at every stop, and no child has a beard any more.
 - People dress the way Vancouver does: hardly any suits away from the offices, fewer T-shirts in the cold, and rare clothes are rare. Before, everybody in the cast got a turn in each crowd. A city sets this itself, under `outfits` in its people.json.
 - The drone no longer flies through cars, buses, trains, people, trunks and lamps. It slides along what stands there and gets over it, rises in time when something drives towards it, lands on boats and roofs of cars, and leaves slow it down.
+- Grass, fences and railings hold still as you ride by. On Medium, High and Ultra the soft shade between blades and boards jumped from picture to picture.
+- Killarney Manor on Point Grey Road stands as it is: white, X-shaped, four tall columns under a round canopy. After dark the long lantern lights its court, and the stair hall glows behind the tall window.
 - Children, swimmers, police officers and street cleaners are new people too, with real faces. Nobody on a computer meets the old figures up close any more.
 - People far down the street wear the same colours as when they come close, where they used to change clothes on the way.
 - The new people do everything the old ones did: they sit on benches, picnic, play volleyball, make music, and hold phones, cups, umbrellas and bags. Older, heavier and muscular people are among them now.
@@ -79,7 +114,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - Morning fog is pale and warm towards the sun again, not blue.
 - Cars, vans and trucks have the proportions of modern ones, and each kind has a face of its own. Lengths, wheels, windshields and rooflines follow cars that are common on the street, the design is our own: clean sides, slim lamps, small grilles, number plates. The front of the bus is new too. All together they take fewer triangles than before.
 - You can swim: walk into the sea from any beach, or fall in anywhere. V brings you back to land. Shift swims faster, docks and the summer rafts at English Bay and Kits can be climbed, and the pools and Lost Lagoon are for swimming too.
-- Take off with a small drone, from wherever you stand: it comes after the scooter when you press V, and G or the new button at the top starts it at once. W A S D flies, E or Space goes up, Q or C down, Shift is faster, and V brings you back to where you were. It flies level wherever the camera looks, fastest on its way down, rocks a little in the wind high up and on windy days, stops at walls, and the city goes on below. Its motors sound higher and louder the harder they work. On a phone it is in the row of vehicles and in the menu: the left thumb flies, the right one looks.
+- Take off with a small drone, from wherever you stand: F, then G, or the button beside your speed until it comes. V and Y on a controller get there too. W A S D flies, E or Space goes up, Q or C down, Shift is faster, and V brings you back to where you were. It flies level wherever the camera looks, fastest on its way down, rocks a little in the wind high up and on windy days, stops at walls, and the city goes on below. Its motors sound higher and louder the harder they work. On a phone it is in the row of vehicles: the left thumb flies, the right one looks.
 - Seen from above, far trees no longer lay their trunks flat over the street.
 - On iPhones and Macs the first minute of a first ride no longer stops for a moment again and again. What used to be prepared during the ride is now ready before it.
 - Streets, sidewalks and lawns are coloured with less work, and not one dot of them looks different.

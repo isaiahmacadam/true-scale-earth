@@ -77,7 +77,7 @@ export function build(s) {
   };
   const [SE, NE, NW, SW] = wallsOf(main); bands(NE, 12.9, P1, 71); bands(NW, 14.6, P1, 72); F.rect(SE, 0, low, SE.l, P1, 0, wall).rect(SW, 0, low, SW.l, P1, 0, wall).rect(NE, 0, low, NE.l, 12.9, 0, plain).rect(NW, 0, low, NW.l, 14.6, 0, plain);
   F.cornice(main, [[0, P1], [-.4, P1], [-.4, P1 - .5]], plain); F.flat(main.map((p) => [...p, P1 - .4]), gravel);
-  F.prism(rect(24.5, 38.5, -20, 20), P1 - .5, 43.1, wall, gravel); for (const [u0, u1] of [[.5, 17], [17.4, 29.6], [30, 46.4]]) canopy(F, s, NE, u0, u1, 18.05, 3.2, frameC, { thick: .28 });
+  F.box(rect(24.5, 38.5, -20, 20), P1 - .5, 43.1, wall, gravel); for (const [u0, u1] of [[.5, 17], [17.4, 29.6], [30, 46.4]]) canopy(F, s, NE, u0, u1, 18.05, 3.2, frameC, { thick: .28 });
   // the glass front: upright to 33 m, then sloping back to the tower
   const front = frame(pt(-30.4, -17.5), pt(-30.4, 23.4)), n = 14, w = front.l / n;
   F.glazing(front, 0, front.l, 25.2, 33.2, { bay: w, floor: 2.7, list: sky, lit: .5, id: 81, line: frameC, w: .09 });

@@ -48,9 +48,13 @@ test('it takes off, stays level, and lands when you ask it to', () => {
 
 test('left to itself it glides on, beats its wings now and then, and never comes down or flies into anything', () => {
   for (const a of [.8, 1.6, 2.4, 3.1, 4.8]) {
-    const r = gull(AT.x, AT.y, a), f = r.fl, rounds = []; fly(r, 1.2, { hop: true }); fly(r, 3, {}); let low = 99, was = 0, begun = 0, quick = 0, inside = 0; const from = r.z;
-    for (let i = 0; i < 60 * 40 && hypot(r.x - AT.x, r.y - AT.y) < 260; i++) { fly(r, 1 / 60, {}); low = Math.min(low, r.z - f.under); quick = Math.max(quick, abs(f.vz)); if (sky.roofed(r.x, r.y) && sky.top(r.x, r.y) > r.z + 1) inside++; if (f.flap > 0 && !was) { rounds.push(f.t - begun); begun = f.t; } was = f.flap > 0; }
-    assert.ok(f.up, 'it stays in the air'); assert.ok(low > 1.2, `${low.toFixed(1)} m above something, direction ${a}`); assert.ok(quick < 4.2, `up or down at ${quick.toFixed(1)} m/s`); assert.equal(inside, 0, 'through no building'); assert.ok(r.z > from - 4, 'and keeps its height'); assert.ok(new Set(rounds.slice(1).map((t) => t.toFixed(1))).size >= Math.min(2, rounds.length - 1), 'not in a fixed beat');
+    const r = gull(AT.x, AT.y, a), f = r.fl, rounds = []; fly(r, 1.2, { hop: true });
+    // The glide takes half a second of upward speed with it. Three seconds later it may already be climbing over a roof.
+    const from = r.z + Math.max(0, f.vz) * .5; let lowest = r.z;
+    fly(r, 3, {}, () => { lowest = Math.min(lowest, r.z); }); assert.equal(f.hold, from);
+    let low = 99, was = 0, begun = 0, quick = 0, inside = 0;
+    for (let i = 0; i < 60 * 40 && hypot(r.x - AT.x, r.y - AT.y) < 260; i++) { fly(r, 1 / 60, {}); lowest = Math.min(lowest, r.z); low = Math.min(low, r.z - f.under); quick = Math.max(quick, abs(f.vz)); if (sky.roofed(r.x, r.y) && sky.top(r.x, r.y) > r.z + 1) inside++; if (f.flap > 0 && !was) { rounds.push(f.t - begun); begun = f.t; } was = f.flap > 0; }
+    assert.ok(f.up, 'it stays in the air'); assert.ok(low > 1.2, `${low.toFixed(1)} m above something, direction ${a}`); assert.ok(quick < 4.2, `up or down at ${quick.toFixed(1)} m/s`); assert.equal(inside, 0, 'through no building'); assert.ok(lowest > from - 4, 'and keeps its height'); assert.ok(new Set(rounds.slice(1).map((t) => t.toFixed(1))).size >= Math.min(2, rounds.length - 1), 'not in a fixed beat');
   }
   const r = gull(AT.x, AT.y, 3.1), f = r.fl; fly(r, 1.2, { hop: true }); let n = 0; while (r.z - f.under > .5 && n++ < 900) fly(r, 1 / 60, { go: -1 }); fly(r, 2, {}); assert.ok(!f.up, 'let go just above the ground, it still lands');
 });

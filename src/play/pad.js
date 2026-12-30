@@ -25,9 +25,11 @@ export class Pad {
     let all = []; try { all = [...(navigator.getGamepads?.() || [])].filter((p) => p?.connected && p.axes.length >= 2); this.refused = false; } catch { this.refused = true; }      // refused by the page that this one is shown in
     return all.find((p) => p.index === this.g?.index) || all.find((p) => p.mapping === 'standard') || all[0] || null;
   }
+  // something else took over the controls: a button that is down does nothing more until it is let go. A stick that is still pushed steers on
+  drop() { this.stale ||= this.held.some(Boolean); }
   // Once a picture, also while a menu, the map or a pause is on. busy: something on the screen takes the controller
   frame(dt, busy) {
-    const had = !!this.g, g = this.g = this.find(); if (!g) { if (had) { this.was = []; this.held = []; this.using = false; this.on.gone?.(); } this.hit = []; return; }
+    const had = !!this.g, g = this.g = this.find(); if (!g) { this.stale = false; if (had) { this.was = []; this.held = []; this.using = false; this.on.gone?.(); } this.hit = []; return; }
     this.held = g.buttons.map((b, i) => b.pressed || (i === B.LT || i === B.RT) && b.value > .5); this.hit = this.held.map((h, i) => h && !this.was[i]); this.was = this.held;
     this.left = stick(g.axes[0], g.axes[1]); this.right = stick(g.axes[2], g.axes[3]); this.down = [trigger(g.buttons[B.LT]?.value), trigger(g.buttons[B.RT]?.value)];
     if (this.hit.some(Boolean) || this.left[2] > .3 || this.right[2] > .3) { if (!this.using) { this.using = true; this.on.used?.(); } this.on.awake?.(); }
