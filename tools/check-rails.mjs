@@ -9,7 +9,7 @@
 // Where we follow another source than the map, "differs" in cities/<city>/rail.json says why.
 // usage: node tools/check-rails.mjs [city]        lists the places
 import { existsSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
-import { parse } from '../src/city/format.js'; import { Terrain } from '../src/city/terrain.js'; import { Site } from '../src/world/site.js';
+import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { Site } from '../src/world/site.js';
 
 const STEP = 5, NEAR = 4, CAR = 16.5, TALL = 3.6;       // m between two looks, how far a track may lie beside the map's, a car's length and height
 const SHORT = 60, EDGE = 25;                            // a passage below a building is no tunnel, and how exact the ends of tunnels on the map are
@@ -28,7 +28,7 @@ class Cloud {
 export async function checkRails(city = 'vancouver') {
   const root = new URL('../', import.meta.url), home = new URL(`cities/${city}/`, root), data = new URL(`public/data/${city}/`, root), out = []; if (!existsSync(new URL('rail-map.json', home))) return { spots: [], km: 0 };
   const read = (f) => JSON.parse(readFileSync(new URL(f, home))), open_ = (f) => { const b = gunzipSync(readFileSync(new URL(f, data))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
-  const man = JSON.parse(readFileSync(new URL('city.json', data))), T = new Terrain(open_('terrain.bin'), man.extent), s = new Site(T); (await import(new URL('models/skytrain.js', home).href)).build(s);
+  const man = JSON.parse(readFileSync(new URL('city.json', data))), T = landOf(open_('terrain.bin'), man, data), s = new Site(T); (await import(new URL('models/skytrain.js', home).href)).build(s);
   const { differs = [] } = read('rail.json'), { ways } = read('rail-map.json'), { tracks, idle } = read('models/skytrain.json'), more = existsSync(new URL('models/skytrain-new.json', home)) ? read('models/skytrain-new.json').idle : {}, mouths = s.mouths || [], spots = [];
   const say = (kind, [x, y], what) => { if (differs.some((d) => Math.hypot(d.at[0] - x, d.at[1] - y) < d.radius)) return; const near = spots.find((o) => o.kind === kind && o.what === what && Math.hypot(o.end[0] - x, o.end[1] - y) < STEP * 2.5); if (near) { near.end = [x, y]; near.m += STEP; } else spots.push({ kind, at: [x, y], end: [x, y], m: STEP, what }); };
 

@@ -6,6 +6,7 @@
 // stub, the wire and the legs.
 // Further north an old aluminum ramp of a dock is the bridge over the wetland: the landscape architects,
 // https://pwlpartnership.com/case-studies/southeast-false-creek, read December 2026. Its place, 13 m, height and railings: the same scan. Its lattice is a guess. 3D made with: Claude Opus 5.6
+// The opening at the head of the wetland bridge. 3D made with: GPT Astra 6.3
 import { FINISH } from '../../../src/world/site.js';
 import { visited } from '../../../src/world/later.js';
 import { Front } from '../../../src/world/front.js';
@@ -56,6 +57,7 @@ export function build(s) {
   s.rod(mid(.556 * L, 1.6), mid(.556 * L, AXIS - R + .05), .24, rust, 18).rod(mid(.42 * L, AXIS - R - .33), mid(.42 * L, AXIS - R + .2), .72, rust, 28);
   // on top: the chimney and the bent stub
   const top = AXIS + R; stub(s, mid(.32 * L, top - .3), mid(.32 * L, top + 1.08), .62); const e = .872 * L; s.rod(mid(e, top - .25), mid(e, top + .5), .47, rust, 24, true); stub(s, mid(e, top + .38), mid(e + .62, top + 1.12), .47);
-  slope(s, ...RAMP, 1.8); visited(s, [760, -1512], 260, [(d) => { const F = new Front(d); gangway(F, d, ...RAMP, 1.8); F.done(); }]);
+  // The north–south path crosses the level plate at the west end. Start both trusses beyond it.
+  slope(s, ...RAMP, 1.8, true); visited(s, [760, -1512], 260, [(d) => { const F = new Front(d); gangway(F, d, ...RAMP, 1.8, true); F.done(); }]);
   visited(s, [at.x, at.y], 220, [shell]);
 }

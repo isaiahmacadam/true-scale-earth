@@ -35,7 +35,7 @@ function front(s, a, b, z0, za, zb, bay = 1.55) {
 
 function house(s) {
   // on the seawall's side: a low passage, then the kitchen under the crest, and the white box with frosted glass
-  s.prism(box(1, 34.4, -1, 1.5), DECK, 7.7, white, { top: gravel }); s.prism(box(1, 3, 1.5, 23), 7.35, 7.7, trim, { top: gravel }); s.prism(box(3, 7.2, 1.5, 11), DECK, 10.3, zinc, { top: gravel }); s.prism(box(3, 7.2, 11, 23.2), DECK, 8.5, white, { top: gravel }); s.prism(box(5, 14.6, 10.9, 16.6), 6.6, 10.4, white, { top: gravel });
+  s.prism(box(1, 34.4, -1, 1.5), DECK, 7.7, white, { top: gravel }); s.prism(box(1, 3, 1.5, 23), 7.35, 7.7, trim, { top: gravel }); s.prism(box(3, 7.2, 1.5, 11), DECK, 10.3, zinc, { top: gravel }).stand(box(3, 7.2, 1.5, 11), 10.3); s.prism(box(3, 7.2, 11, 23.2), DECK, 8.5, white, { top: gravel }); s.prism(box(5, 14.6, 10.9, 16.6), 6.6, 10.4, white, { top: gravel });
   for (const [v0, v1] of [[2.4, 3.3], [6, 6.9], [9.4, 10.3]]) s.panel(f(2.97, v1, 4.2), f(2.97, v0, 4.2), f(2.97, v0, 9.4), f(2.97, v1, 9.4), pane, s.glass);      // tall narrow windows in the zinc
   for (let k = 0; k < 5; k++) s.panel(f(2.97, 13.55 + k * 1.55, 4.1), f(2.97, 12.1 + k * 1.55, 4.1), f(2.97, 12.1 + k * 1.55, 6.9), f(2.97, 13.55 + k * 1.55, 6.9), frost);
   for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) s.panel(f(9.6 + i * 1.6, 16.63, 6.75 + j * 1.75), f(8.05 + i * 1.6, 16.63, 6.75 + j * 1.75), f(8.05 + i * 1.6, 16.63, 8.4 + j * 1.75), f(9.6 + i * 1.6, 16.63, 8.4 + j * 1.75), frost);

@@ -8,8 +8,8 @@ shoreline, metres before the sand ends. How the bottom falls away is in cities/<
 import gzip, json, struct
 import numpy as np
 from scipy import ndimage as ndi
-from common import CITY, OUT, ROOT
-import camber, container, seams
+from common import CITY, OUT, ROOT, drawn
+import above_sea, camber, container, seams
 
 CELL, SEAWARD, INLAND, EDGE = 4, 64, 16, 8                      # m: a cell of the map; how far it tells the distance to the water's edge, out and in; and to the lawn
 LEAST, LONG = 700, 45                                           # m2 of dry sand and m of water's edge that make a beach
@@ -25,12 +25,8 @@ def read(path):
 
 def ground():
     """The land as the game draws it, one height per metre (Terrain.ground in src/city/terrain.js), a kerb higher."""
-    m, d = read(OUT / "terrain.bin"); w, h, n = m["w"], m["h"], m["w"] * m["h"]; e = d["ground"][:n].astype(np.int64) | d["ground"][n:2 * n].astype(np.int64) << 8; e = (e >> 1) ^ -(e & 1)
-    q = np.cumsum(np.cumsum(e.reshape(h, w), axis=0), axis=1) & 65535; z = (q / 100 - 20).astype(np.float32); f = z; out = np.empty((NY, NX), np.float32)
-    def line(k, m):
-        f = np.clip((np.arange(k) + .5) / m, 1, k // m - .001); i = f.astype(int); u = (f - i).astype(np.float32); return i, (1 - u) ** 2 / 2, 1 - (1 - u) ** 2 / 2 - u * u / 2, u * u / 2
-    j, a, b, c = line(NY, m["cell"]); rows = f[j - 1] * a[:, None] + f[j] * b[:, None] + f[np.minimum(j + 1, h - 1)] * c[:, None]; i, a, b, c = line(NX, m["cell"])
-    out[:] = rows[:, i - 1] * a + rows[:, i] * b + rows[:, np.minimum(i + 1, w - 1)] * c
+    m, d = read(OUT / "terrain.bin"); q = above_sea.unpack(d, m["w"], m["h"])
+    out = drawn(heights=(q / 100 - 20).astype(np.float32), cell=m["cell"])
     bits = d["water"].reshape(m["rh"], -1)              # the heights run on a little past the shore; this says where the water begins
     out[np.unpackbits(bits, axis=1)[:NY, :NX] > 0] = SEA - 1.35; return out + .15
 
@@ -64,6 +60,11 @@ def wall(edge, out):
     return [np.column_stack([ndi.gaussian_filter1d(v[r, a], 2.5, mode="nearest") for a in (0, 1)]) for r in runs if len(r) > 4]
 
 
+def known(line):
+    """The same for a wall whose place is known: every corner, and between two of them a point at least every 2 m, as rows of y, x."""
+    p = np.array(line, float)[:, ::-1]; return np.vstack([a + (b - a) * np.arange(n)[:, None] / n for a, b in zip(p[:-1], p[1:]) for n in [max(1, int(np.ceil(np.hypot(*(b - a)) / 2)))]] + [p[-1:]])
+
+
 def main():
     low = camber.lay(OUT, MAN, read, ground(), seams.pack); seams.close_all(OUT, MAN, read, low, seams.pack); mat, fore = surfaces(); own = (fore > 0) & (fore & 2048 == 0); z = np.where(own, (fore & 1023) / 100 - 1, low); sand = (mat == SAND_MAT) | own & (fore & 1024 > 0)
     wet = (z < SEA) & (fore & 2048 == 0) & ((mat == 255) | own | (mat == SAND_MAT)); sea = np.zeros_like(wet); lab, _ = ndi.label(wet); size = np.bincount(lab.ravel()); size[0] = 0; sea = (size > 20000)[lab]      # the sea, not a pit in the ground
@@ -82,7 +83,7 @@ def main():
     walls = []; path = np.isin(mat, (3, 6, 7)) & ~own
     for s in SPEC.get("walls", []):                       # sand reaches up to the wall there, whatever the map says about the last metres
         r, x, y = s["reach"], s["at"][0] - X0, s["at"][1] - Y0; jj, ii = np.ogrid[:z.shape[0], :z.shape[1]]; here = np.hypot(ii - x, jj - y) < r; sandy = mat == SAND_MAT; d, at = ndi.distance_transform_edt(~(path & here), return_indices=True)
-        strip = green & here & (ndi.distance_transform_edt(~sandy) < 8) & (d < 12) & (far > far[tuple(at)]); green &= ~strip; walls += wall(path & here & ndi.binary_dilation(strip | sandy), far)
+        strip = green & here & (ndi.distance_transform_edt(~sandy) < 8) & (d < 12) & (far > far[tuple(at)]); green &= ~strip; walls += [known(l) - (Y0, X0) for l in s["lines"]] if "lines" in s else wall(path & here & ndi.binary_dilation(strip | sandy), far)
     # only beside a beach: a strip of grass along a street is no larger, and it stays grass
     crumb = np.isin(mat, GREEN) & ~own & ~green & (ndi.distance_transform_edt(~beach) < CRUMBS)
     keep = beach | ((mat == SAND_MAT) | crumb) & (z < SEA + 8); lawn = np.where(keep, ndi.distance_transform_edt(~green), -ndi.distance_transform_edt(~keep)).astype(np.float32)
@@ -96,7 +97,7 @@ def main():
     # points along the water's edge, every 6 m or so, for the sound of the waves
     p = np.argwhere(shore & (much > .3)); keep_ = {}; [keep_.setdefault((y // 6, x // 6), (x + X0, y + Y0, round(float(much[y, x]) * 100))) for y, x in p]; line = np.array(list(keep_.values()), np.int16).reshape(-1, 3)
     stone = np.array([q for w_ in walls for q in [*((w_[:, ::-1] + (X0, Y0)) * 5).round().tolist(), (-32768, 0)]], np.int16).reshape(-1, 2); print("walls", [len(w_) * 2 for w_ in walls], "m")
-    head, blob = {"meta": {"w": int(w), "h": int(h), "cell": CELL, "x": int(i0 + X0), "y": int(j0 + Y0), "seaward": SEAWARD, "inland": INLAND, "edge": EDGE, "deep": 5}, "arrays": {}}, bytearray()
+    head, blob = {"meta": {"w": int(w), "h": int(h), "cell": CELL, "x": int(i0 + X0), "y": int(j0 + Y0), "seaward": SEAWARD, "inland": INLAND, "edge": EDGE, "deep": 5, "walls": ["lines" if "lines" in s else "path" for s in SPEC.get("walls", [])]}, "arrays": {}}, bytearray()
     for k, v in dict(beach=R, far=np.diff(G.astype(np.int16), axis=1, prepend=0).astype(np.uint8), deep=np.diff(B.astype(np.int16), axis=1, prepend=0).astype(np.uint8), lawn=np.diff(A.astype(np.int16), axis=1, prepend=0).astype(np.uint8), line=line, wall=stone).items():
         v = np.ascontiguousarray(v); blob += b"\0" * (-len(blob) % 4); head["arrays"][k] = [v.dtype.name, len(blob), int(v.size)]; blob += v.tobytes()
     s = json.dumps(head, separators=(",", ":")).encode(); s += b" " * (-(len(s) + 4) % 4); f = OUT / "beaches.bin"; f.write_bytes(gzip.compress(struct.pack("<I", len(s)) + s + bytes(blob), 9, mtime=0)); print("beaches.bin", w, "x", h, f.stat().st_size // 1024, "KB,", len(line), "points")

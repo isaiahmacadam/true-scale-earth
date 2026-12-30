@@ -13,7 +13,7 @@ import { Shape, float } from './decks.js';
 const ALIVE = 260, SHADE = 80, TAU = Math.PI * 2, SAIL = 1, AIR = {};                        // m: up to here boats move, and cast shadows
 // from how far away, in metres, a boat is drawn with fewer parts, and without those that would be smaller than a pixel
 const SIMPLE = 110, PLAIN_FROM = 600, FAR = 1500;
-const PLAIN = [8, 9, 18].map((long, group) => BOATS.reduce((best, b, k) => (b[3] === group && (best < 0 || Math.abs(b[1] - long) < Math.abs(BOATS[best][1] - long)) ? k : best), -1));        // far off, one model of each group is enough
+export const PLAIN = [8, 9, 18].map((long, group) => BOATS.reduce((best, b, k) => (b[3] === group && (best < 0 || Math.abs(b[1] - long) < Math.abs(BOATS[best][1] - long)) ? k : best), -1));        // far off, one model of each group is enough
 const share = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
 
 // points stored as steps from one to the next, see packed() in pipeline/14_marinas.py: [x, y, x, y ...] in 1/50 m

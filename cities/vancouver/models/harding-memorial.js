@@ -11,7 +11,7 @@ import { Front, frame } from '../../../src/world/front.js';
 import { letters, textWidth } from '../../../src/world/oldfront.js';
 import { visited } from '../../../src/world/later.js';
 
-const granite = { c: '#9d9b95', r: .86, finish: FINISH.concrete }, footed = { c: '#8b8881', r: .92, finish: FINISH.ashlar }, joint = { c: '#85837d', r: .9 }, paved = { c: '#8f877b', r: .92, finish: FINISH.slabs }, water = { c: '#2c3a36', r: .08 }, dark = { c: '#41392c', r: .45, m: .5 }, bronze = { c: '#3a3d38', r: .45, m: .5 }, tint = aged('#33332d', '#6d9486', '#141512', 1), hedge = { c: '#26381a', r: .95 };
+const granite = { c: '#9d9b95', r: .86, finish: FINISH.concrete }, footed = { c: '#8b8881', r: .92, finish: FINISH.ashlar }, joint = { c: '#85837d', r: .9 }, paved = { c: '#8f877b', r: .92, finish: FINISH.slabs }, water = { water: true, c: '#2c3a36', r: .08 }, dark = { c: '#41392c', r: .45, m: .5 }, bronze = { c: '#3a3d38', r: .45, m: .5 }, tint = aged('#33332d', '#6d9486', '#141512', 1), hedge = { c: '#26381a', r: .95 };
 const X = -888.1, Y = 1609.7, pt = place(X, Y, -1, 0), B = { both: true }, { sin, cos, abs } = Math;      // the front of the main block; it looks west over the lawn
 
 export const at = { x: X - 1.5, y: Y, radius: 10 };

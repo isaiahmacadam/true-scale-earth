@@ -59,8 +59,15 @@ export class Way {
   trace(P, w, s, dir, long, used) {
     const out = []; for (let left = long; left > 0;) {
       const L = w.line.L; for (; dir > 0 ? s <= L : s >= 0; s += dir) { w.line.at(s, 0, Q); const c = cos(Q.a), n = sin(Q.a), edge = (e) => { const d = e < 0 ? -1 : 1; let m = 0; while (m < abs(e) && P.city.step(Q.x + n * d * (m + .3), Q.y - c * d * (m + .3)) !== 0) m += .3; return min(m, abs(e)); }, a = edge(P.within(w, s, -9)), b = edge(P.within(w, s, 9)), road = w.roads.find((r) => s > r[0] - .5 && s < r[1] + .5), m = (road || (this.town && a + b < .7)) && min(1.3, -P.within(w, s, -2), P.within(w, s, 2)); if (m !== false && m !== undefined) out.push({ x: Q.x, y: Q.y, z: P.height(w, s), l: m, r: m, road, w }); else out.push({ x: Q.x, y: Q.y, z: P.height(w, s), l: dir > 0 ? a : b, r: dir > 0 ? b : a }); if (--left < 0) return out; }
-      w.line.at(dir > 0 ? L : 0, 0, Q); const h = Q.a + (dir < 0 ? PI : 0), node = dir > 0 ? w.b : w.a, street = w.place && w.place !== 'seawall'; let best = null, least = 1.9;
-      for (const v of P.net.wout[node]) { if (used.has(v) || !this.good(v)) continue; const d = v.a === node ? 1 : -1; v.line.at(d > 0 ? 0 : v.line.L, 0, Q); const t = abs(wrap(Q.a + (d < 0 ? PI : 0) - h)) + (v.place && v.place !== 'seawall' && !street ? .7 : v.place === 'seawall' ? -.25 : 0); if (t < least) { least = t; best = [v, d]; } }
+      w.line.at(dir > 0 ? L : 0, 0, Q); const h = Q.a + (dir < 0 ? PI : 0), node = dir > 0 ? w.b : w.a, street = w.place && w.place !== 'seawall'; let best = null, least = Infinity;
+      for (const v of P.net.wout[node]) { if (used.has(v) || !this.good(v)) continue; const d = v.a === node ? 1 : -1; v.line.at(d > 0 ? 0 : v.line.L, 0, Q); const t = abs(wrap(Q.a + (d < 0 ? PI : 0) - h)) + (v.place && v.place !== 'seawall' && !street ? .7 : v.place === 'seawall' ? -.25 : 0); if (t >= 1.9) continue;
+        // Prefer a through route over a short dead end, even if the
+        // dead end points a little straighter ahead at this fork.
+        const end = d > 0 ? v.b : v.a;
+        const dead = this.town && v.line.L < left && !P.net.wout[end].some(q => q !== v && !used.has(q) && this.good(q));
+        const score = t + (dead ? PI : 0);
+        if (score < least) { least = score; best = [v, d]; }
+      }
       if (!best) return out; const over = dir > 0 ? s - L : -s; [w, dir] = best; used.add(w); s = dir > 0 ? over : w.line.L - over;
     } return out;
   }
@@ -112,15 +119,19 @@ class Run {
   climbs(p) { const { way } = this, a = clamp(p.run, 0, way.L - 13), z = way.at(a, 0, Q).z; return way.at(a + 12, 0, Q).z - z > .5; }
   step(dt, me) {
     const { way, cast, all } = this, P = all.people, T = P.terrain, head = cast[0], tail = cast.at(-1), mate = cast.at(-2); this.time += dt; if (this.over) return; this.bike = this.behind(me) ? 1.5 : max(0, (this.bike || 0) - dt); const left = cast.find((p) => p.held && p.held.to < head.run)?.held, next = left && way.gates.find((o) => o.from > left.to), beyond = left && min(left.to + 9, next ? this.stop(next) : 1e9);          // a road that some of them still have to cross
+    // Decide who is ahead before anyone moves. Two abreast can otherwise
+    // both brake for each other, shoulder to shoulder across the whole road.
+    for (const p of cast) p.beforeRun = p.run;
     for (const p of cast) {
       let want; if (p === head) want = this.pace; else if (p === tail) { const lag = head.run - p.run - (mate.gap - 9); p.puff -= dt; if (p.puff < 0) { p.walks = !p.walks && lag < 34; p.puff = p.walks ? 4 + P.rnd() * 3 : 9 + P.rnd() * 7; } want = p.walks ? 1.45 : lag > 26 ? 3.15 : lag < 9 ? 2.3 : 2.85; }
       else if (p === mate) want = tail.v + clamp((tail.run + .5 - p.run) * .8, -.8, .8); else want = this.pace + clamp((head.run - p.gap - .5 * sin(this.time * .13 + p.swing) - p.run) * .35, -.6, .7);
       p.slot = undefined; let room = this.kerb(p); const g = way.gates.find((o) => p.run > o.from - 1.5 && p.run < o.to + 1.5), on = g && p.run > g.from && p.run < g.to + 1; if (g && (on || p.held)) P.crossing.push({ x: p.x, y: p.y, vx: cos(p.a) * p.v, vy: sin(p.a) * p.v, r: .35 });
-      let near = 9, side = 0; if (way.town || this.bike || p.file) for (const q of cast) if (q !== p && abs(q.run - p.run) < .7 && hypot(q.x - p.x, q.y - p.y) < .6) { const e = p.lane - q.lane; side = abs(e) > .02 ? sign(e) : p.n < q.n ? -1 : 1; if (q.run > p.run || (q.run === p.run && q.n < p.n)) near = min(near, q.v * .75); }          // nobody runs in somebody else: one drops back, both move apart
+      let near = 9, side = 0; if (way.town || this.bike || p.file) for (const q of cast) if (q !== p && abs(q.beforeRun - p.run) < .7 && hypot(q.x - p.x, q.y - p.y) < .6) { const e = p.lane - q.lane; side = abs(e) > .02 ? sign(e) : p.n < q.n ? -1 : 1; if (q.beforeRun > p.run || (q.beforeRun === p.run && q.n < p.n)) near = min(near, q.v * .75); }          // nobody runs in somebody else: one drops back, both move apart
       p.apart = side ? clamp((p.apart || 0) + side * dt * 1.6, -.6, .6) : (p.apart || 0) * (1 - min(1, dt * .5));
       if (on) want = max(want, 2.5); else if (left && p.run > left.to) room = min(room, this.place(p, (q) => q.run > left.to, beyond)); if (p.flee > 0) { p.flee -= dt; want = 4.2; } if (room < 9) want = min(want, room < .12 ? 0 : sqrt(3 * room)); want = min(want, max(on ? 1 : .5, near), p.stop ?? 9);
       p.v += clamp(want - p.v, -(room < 9 || p.stop !== undefined ? 3 : 1.6) * dt, (p.flee > 0 ? 3.5 : 1.4) * dt); p.run += p.v * dt;
-      if ((p.n + P.frame) % 3 === 0) this.dodge(p, me); const s = clamp(p.run, 0, way.L - .01); p.lane += clamp((p.slot !== undefined && room < 4 ? p.slot : (way.town && p.l + p.r > .6 ? -min(.75, p.l) + (min(.75, p.l) + min(.9, p.r)) * (p.home + .75) / 1.65 : p.home) + (p.off || 0) + p.apart) - p.lane, -.95 * dt, .95 * dt); way.at(s, p.lane, Q); { const X = Q.x - p.x, Y = Q.y - p.y, d = hypot(X, Y), k = d > 0 ? min(1, (p.v * 1.5 + .4) * dt / d) : 0; p.x += X * k; p.y += Y * k; clear(p, me, .95); if (p.file) P.around.keep(p, dt, 6); p.l = Q.l; p.r = Q.r; } way.at(min(way.L - .01, s + 1.4), p.lane, Q); turnTo(p, atan2(Q.y - p.y, Q.x - p.x), dt, 3.4);
+      if ((p.n + P.frame) % 3 === 0) this.dodge(p, me); const s = clamp(p.run, 0, way.L - .01), go = p.slot === undefined && g ? clamp(p.v, 0, 1) : 1;          // whoever sets off at a green light runs forward first, not sideways over the curb
+      p.lane += clamp((p.slot !== undefined && room < 4 ? p.slot : (way.town && p.l + p.r > .6 ? -min(.75, p.l) + (min(.75, p.l) + min(.9, p.r)) * (p.home + .75) / 1.65 : p.home) + (p.off || 0) + p.apart) - p.lane, -.95 * dt * go, .95 * dt * go); way.at(s, p.lane, Q); { const X = Q.x - p.x, Y = Q.y - p.y, d = hypot(X, Y), k = d > 0 ? min(1, (p.v * 1.5 + .4) * dt / d) : 0; p.x += X * k; p.y += Y * k; clear(p, me, .95); if (p.file) P.around.keep(p, dt, 6); p.l = Q.l; p.r = Q.r; } way.at(min(way.L - .01, s + 1.4), p.lane, Q); turnTo(p, atan2(Q.y - p.y, Q.x - p.x), dt, 3.4);
       P.tread(p, dt, Q.z); all.idle(p, this.moving(p)); if (p.run < 0) p.grow = 0;
     }
     // at the end of the way they run on, out of sight; close to you they turn round and come back

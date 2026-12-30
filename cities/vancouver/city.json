@@ -32,6 +32,7 @@
   "seasons": { "Blossom": 95, "Summer": 196, "Autumn": 299, "Winter": 15 },
   "overture_release": "2026-12-16.0",
   "lidar_base": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/BC/Lower_Mainland_2016/",
+  "lidar_year": 2016,
   "lidar_tiles": "lidar_tiles.txt",
   "heights": "CGVD2013, by the specification of the scan, https://open.canada.ca/data/en/dataset/7069387e-9986-4297-9f55-0288e9676947. The scan file itself names no system",
   "drives": "right",

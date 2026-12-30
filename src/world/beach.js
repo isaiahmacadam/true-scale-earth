@@ -2,7 +2,7 @@
 // The map of the beaches, and what lies and grows on them near the eye: tufts of grass along the lawn, heaps of weed where the last
 // high water ended, and small driftwood. Where each piece lies follows from its place alone, so it is there again when you come back.
 // Source: own design, after photos of English Bay and Kitsilano Beach. How much there is of it is a guess.
-// 3D made with: Claude Opus 5.6
+// 3D made with: Claude Opus 5.6, GPT Astra 6.3
 import * as THREE from 'three';
 import { foot } from '../city/foot.js';
 import { U, patch } from '../core/shared.js';
@@ -69,12 +69,26 @@ export class Beach {
   }
   // grass takes root in lawn and sand, not in paving; while the exact ground is not there yet, nobody can tell
   soil(x, y) { const m = foot(this.city.tiles, this.city.man, x, y); return m === undefined || ROOTS.has(m); }
-  // The stones of the low walls: x, y, direction, length, height. `gaps`: every so many metres an opening
-  walls(at, { top = .55, gaps = 1e9 }) {
-    const out = [], hard = []; let run = 0; for (let i = 0; i + 3 < at.length; i += 2) {
-      if (at[i] === -32768) { run = 0; continue; } if (at[i + 2] === -32768) continue; const [x0, y0, x1, y1] = [at[i] / 5, at[i + 1] / 5, at[i + 2] / 5, at[i + 3] / 5], l = Math.hypot(x1 - x0, y1 - y0); run += l; if (run % gaps < 3) continue;
-      const x = (x0 + x1) / 2, y = (y0 + y1) / 2, z = this.t.ground(x, y) + .1; out.push([x, y, Math.atan2(y1 - y0, x1 - x0) + Math.PI / 2, l / 2 + .02, top]); hard.push(x0, y0, x1, y1, z + top, z - 1);
+  // The stones of the low walls: x, y, direction, length, height, and where they stand. The sand in front lies lower than the path behind, so a stone reaches from there to `top` above the path. `gaps`: every so many metres an opening
+  walls(at, { top = .55, gaps = 0 }) {
+    const out = [], hard = []; let run = 0, first = 0;
+    // The rider's wall records the height at each centre. Interpolate between centres at the joint,
+    // which need not be halfway. Pool.put adds the rise along the model's z axis, from -1 to 1.
+    const finish = () => {
+      let a = hard[first * 6 + 4];
+      for (let i = first; i < out.length; i++) {
+        const stone = out[i], half = stone[3], h = hard[i * 6 + 4];
+        const b = i + 1 < out.length ? h + (hard[i * 6 + 10] - h) * half / (half + out[i + 1][3]) : h;
+        stone[4] = (a + b) / 2 - stone[5]; stone[6] = (b - a) / 2; a = b;
+      }
+      first = out.length;
+    };
+    for (let i = 0; i + 3 < at.length; i += 2) {
+      if (at[i] === -32768) { finish(); run = 0; continue; } if (at[i + 2] === -32768) continue; const [x0, y0, x1, y1] = [at[i] / 5, at[i + 1] / 5, at[i + 2] / 5, at[i + 3] / 5], l = Math.hypot(x1 - x0, y1 - y0); run += l; if (!l) continue;
+      if (gaps && run % gaps < 3) { finish(); continue; }
+      const x = (x0 + x1) / 2, y = (y0 + y1) / 2, near = [-1.5, 0, 1.5].map((o) => this.t.ground(x - (y1 - y0) / l * o, y + (x1 - x0) / l * o)), low = Math.min(...near) + .1, high = Math.max(...near) + .1 + top; out.push([x, y, Math.atan2(y1 - y0, x1 - x0) + Math.PI / 2, l / 2, high - low, low]); hard.push(x0, y0, x1, y1, high, low - 1);
     }
+    finish();
     if (hard.length) this.city.addWalls(new Float32Array(hard), 'beach', 2); return out;
   }
   // the direction to the water, counter-clockwise from east
@@ -87,7 +101,7 @@ export class Beach {
       const d = Math.hypot(u - x, v - y); if (d > 420) continue; const a = this.sea(u, v), c = Math.cos(a), s = Math.sin(a), put = (p, out, side, turn, tilt = 0) => { const m = u + c * out - s * side, n = v + s * out + c * side; p.put(m, n, this.t.surface(m, n, 1e3) - .03, a + turn, 1, 1, 1, undefined, tilt, d < 90); };
       put(chairs, 0, 0, 0); put(boats, 3.5, 5, .15, -.06); put(flags, 3, -24, 1.4); put(flags, 3, 26, 1.7);
     }
-    if (this.stones) { this.stones.begin(); for (const [u, v, a, l, high] of this.line) { const d = Math.hypot(u - x, v - y); if (d < 320 * Math.min(1, this.reach)) this.stones.put(u, v, this.t.ground(u, v) + .1, a, 1, high, l, undefined, 0, d < 70); } this.stones.end(); }
+    if (this.stones) { this.stones.begin(); for (const [u, v, a, l, high, z, rise] of this.line) { const d = Math.hypot(u - x, v - y); if (d < 320 * Math.min(1, this.reach)) this.stones.put(u, v, z, a, 1, high, l, undefined, 0, d < 70, rise); } this.stones.end(); }
     for (const p of this.things) p.end();
   }
   update(x, y, up = 0, day = 1) {

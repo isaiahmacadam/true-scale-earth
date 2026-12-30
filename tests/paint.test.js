@@ -70,7 +70,7 @@ test('the ground shader colours the road itself, with no depth of its own', () =
 test('the full 100 mm of the Homer line across the seam, including the two corners once a kerb higher', () => {
   const a = drawing('6_2'), b = drawing('6_3'), south = joined(a.data, [b.edges[1]]), north = joined(b.data, [a.edges[7]]);
   for (let j = -400; j <= 400; j++) {
-    const u = j < 0 ? 16.2 : 62.54, v = j < 0 ? 16.9 : 65.24, len = Math.hypot(u, v);
+    const u = j < 0 ? 16.48 : 62.54, v = j < 0 ? 17.18 : 65.24, len = Math.hypot(u, v);
     for (const r of [-.051, -.049, 0, .049, .051]) {
       const x = 177.82 + (u * j / 100 - v * r) / len, y = (v * j / 100 + u * r) / len;
       assert.equal(y < 0 ? at(south, x, y + 400, 0) : at(north, x, y, 0), +(Math.abs(r) < .05), [j, r].join());
@@ -80,12 +80,12 @@ test('the full 100 mm of the Homer line across the seam, including the two corne
 
 test('the white edge above Stanley Park Drive stays on the deck, all 110 mm of it, never on the street below', () => {
   const { data } = drawing('3_11');
-  const x = 330.62, y = 196.27;
+  const x = (342.76 + 325.54) / 2, y = (176.76 + 203.76) / 2, len = Math.hypot(17.22, 27), dx = -17.22 / len, dy = 27 / len;
   for (let j = -35; j <= 35; j++) {
-    const u = x - .609 * j / 10, v = y + .793 * j / 10;
+    const u = x + dx * j / 10, v = y + dy * j / 10;
     assert.ok(terrain.deck(u - 1400, v + 2300) > 5.5);
     for (const r of [-.06, -.05, 0, .05, .06]) {
-      const a = u + .793 * r, b = v + .609 * r;
+      const a = u + dy * r, b = v - dx * r;
       assert.equal(at(data, a, b, 17), +(Math.abs(r) < .055));
       assert.equal(at(data, a, b, 0), 0);
     }
@@ -126,7 +126,7 @@ test('City puts neighbouring strokes into both ground copies and takes them out 
     resolve: (s, c, next) => s.endsWith('?worker') ? { url: 'data:text/javascript,export default class {}', shortCircuit: true } : next(s, c),
   });
   const { City } = await import('../src/world/city.js'); hooks.deregister();
-  const city = Object.assign(Object.create(City.prototype), { tiles: new Map(), man: { tile: 400 }, eye: [200, 200, 0] });
+  const city = Object.assign(Object.create(City.prototype), { tiles: new Map(), man: { tile: 400 }, groundRange: 650, eye: [200, 200, 0] });
   function tile(i, drawing) {
     const near = new Pieces(new THREE.BufferGeometry(), groundMaterial(), new Float32Array(4), []);
     const light = { markings(data) { this.data = data; } };

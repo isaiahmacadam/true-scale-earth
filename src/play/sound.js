@@ -4,15 +4,18 @@
 import CookWorker from '../sound/cook.worker.js?worker';
 import { Mixer, side } from '../sound/mixer.js';
 import { cook } from '../sound/kitchen.js';
-import { Musician, Quietly } from '../sound/music.js';
+import { tries } from '../core/patient.js';
 import { Unlock, apple } from '../sound/unlock.js';
 
 const KINDS = { 4: 'bus', 7: 'bus' }, HEAR = 6;   // kinds of vehicle that don't sound like a car; how many of them you hear one by one
 export class Sound extends Mixer {
-  music = new Quietly(this);                               // music.on switches it off
+  music = { on: true, wait: 0, level: 0, playing: false, step() {} };      // music.on switches it off. The real one takes its place in band(): whatever anybody reads from it has to be here too
+  // Music comes after about two minutes at the earliest, so what plays it isn't part of the start: it follows quietly once the city stands, or with the first sound.
+  // What doesn't come is asked for three times more, and then again whenever somebody switches sound or music on
+  band(get = () => import('../sound/music.js'), waits = [2000, 8000, 30000]) { return this.called ||= tries(get, waits).then(({ Musician, Quietly }) => { const { on, wait } = this.music; this.Musician = Musician; this.music = Object.assign(new Quietly(this), { on, wait }); }).catch(() => { this.called = null; }); }
   // Best called from inside a tap: without one a phone keeps the sound waiting.
   start() {
-    if (!this.c) { if (navigator.audioSession) try { navigator.audioSession.type = 'playback'; } catch { /* an older browser */ } const C = globalThis.AudioContext || globalThis.webkitAudioContext; if (!C) return; this.cook(); const c = new C(); c.onstatechange = () => { if (c !== this.c) return; const runs = c.state === 'running' && this.on; if (runs) this.media?.play(); else this.media?.rest(); }; this.open(c); this.parts(); }
+    this.band(); if (!this.c) { if (navigator.audioSession) try { navigator.audioSession.type = 'playback'; } catch { /* an older browser */ } const C = globalThis.AudioContext || globalThis.webkitAudioContext; if (!C) return; this.cook(); const c = new C(); c.onstatechange = () => { if (c !== this.c) return; const runs = c.state === 'running' && this.on; if (runs) this.media?.play(); else this.media?.rest(); }; this.open(c); this.parts(); }
     if (apple() && this.on) (this.media ||= new Unlock()).play(); if (this.c.state !== 'running') this.c.resume()?.catch?.(() => {});
   }
   // the worker makes the sounds; where it can't start, the game makes them itself
@@ -35,7 +38,7 @@ export class Sound extends Mixer {
     if (!this.c) return this.start(); const now = performance.now(), stuck = this.c.state === 'running' && now - (this.looked || 0) < 400 && now - (this.ticked || 0) > 2500; if (this.c.state === 'running' && !stuck) { this.deaf = 0; if (this.media && this.on) this.media.play(); return; }
     if (now - (this.tried || 0) > 700) this.deaf = (this.deaf || 0) + 1; this.tried = now; if (this.deaf > 3 || stuck) { this.deaf = 0; this.c.close?.().catch?.(() => {}); this.c = null; this.ticked = now; this.landed = 0; } this.start();
   }
-  set(on) { this.on = on; if (!on) this.media?.rest(); if (this.c) this.level(); }
+  set(on) { this.on = on; if (on) this.band(); else this.media?.rest(); if (this.c) this.level(); }
 
   // me: { x, y, z, v, a, walk, auto, fly, air, drive, dist, kind }; ear: where the camera is and looks; w: hour, day, weather, see Around
   update(dt, me, ear, w) {
@@ -53,7 +56,7 @@ export class Sound extends Mixer {
     const live = this.cars ||= new Map(); for (const [id, v] of live) if (!near.some((n) => n[1].id === id)) { v.stop(); live.delete(id); }
     for (const [, c] of near) { let v = live.get(c.id); if (!v) live.set(c.id, v = this.voice(KINDS[c.kind] || 'car', { x: c.x, y: c.y, z: c.z, gain: 0 })); const s = Math.min(1, c.v / 14); if (KINDS[c.kind] && c.v < .4 && v.was >= .4 && time > (v.aired || 0)) { v.aired = time + 6; this.play('air-brake', { x: c.x, y: c.y, z: c.z + .5, gain: .7 }); } v.was = c.v; v.set(c.x, c.y, c.z + .5, { gain: s < .08 ? 0 : s * .5, rate: (.72 + s * .45) * (v.pitch ||= .94 + Math.random() * .12) }); }
   }
-  musician(at) { const m = new Musician(this, at); this.players.push(m); return m; }
+  musician(at) { if (!this.Musician) return null; const m = new this.Musician(this, at); this.players.push(m); return m; }
   // A wave that somebody draws breaks at x, y: { x, y, size, up, back, dx, dy }, see Around.wave. The city's own waves then stop.
   wave(o) { if (!this.around || this.asleep()) return; this.around.drawn = this.around.now; this.around.wave(o); }
   // people nearby: a murmur without words, and now and then a dog. Their steps are not heard: only your own are.

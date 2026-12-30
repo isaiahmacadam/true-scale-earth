@@ -54,6 +54,7 @@ async function shoot(browser, dir, screen) {
   const server = await serve(dir), page = await browser.newPage({ viewport: SCREENS[screen].viewport }), out = {}, errors = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`http://localhost:${server.address().port}/?hold&sky=512&city=${CITY}`); await page.waitForFunction(() => globalThis.game, null, { timeout: 90000 }); await page.addStyleTag({ content: '#ui { display: none } #view { translate: none !important; transition: none !important }' }); let was = '';
   for (const kind of kinds) {
+    console.log(`${new Date().toISOString().slice(11, 19)} ${screen}: ${MODELS[kind].name}`);
     const m = MODELS[kind], shots = out[kind] = {}, list = [];
     if (m.spots) m.spots.forEach((cam, i) => list.push({ name: `spot ${i + 1}, day`, cam, hour: 15, spot: cam }, ...(screen === 'laptop' ? [{ name: `spot ${i + 1}, evening`, cam, hour: 21.4, spot: cam }] : [])));
     else { const at = _places[m.place || 'land'], shot = (name, d, hour, more) => list.push({ name, d, hour, spot: at, ...more }); shot('near, day', m.near, 15); if (screen === 'laptop') shot('near, evening', m.near, 21.4); shot('far, day', m.far, 15, { far: true }); if (m.moves && screen === 'laptop') for (const t of [.25, .5, .75]) shot(`moving, ${t * 100}%`, m.near, 15, { t }); }

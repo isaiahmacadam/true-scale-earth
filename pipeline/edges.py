@@ -46,10 +46,10 @@ def banks():
 
 
 def hard_ground(seg):
-    """Paved, as far as the map tells: everything that is not a beach, a park or a wood, and the walks inside those."""
+    """Paved ground and mapped ways. Beaches, parks and woods are unpaved except for the ways across them."""
     wild = burn([r["geometry"] for n in ("land", "land_use") for r in layer(n) if r["class"] in WILD and r["geometry"].geom_type in ("Polygon", "MultiPolygon")], 1.0)
     walks = burn([g.buffer(2.5) for r in seg if r["subtype"] == "road" and r["class"] in ON_FOOT for k, g in split(r) if k == "ground"], 1.0)
-    return ~(wild | banks()) | walks
+    return ~(wild | banks()) | walks, walks
 
 
 def refill(v, lost):
@@ -66,17 +66,20 @@ def steep(v):
     return np.hypot(*np.gradient(ndi.gaussian_filter(v, 1.)))
 
 
-def brink(v, sea, hard, inside, reach=16, drop=1.):
+def brink(v, sea, hard, inside, reach=16, drop=1., lower=None):
     """Paving beside the water where the scan already looks down the quay or onto the boulders at its foot. A lower walk is
     kept: it is flat, and at least 4 m wide. So is a trail on the shore below a bluff: no quay here stands more than 5 m above the sea.
     The foot of a natural slope is no lost paving either: only level ground within 5 m says how high a quay is."""
     wet = ndi.distance_transform_edt(~sea); land = np.where(sea | ~hard | (ndi.minimum_filter(steep(v), 3) > BANK), -99, v); disk = np.hypot(*np.mgrid[-5:6, -5:6]) <= 5
     strip = (wet <= 4) & (ndi.distance_transform_edt(~hard) <= 3)              # a few metres of grass between a walk and the water belong to the walk
     near = ~sea & (hard | strip) & (wet <= reach); high = ndi.grey_dilation(land, footprint=disk); gy, gx = np.gradient(ndi.gaussian_filter(v, .7))
-    level = ndi.binary_opening((np.hypot(gx, gy) < .12) & (v > CFG["sea_level"] + 1.6), iterations=2); lost = near & ~inside & (high - v > drop) & ~level
+    level = ndi.binary_opening((np.hypot(gx, gy) < .12) & (v > CFG["sea_level"] + 1.6), iterations=2)
+    if lower is not None: near &= ~lower      # a lower path confirmed by both scans, even beside a steep terrace
+    lost = near & ~inside & (high - v > drop) & ~level
     lost |= near & ~inside & (v < CFG["sea_level"] + 1.2) & (high > CFG["sea_level"] + 1.8)
     lost &= high < CFG["sea_level"] + 5
-    lost = ndi.binary_dilation(ndi.binary_opening(lost, iterations=1), iterations=2) & near; print("paving at the water's edge brought back to its level:", int(lost.sum()), "m2"); return refill(v, lost | sea), lost
+    lost = ndi.binary_dilation(ndi.binary_opening(lost, iterations=1), iterations=2) & near
+    print("paving at the water's edge brought back to its level:", int(lost.sum()), "m2"); return refill(v, lost | sea), lost
 
 
 TREES, BESIDE = 5., 9.          # m above a bridge: no truck is as high. m from the middle of a street to a walk along it
@@ -91,11 +94,20 @@ def passages(seg, dtm, dsm, room=2.2, reach=45, beyond=25.):
     ways = [g for r in seg if r["subtype"] == "road" and r["class"] in ON_FOOT and r["class"] != "steps" and r["subclass"] not in ("sidewalk", "crosswalk") for k, g in split(r) if k == "ground" and g.length > 4]
     lower = shapely.union_all([g for r in seg if r["subtype"] == "road" and r["class"] in HEADED for k, g in split(r) if k == "ground" and len(tree.query(g, "crosses"))]); shapely.prepare(lower)      # streets that go through below as well
     ways = [g for g in shapely.get_parts(shapely.line_merge(shapely.union_all(ways))) if g.geom_type == "LineString"] if ways else []; floors, led, along = [], [], []
+    # Trees or a bridge wider than its mapped road can hide both approaches from the laser.
+    # Only use an annotated floor at the crossing on the path whose original vertices still match.
+    known = [(shapely.LineString(r["passage"]["ends"]), r["passage"]["floor"]) for r in seg if "passage" in r]
     for g in ways:
         if g.length < 6 or not len(tree.query(g, "crosses")): continue
         s = np.arange(0, g.length, RES); c = shapely.get_coordinates(shapely.line_interpolate_point(g, s)); d = np.gradient(c, axis=0); d /= np.maximum(np.hypot(*d.T), 1e-6)[:, None]; n = np.column_stack([-d[:, 1], d[:, 0]]); top = low = None; spans_ = []
         for i in tree.query(g, "crosses"):
             for X in shapely.get_parts(g.intersection(over[i])):
+                note = next(((line, h) for line, h in known if line.distance(X) < .1), None)
+                if note:
+                    line, h = note
+                    a, b = sorted(round(g.project(shapely.Point(p)) / RES) for p in line.coords)
+                    spans_.append((a, b, h, h, False, False))
+                    continue
                 m = int(g.project(X.centroid) / RES); t = over[i].project(X.centroid); q = shapely.get_coordinates(shapely.line_interpolate_point(over[i], np.clip(np.arange(t - 2, t + 2.1, RES), 0, over[i].length))); z = float(np.percentile(at(dsm, *q.T), 35))
                 if top is None: top = at(dsm, *c.T); low = np.median([at(dtm, *(c + n * o).T) for o in (-1, -.5, 0, .5, 1)], axis=0)
                 ends, seen = [], []

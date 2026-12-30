@@ -7,7 +7,8 @@
 // https://viewpointvancouver.ca/2008/04/01/new-stuff-2-the-olympic-village-passerelle/ (2008), read December 2026. Guessed: how deep
 // the thick tubes go down at the ends, the line of light, how many posts and thin tubes there are, where each leg stands. The boardwalk
 // at its east end: canoe-bridge-landing.js.
-// 3D made with: Claude Opus 5.6
+// 3D made with: Claude Opus 5.6, GPT-6.3 Astra (support contact)
+import { pile } from '../../../src/city/columns.js';
 import { FINISH } from '../../../src/world/site.js';
 import { visited } from '../../../src/world/later.js';
 
@@ -36,7 +37,7 @@ export function build(s) {
     const bays = 12, d = L / bays; for (let i = 0; i < bays; i++) { const u0 = Math.max(.9, i * d), u1 = Math.min(L - .9, (i + 1) * d), m = (i + .5) * d; s.rod(P(u0, OUT * v, CHORD), P(m, EDGE * v, low(m)), .1, white, 8).rod(P(m, EDGE * v, low(m)), P(u1, OUT * v, CHORD), .1, white, 8); }
     for (let i = 1; i < RIBS - 1; i += 2) { const u = .45 + (L - .9) * i / (RIBS - 1); s.rod(P(u, OUT * v, CHORD + .1), P(u, (TOP + .3) * v, deck(u) + .96), .055, white, 7); }
     // legs: they meet the water close together and spread below the bridge
-    for (const [foot, head] of [[15, 13.3], [16.7, 16.3], [18.6, 21]]) { const top = low(head), a = P(foot, 1.3 * v, -3), b = P(head, EDGE * v, top), t = 4.2 / (top + 3), k = a.map((q, i) => q + (b[i] - q) * t); s.rod(a, k, .14, rust, 9).rod(k, b, .135, white, 9); }
+    for (const [foot, head] of [[15, 13.3], [16.7, 16.3], [18.6, 21]]) { const top = low(head), a = P(foot, 1.3 * v, -3), b = P(head, EDGE * v, top), t = 4.2 / (top + 3), k = a.map((q, i) => q + (b[i] - q) * t); s.rod(a, k, .14, rust, 9).rod(k, b, .135, white, 9); pile(s, a, k, .14, 9); pile(s, k, b, .135, 9); }
     for (let i = 0; i < RIBS; i++) {      // a plate that widens upward, with a bracket at its top that reaches out
       const u = .45 + (L - .9) * i / (RIBS - 1), z = deck(u), t = .02, plate = [[HALF + .02, -.12], [HALF + .17, -.12], [TOP + .15, .92], [TOP + .36, .99], [TOP + .36, 1.06], [TOP - .02, 1.06]], q = (k, o) => P(u + o, plate[k][0] * v, z + plate[k][1]);
       for (const o of [-t, t]) for (const [a, b, c, e] of [[0, 1, 2, 5], [5, 2, 3, 4]]) { const f = [q(a, o), q(b, o), q(c, o), q(e, o)]; s.panel(...((o > 0) === (v > 0) ? f : f.reverse()), rib); }

@@ -70,7 +70,7 @@ function homes(s, F) {
       for (let k = 0; k < n; k++) for (let u = 0; u < m;) { const e = Math.min(m, u + ((u + k) % 2 ? 1 : 2)); box(F, f, u * w, z0 + k * E, e * w, z0 + k * E + E, .5, steel, reveal, [i, u, k, z0], false); u = e; }
     });
     F.flat(poly.map((v) => [...v, z1]), slabEdge); const g = inset(poly, 1), out = [.949, -.315], far = g.map(([x, y]) => x * out[0] + y * out[1]), a = Math.min(...far), b = Math.max(...far), r = g.map((v, i) => [...v, z1 + .12 + high * (b - far[i]) / (b - a)]);      // the lawn tilts down towards the ramp
-    F.flat(r, lawn); g.forEach((v, i) => { const j = (i + 1) % g.length; F.quad([...v, z1], [...g[j], z1], r[j], r[i], steel); }); s.solid(poly, z1);
+    F.roof(r, lawn); g.forEach((v, i) => { const j = (i + 1) % g.length; F.quad([...v, z1], [...g[j], z1], r[j], r[i], steel); }); s.solid(poly, z1);
   }
 }
 
@@ -85,5 +85,5 @@ function prism(s, F, poly, tops) {
     F.quad(f(0, z(0) - .1, .55), f(f.l, z(f.l) - .1, .55), f(f.l, z(f.l) + .55, .55), f(0, z(0) + .55, .55), steel).quad(f(0, z(0) + .55, .55), f(f.l, z(f.l) + .55, .55), f(f.l, z(f.l) + .55, 0), f(0, z(0) + .55, 0), steel).quad(f(0, z(0) - .1, -.4), f(f.l, z(f.l) - .1, -.4), f(f.l, z(f.l) - .1, .55), f(0, z(0) - .1, .55), hollowSide);
   });
   poly.forEach((a, i) => { const f = frame(a, poly[(i + 1) % poly.length]); if (f.l > 15) porch(F, s, f, f.l * .45, { d: .5, wide: 5.6, roof: hollow }); });
-  F.flat(poly.map((p, i) => [...p, tops[i] + .4]), lawn); s.solid(poly, low);
+  F.roof(poly.map((p, i) => [...p, tops[i] + .4]), lawn); s.solid(poly, low);
 }

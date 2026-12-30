@@ -5,6 +5,7 @@ import { CAR_LENGTH, CAR_AXLES, CAR_SIZE, BUS, drivenKind } from '../world/cars.
 import { drivingShare } from './day.js';
 import { VEHICLES } from '../play/vehicles.js';
 import { CYCLE } from './network.js';
+export { Network } from './network.js';      // both come together, see start() in world/drive.js
 
 const ACC = 1.7, BRAKE = 2.4, GAP = 2.2, HEADWAY = 1.25, HARD = 7.5, PATIENCE = 25, OTHER = 40, JAM = 80;      // s: when others let you in, when you try another way, and when a car in a jam gives up, if nobody sees it
 const WHEELBASE = CAR_AXLES.map(([f, r]) => f - r), NOSE = CAR_AXLES.map(([f], i) => CAR_LENGTH[i] / 2 - f), HALF = CAR_SIZE.map((s) => s[2] / 2);   // front axle to rear axle, front axle to bumper, half the width

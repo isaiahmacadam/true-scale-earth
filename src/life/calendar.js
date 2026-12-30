@@ -27,6 +27,13 @@ export const firstDay = (picked, today, seasons, lat) => picked === 'today' ? to
 export const stillLight = (hour, was, is) => was.set && is.set && hour > was.rise && hour < was.set && hour > is.set - 1.6 ? is.set - Math.min(1.6, was.set - hour) : hour;
 export const daysIn = (year) => dayOfYear(year, 12, 31);
 
+// Seconds of play. Fast time is the original pace, an hour a minute. A day rolls over only when time passes by itself.
+export function advanceClock(state, seconds, year) {
+  if (!state.cycle) return;
+  state.hour += seconds / (state.fastTime ? 60 : 3600);
+  if (state.hour >= 24) { state.hour -= 24; state.day = state.day % daysIn(year) + 1; }
+}
+
 // direction in the sky from right ascension and declination: { up: height above the horizon, az: from north, clockwise }, radians
 function seen(ra, dec, t, lat, lon) {
   const d = (t - J2000) / DAY, H = (280.46061837 + 360.98564736629 * d + lon) * R - ra, la = lat * R;

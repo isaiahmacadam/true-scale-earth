@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw
 from shapely import LineString, Point, Polygon, STRtree
 from common import *
 from open_data import city_layer
-import houses
+import houses, shore
 from looks import silent_home
 
 RES, SEEK = .5, 14                                              # m of a cell, m from the edge of a lot to its street
@@ -286,7 +286,8 @@ class Gardens:
 
 
 def write(g, S=400, name="gardens.bin", source="property lines: parcels, City of Vancouver open data. Hedges, fences, walks, plants, poles and bins are guesses made by rules."):
-    """Grouped by the tiles of the map. Places in centimetres / 5 from the corner of the tile."""
+    """Grouped by the tiles of the map. Places in centimetres / 5 from the corner of the tile. No plant stands on a path: the rules see lawns, this sees the ground as it is drawn."""
+    grown = [t for t in g.things if t[2] != BIN]; on = shore.trodden([Point(t[:2]) for t in grown], pickle.load(open(CACHE / "ground.pkl", "rb"))["tiles"]); lost = {id(grown[k]) for k in on}; print("plants on a way, left out:", len(lost)); g.things = [t for t in g.things if id(t) not in lost]
     x0, y0 = CFG["grid"][0] - OX, CFG["grid"][1] - OY; key = lambda x, y: (math.floor(x / S - x0 / S), math.floor(y / S - y0 / S)); tiles = collections.defaultdict(lambda: ([], [], []))
     for l in g.lines: tiles[key(*l[:2])][0].append(l)
     for t in g.things: tiles[key(*t[:2])][1].append(t)

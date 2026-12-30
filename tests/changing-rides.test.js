@@ -7,7 +7,7 @@ const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), l
 function ride(now, to, touch = false) {
   const did = [], rider = { walk: now === 'walk', a: 1, spec: { move: true, stay: () => 'stay' } }, input = { touch, lever: null }, craft = () => garage.now === 'seaplane' || garage.now === 'helicopter';
   const garage = { now, land: 'bike', coming: () => to, use: () => { garage.now = to; rider.walk = to === 'walk'; return to; }, next: () => garage.use() }, head = { yaw: .9, yawTo: .9, pitchTo: 0, a: 0 };
-  const env = { swim: null, rooms: null, under: 0, garage, rider, head, input, planes: { sync: none }, chase: { reset: none }, pad: { using: false }, state: { foot: 'walk' }, FOOT: { walk: { label: 'Walk' } }, shown: true, launch: none, set: none, eyes: () => '', nose: (t) => t, chair: () => 'seat', by: (a) => a, cardOf: () => garage.now,
+  const env = { paused: false, forget: none, swim: null, rooms: null, under: 0, garage, rider, head, input, planes: { sync: none }, chase: { reset: none }, pad: { using: false }, state: { foot: 'walk' }, FOOT: { walk: { label: 'Walk' } }, shown: true, launch: none, set: none, eyes: () => '', nose: (t) => t, chair: () => 'seat', by: (a) => a, cardOf: () => garage.now,
     flying: () => !rider.walk && garage.now !== 'bike', craft, inHeli: () => garage.now === 'helicopter', inBoat: () => garage.now === 'motorboat', ui: { aboard: none, hint: (t) => did.push(t), ways: () => did.push('controls'), card: (c) => did.push(c), q: () => ({ classList: { add: none } }), note: none } };
   new Function(...Object.keys(env), `${lines} return go;`)(...Object.values(env))(to === now ? 'walk' : to); return { did, rider, input, garage };
 }

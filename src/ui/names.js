@@ -1,7 +1,8 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Names on the full map. Every name has one place in the city and one zoom from which it shows, both worked out before the first drawing.
 // So a name never jumps along its street and never comes and goes while you zoom or move the map: zooming in only adds names, zooming out only takes them away.
-export const NEAREST = 2.4, FURTHEST = .08;      // dots for one metre
+import { BIG, NEAREST, SPOT, font } from './map.js';
+
 const TALL = 15, APART = 160, FADE = 160;        // dots between two lines, dots between two signs of one street, milliseconds
 
 // up to which zoom |d * s + o| stays below r, and from which on
@@ -48,4 +49,17 @@ export function write(g, names, v, W, H, now) {
     if (font !== e.font) g.font = font = e.font; g.globalAlpha = e.a; g.strokeText(e.t, X, Y); g.fillStyle = e.col; g.fillText(e.t, X, Y);
   }
   g.globalAlpha = 1; return busy;
+}
+
+// every name on the full map, the important ones first. Worked out again only when something else is on the map, or when the typeface has arrived
+export function named(map, g) {
+  g.font = font(500, 12); const berths = map.berths || [], drawn = map.drawn, key = [g.measureText('West Broadway').width, ...drawn, ...berths.flatMap((b) => [b.name, Math.round(b.x), Math.round(b.y)])], old = map.planned; if (old && old.key.length === key.length && key.every((k, i) => k === old.key[i])) return old.names;
+  const list = [], wide = new Map(), mark = (x, y, w) => list.push({ x, y, w }), name = (t, x, y, f, col, more) => { let w = wide.get(f + t); if (!w) { g.font = f; wide.set(f + t, w = g.measureText(t).width / 2 + 5); } list.push({ t, x, y, w, font: f, col, ...more }); };
+  for (const r of drawn) for (const [kind, km, x, y] of r.spots) if (kind === 'km') mark(x, y, 10); else if (kind === 'stop') name(km, x, y, font(550, 13), '#e6f5dc', { dy: -14, min: .9 }); else if (SPOT[kind]) name(kind === 'start' ? 'Start' : 'Finish', x, y, font(700, 14), '#fff', { dy: -17 });
+  for (const f of map.man.finds) mark(f[1], f[2], 9); for (const b of berths) mark(b.x, b.y, 14);
+  for (const b of berths) if (b.name) name(b.dock ? `${b.name} boat` : b.name, b.x, b.y, font(650, 13), '#ffc3b1', { dy: 21, other: { dy: -21 }, min: b.dock ? 0 : .2 }); for (const [n, x, y] of map.man.neighbourhoods) name(n, x, y, font(650, 15), '#fff'); for (const f of map.man.finds) name(f[0], f[1], f[2], font(550, 13), '#ffe3a0', { dy: 17, min: .28 });
+  // in the middle of a piece of street, away from the corners
+  const signs = []; for (const s of map.streets.list) { if (!s.name || s.n < 2) continue; const m = Math.floor((s.n - 1) / 2) * 2, p = s.p; let long = 0; for (let i = 2; i < p.length; i += 2) long += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); signs.push({ t: s.name, x: (p[m] + p[m + 2]) / 2, y: (p[m + 1] + p[m + 3]) / 2, big: BIG.has(s.cls), long }); }
+  for (const { t, x, y } of spread(signs)) name(t, x, y, font(500, 12), '#dfe8e9', { street: true, min: .5 });
+  return (map.planned = { key, names: plan(list) }).names;
 }

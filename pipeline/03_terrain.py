@@ -7,7 +7,7 @@ from scipy.ndimage import binary_dilation, binary_erosion, label, gaussian_filte
 from shapely.geometry import box
 from common import *
 from raster import burn
-import beneath, common, roads, edges, shore
+import beneath, bluffs, common, roads, edges, shore
 from edges import push_pull
 
 
@@ -42,17 +42,43 @@ def drowned(g, sea):
     print("land under water in the scan:", int(keep.sum()), "places,", int(size[keep].sum()), "m2"); return binary_dilation(keep[parts], iterations=9) & ~sea
 
 
-def quays(v, dsm, inside, sea, reach=16):
+def supported(lab, top, flat, v, inside, sea, n):
+    """The deck must meet land or level paving at its own height. A flat patch underneath a tree
+    or beside a roof can pass the neighbourhood test below without supporting the raised surface."""
+    y, x = np.nonzero(lab); z = top[y, x]; meets = np.zeros(n + 1, bool)
+    # Look as far as the evenness test, only around the few raised cells. The deck cannot support itself.
+    for dy, dx in np.argwhere(np.hypot(*np.mgrid[-3:4, -3:4]) <= 3) - 3:
+        j, i = np.clip(y + dy, 0, lab.shape[0] - 1), np.clip(x + dx, 0, lab.shape[1] - 1)
+        beside = (lab[j, i] == 0) & ~inside[j, i] & ~sea[j, i] & (np.abs(top[j, i] - z) < .25)
+        on = beside & (flat[j, i] | (np.abs(v[j, i] - z) < .4))
+        meets[lab[y[on], x[on]]] = True
+    return meets
+
+
+def quays(v, dsm, inside, sea, walks, reach=16):
     """Quays and decks stand on piles at the height of the land behind them. The scan files them under "not ground", so the
     bare-ground model sags to the water there. Where the scanned surface continues the level of the land, take it. A quay is even:
     below a wooded bank, branches at the height of the bank's top once passed for one and made the seawall path rise by 7 m."""
     from scipy.ndimage import distance_transform_edt, median_filter as mf, binary_opening, uniform_filter
-    raw = dsm.reshape(H // 2, 2, W // 2, 2).min(axis=(1, 3)); top = mf(raw, 3); gy, gx = np.gradient(top); even = uniform_filter(((np.abs(raw - top) < .12) & (np.hypot(gx, gy) < .2)).astype(np.float32), 7); wet = distance_transform_edt(~sea); inland = (wet >= reach) & ~inside
-    far, (j, i) = distance_transform_edt(~inland, return_indices=True); level = gaussian_filter(v, 2)[j, i]; slope = uniform_filter((edges.steep(v) > edges.BANK).astype(np.float32), 9)[j, i] > .5; near = ~sea & (wet < reach) & (far < reach * 2) & ~edges.banks() & ~slope      # bushes on a natural bank are no quay, and no quay lies at the foot of a slope
+    raw = dsm.reshape(H // 2, 2, W // 2, 2).min(axis=(1, 3)); top = mf(raw, 3); gy, gx = np.gradient(top); flat = (np.abs(raw - top) < .12) & (np.hypot(gx, gy) < .2)
+    del raw, gy, gx
+    even = uniform_filter(flat.astype(np.float32), 7); wet = distance_transform_edt(~sea); inland = (wet >= reach) & ~inside
+    far, (j, i) = distance_transform_edt(~inland, return_indices=True); level = gaussian_filter(v, 2)[j, i]; grade = edges.steep(v); slope = uniform_filter((grade > edges.BANK).astype(np.float32), 9)[j, i] > .5; near = ~sea & (wet < reach) & (far < reach * 2) & ~edges.banks() & ~slope & ~binary_dilation(bluffs.cells(), iterations=8)      # bushes on a natural bank or a bluff are no quay, and no quay lies at the foot of a slope
+    del wet, far, j, i, slope
     hit = binary_opening(near & ~inside & (level < CFG["sea_level"] + 12.5) & (np.abs(top - level) < 1.5) & (top - v > .4)); lab, n = label(hit, np.ones((3, 3))); n_ = np.maximum(np.bincount(lab.ravel()), 1); firm = np.bincount(lab.ravel(), (even > .25).ravel()) / n_ >= .3; firm[0] = False
+    firm &= supported(lab, top, flat, v, inside, sea, n)
     print("treetops at the shore that are no quays:", int(n_[1:][~firm[1:]].sum()), "m2"); hit = firm[lab]; reachable = near & (distance_transform_edt(~hit) < 7); w = gaussian_filter(hit.astype(np.float32), 2.5); z = gaussian_filter(np.where(hit, top, 0).astype(np.float32), 2.5) / np.maximum(w, 1e-4)
+    # A terrace can meet land at its own height but have a lower walk in front.
+    # Keep the measured deck and any cell whose surface agrees with its height.
+    strip = walks & reachable & ~inside & ~hit & (w > .02) & (z - v > .4) & (v > CFG["sea_level"] + 1.6) & (grade < .2) & (np.abs(z - top) > .4)
+    # Stay clear of high terraces (STAGE in promenade.py). Require agreement over
+    # a patch of paving, then follow the same strip under up to 10 cells of canopy.
+    tall = binary_dilation(strip & (z - v > 1.7), iterations=10, structure=np.ones((3, 3)))
+    lower = binary_opening(strip & ~tall & flat & (np.abs(top - v) < .4))
+    lower = binary_dilation(lower, iterations=10, mask=strip, structure=np.ones((3, 3)))
+    reachable &= ~lower
     out = np.where(reachable & (w > .02) & (z > v), z, v); fixed = out > v + .2; print("quays lifted to their scanned height:", int(fixed.sum()), "m2")
-    return out.astype(np.float32)
+    return out.astype(np.float32), lower
 
 
 def trenches(v, dsm, inside, wide=5):
@@ -86,9 +112,10 @@ if __name__ == "__main__":
     v = gaussian_filter(beneath.land(v, inside, ok, way), 1.6)      # smoothed only after the land under the houses is level at their walls, or the slope there would sag into the street
     # everything that reads the scan from here on, streets above all, sees the filled land instead of the water
     fill, over = np.repeat(np.repeat(v, 2, 0), 2, 1), np.repeat(np.repeat(lost, 2, 0), 2, 1); dtm, dsm = np.where(over, fill, dtm).astype(np.float32), np.where(over, np.maximum(dsm, fill), dsm).astype(np.float32); g = np.where(lost, v, g)
-    hard = edges.hard_ground(seg)
+    hard, walks = edges.hard_ground(seg)
     v = terraces(v, dsm, burn(b, 1.0) > 0, seg).astype(np.float32)
-    v = quays(v, dsm, inside, sea); v, _ = edges.brink(v, sea, hard, inside)
+    v, lower = quays(v, dsm, inside, sea, walks); del walks
+    v, _ = edges.brink(v, sea, hard, inside, lower=lower); del lower
     v = beneath.land(v, inside, ~inside & ~sea, way)      # again, now that plazas and quays lie at their real height
     floors, led, along = edges.passages(seg, dtm, dsm); top, even = beneath.paved(dsm); over = even & (top - v > 1.5) & ~inside; del top, even; v, _ = edges.hollows(v, hard, seg, sea, led=led, house=inside, over=over); v = edges.floored(v, floors)
     shut = common.closed(seg, [p for f in [*floors, *along] for p in f])
@@ -104,7 +131,7 @@ if __name__ == "__main__":
     for _ in range(4):
         xy, z, chains, _r = roads.solve(seg, dtm, dsm, measured=True); flat = roads.flatten(v, xy, z, chains)
         if not learn(roads.conflicts(flat, xy, z, chains)): break
-    learn(roads.walkways(seg, v, dsm))
+    learn(roads.supported_walkways(seg, roads.walkways(seg, v, dsm)))
     chains += roads.touch(flat, xy, z, chains); pick = lambda f: np.concatenate([c["n"] for c in chains if f(c)] or [[]]).astype(int)
     np.savez(CACHE / "profile.npz", xy=xy, z=z, bridge=pick(lambda c: c["kind"] == "bridge"), flat=np.setdiff1d(pick(lambda c: c.get("flat")), pick(lambda c: c["kind"] == "bridge" and not c.get("flat"))))
     land = v; v = edges.floored(edges.let_by(roads.flatten(v, xy, z, chains), land, led), floors);      # and the floors once more: the street above lifted them too

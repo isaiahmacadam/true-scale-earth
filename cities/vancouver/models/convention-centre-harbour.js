@@ -5,7 +5,7 @@
 // Heights of the terraces and of the bands of glass: read from a photo of 2022 taken at Canada Place, between the promenade
 // and the roof (within about half a metre). Looks: photos of 2012 and 2022 from Wikimedia Commons, video stills of 2025.
 // Guesses: what stands inside the shops, the doors and vents under the promenade, the stones on the north side.
-// 3D made with: Claude Opus 5.6
+// 3D made with: Claude Opus 5.6, GPT-6.3 Astra
 import { FINISH } from '../../../src/world/site.js';
 import { shoreRocks } from '../../../src/world/shorerocks.js';
 import { black, bollards, edge, lampglow, post, steel, tube, white } from './convention-centre-finishes.js';
@@ -71,10 +71,14 @@ function shops(s) {
       const g = at(t, z, .06); s.box(g[0], g[1], z, 1.9, .1, .1, line, ang); s.box(g[0], g[1], z + 2.3, 1.9, .14, .12, line, ang); for (const f of [-.95, 0, .95]) s.box(g[0] + ux * f, g[1] + uy * f, z, .08, .14, 2.35, line, ang); for (const f of [-.12, .12]) s.rod([g[0] + ux * f - uy * .1, g[1] + uy * f + ux * .1, z + .8], [g[0] + ux * f - uy * .1, g[1] + uy * f + ux * .1, z + 1.5], .02, tube, 5);
       if (i > 5) for (const f of [-1.7, 1.7]) { const v = [g[0] + ux * f - uy * .5, g[1] + uy * f + ux * .5]; s.box(v[0], v[1], z, .55, .55, .6, black, ang); s.kit.ball(.42, { c: '#3f5f34', r: 1 }, v[0], z + .95, -v[1], 7); } }
   }
-  // the seawall's paving runs on under the edge of the building up to the shops
-  const land = [[478, 528.3, 9.42], [486, 525, 9.2], [484, 522.4, 9.6], [481.5, 519, 9.65], [476, 511.9, 9.6], [466, 498.7, 9.55], [455, 484.3, 10.4], [442, 467.2, 11.35], [428, 448.8, 12.5]], shop = [SHOPS[5], EAST(6, -2.7, 9.6), EAST(8, -2.7, 9.6), ...SHOPS.slice(7)];
-  const inner = [...shop.slice(0, 3), shop[2].map((v, k) => v + (shop[3][k] - v) * .3), ...shop.slice(3, 8)]; s.run(land.map((p, i) => [p, inner[i]]), { c: '#6b6866', r: .92, finish: FINISH.pavers }); s.ground([EAST(96, -2.7, 12.5), land[8], EAST(108, .2, 12.9), EAST(108, -2.7, 12.9)], { c: '#6b6866', r: .92, finish: FINISH.pavers });
   s.solid(SHOPS, A - .2, false);
+}
+
+// Lay both sides of the joint on one site before looking for exposed edges.
+// The apron shares the actual corners of the promenade, including their heights.
+export function apron(s, land) {
+  const shop = [SHOPS[5], EAST(6, -2.7, 9.6), EAST(8, -2.7, 9.6), ...SHOPS.slice(7)];
+  const inner = [...shop.slice(0, 3), shop[2].map((v, k) => v + (shop[3][k] - v) * .3), ...shop.slice(3, 8)]; s.run(land.map((p, i) => [p, inner[i]]), { c: '#6b6866', r: .92, finish: FINISH.pavers }); s.ground([EAST(96, -2.7, 12.5), land[8], EAST(108, .2, 12.9), EAST(108, -2.7, 12.9)], { c: '#6b6866', r: .92, finish: FINISH.pavers });
 }
 
 function terraces(s, under) {

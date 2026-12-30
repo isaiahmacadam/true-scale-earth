@@ -51,6 +51,22 @@ function bank(s) {
   shoreRocks(s, list);
 }
 
+// The east ramp returns beside higher ground. Face the ramp up to the paving, with a lip tucked beneath its cut edge.
+function returnFace(s, a, b) {
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(length), dx = (b[1] - a[1]) / length, dy = (a[0] - b[0]) / length;
+  const za = s.height(a), zb = s.height(b);
+  const section = (t) => {
+    const x = mix(a[0], b[0], t), y = mix(a[1], b[1], t), z = mix(za, zb, t), h = Math.max(z, s.height([x, y]));
+    return [[x, y, z - .02], [x, y, h], [x + dx * .15, y + dy * .15, h - .15]];
+  };
+  let p = section(0);
+  for (let i = 1; i <= n; i++) {
+    const q = section(i / n);
+    s.panel(q[0], p[0], p[1], q[1], wall).panel(p[1], p[2], q[2], q[1], wall);
+    p = q;
+  }
+}
+
 export function build(s) {
   bank(s);
   const foot = around(FOOT, 17.9, LOW + .06), top = around(34.05, 20, HIGH), edge = around(33.75, 20.3, HIGH), lawn = around(31.4, 23, HIGH + .02), end = around(31, 23.4, null), rows = (...l) => foot.map((_, i) => l.map((q) => q[i]));
@@ -63,6 +79,11 @@ export function build(s) {
     for (let k = 0; k < 2; k++) { const [a, b] = [cheek[k], cheek[k + 1]], [c, d] = [b, a].map(([x, y]) => [x, y, LOW - .2]); s.panel(d, c, b, a, step); }      // the plaza goes on, and a cheek closes the steps and its end, down into the land
     const cut = out.map((o, k) => { const w = low[k], m = k ? toward(o, w, k === 1 ? .8 : .55) : polar(RIM, ENDS[e]); return [[...o, RISE[k]], [...m, RISE[k]], [...w, k ? RISE[k] : LOW + .06]]; }), on = cut[2].map(([x, y], k) => { const [a, b] = [cut[1][k], cut[2][k]], q = toward(a, b, 1); return [x + (q[0] - a[0]) * .5, y + (q[1] - a[1]) * .5, null]; });
     s.run([...cut, on], [pale, pebble], { step: 4, under: .5 });
+    if (e) {
+      returnFace(s, cut[1][0], cut[2][0]);
+      returnFace(s, cut[2][0], on[0]);
+      returnFace(s, on[2], cut[2][2]);
+    }
     for (let k = 0; k < 2; k++) { const a = cut[k][0], b = cut[k + 1][0]; s.panel(...(e ? [[a[0], a[1], -2.4], [b[0], b[1], -2.4], b, a] : [[b[0], b[1], -2.4], [a[0], a[1], -2.4], a, b]), wall); }
     // the low wall, a hand higher than a seat, and the railing that climbs along the water
     const C1 = corner(e, 44.9, 66.6), back = [toward(low[0], polar(30, ENDS[e]), .36), C1, toward(low[2], corner(e, 30, 66), .36)];

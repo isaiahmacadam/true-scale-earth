@@ -2,6 +2,7 @@
 // The hand-made landmarks are put together one after the other, and this says in which order: first what stands around the player, because
 // the ride can't begin without it, and then whatever looks largest from there. So a great bridge far away comes before a kiosk three streets on.
 import { again } from '../core/patient.js';
+import { little, whole } from '../core/bits.js';
 export const NEAR = 700;                               // m from the edge of a landmark: these have to stand before anybody rides
 const SOON = 600;                                      // m, somebody who rides on may be there in half a minute
 // `at` is [east, north, radius]; a landmark without a place, such as the ferries, is everywhere
@@ -11,8 +12,8 @@ export const order = (names, places, x, y) => names.map((n) => [rank(places[n], 
 
 const SLICE = 20, AHEAD = 6;                           // ms of work before the page may breathe; how many programs are on their way at the same time
 const pause = (ms) => new Promise((go) => setTimeout(go, ms)), breathe = () => document.hidden ? null : pause(0);      // a page in the background gets a turn only once a second
-// names: all of them; code(n) fetches the program of one, raise(n, code) makes it and returns what puts it up; you() is where the player is, and whether
-// somebody rides already. Then every landmark gets a moment of its own, so that no picture has to wait for two.
+// names: all of them; code(n) fetches the program of one, raise(n, code) makes it and returns what puts it up, all at once or with pauses (see bits.js); you() is
+// where the player is, and whether somebody rides already. Then every landmark gets a moment of its own, so that no picture has to wait for two, and is put up a few ms at a time.
 // first: once the near ones stand, with the names of those that can't be had. It waits as long as something still comes, and gives up after `quiet` ms
 // without a single file, a time that stands still while the phone sleeps. all: at the end, whatever happened.
 // reach(): m, landmarks further off than this wait until somebody comes closer, for a device that is short of memory. `all` does not wait for them.
@@ -29,8 +30,8 @@ export function raising(names, places, { code, raise, you, reach = () => Infinit
       const line = must.size ? [...must, ...here.filter((n) => !must.has(n))] : order(here, places, x, y), now = line.slice(0, must.size || AHEAD); now.forEach(ask);
       const n = now.find((m) => came.has(m)), t = performance.now();
       if (!n) { idle = await Promise.race([news(), pause(step)]) ? 0 : idle + step; if (idle >= quiet) { for (const m of now) { if (must.has(m)) lost.push(m); drop(m); } idle = 0; } began = performance.now(); continue; }
-      try { const up = raise(n, came.get(n)); if (rides) await pause(16); up(); } catch (e) { failed(n, e); } came.delete(n); idle = 0; drop(n);
-      if (rides) await pause(Math.max(250, (performance.now() - t) * 4)); else if (performance.now() - began > SLICE) await breathe(); else continue; began = performance.now();
+      let took = 0; try { const up = raise(n, came.get(n)); took = performance.now() - t; if (rides) await pause(16); const work = up(); if (work?.next) if (rides) while (!little(work)) await pause(16); else whole(work); } catch (e) { failed(n, e); } came.delete(n); idle = 0; drop(n);
+      if (rides) await pause(Math.max(250, took * 4)); else if (performance.now() - began > SLICE) await breathe(); else continue; began = performance.now();
     }
     due = 0; settle();
   })();

@@ -5,6 +5,7 @@ place are chosen anew, so that the roadway lies as it was measured and the land 
 import numpy as np, scipy.ndimage as ndi
 from scipy.sparse import coo_matrix, vstack, diags
 from scipy.sparse.linalg import lsqr
+from common import grid_weights
 
 SAG = .15           # metres: from here on it can be felt
 STEEP = .45         # metres of drop in a metre: steeper than any street
@@ -21,8 +22,8 @@ FAR = 4             # metres from the edge of a bridge where that begins: at its
 
 def parts(n0, n1, size):
     """Which three heights the metres n0 to n1 are mixed from, and how much of each, as common.drawn does it. `size`: how many heights there are."""
-    f = np.clip((np.arange(n0, n1) + .5) / 4, 1, size - 1.001); i = f.astype(int); u = f - i
-    return np.stack([i - 1, i, np.minimum(i + 1, size - 1)], 1), np.stack([(1 - u) ** 2 / 2, 1 - (1 - u) ** 2 / 2 - u * u / 2, u * u / 2], 1)
+    i, share = grid_weights((np.arange(n0, n1) + .5) / 4, size)
+    return np.stack([i - 1, i, i + 1], 1), np.stack(share, 1)
 
 
 def span(ground, a0, a1, b0, b1):

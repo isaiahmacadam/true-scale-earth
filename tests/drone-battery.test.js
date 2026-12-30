@@ -1,0 +1,32 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+// The battery of the drone goes by time, stands still in a pause, brings the view back by itself, and charges on the ground.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { registerHooks } from 'node:module';
+import { Battery, CHARGE, LOW } from '../src/play/battery.js'; import { Quad, SPEED, BOOST } from '../src/play/quad.js';
+registerHooks({ load: (url, context, next) => url.endsWith('.css') ? { format: 'module', source: '', shortCircuit: true } : next(url, context) });
+Object.assign(globalThis, { matchMedia: () => ({ matches: false }), addEventListener() {}, removeEventListener() {}, innerWidth: 1280, innerHeight: 800 }); const { Drone } = await import('../src/play/drone.js');
+const none = () => {}, SPACE = { walls: () => [], roof: () => -Infinity, surface: () => 0, deck: () => null, water: () => null, extent: [-1e6, -1e6, 1e6, 1e6] }, REST = { ahead: 0, side: 0, up: 0, turn: 0, tip: 0, zoom: 0, fast: 0, swift: 0 }, DT = 1 / 30;
+// minutes until it is empty, flown for real in still air. wish: what is held after s seconds
+const minutes = (wish) => { const q = new Quad({ x: 0, y: 0, z: 40, a: 0, tip: 0, fov: 60 }, [0, 0, 1.6], { ...SPACE }), b = new Battery(() => 0); b.begin(); let s = 0; do { q.step(DT, { ...REST, ...wish(s) }); s += DT; } while (!b.use(DT, q.v, q.breeze) && s < 3600); return s / 60; }, near = (a, b, d = .1) => assert.ok(Math.abs(a - b) < d, `${a} minutes, not ${b}`);
+
+test('10 minutes at the usual speed and while it hovers, about 7 at full speed', () => {
+  near(minutes(() => ({})), 10); near(minutes(() => ({ ahead: 1 })), 10); near(minutes(() => ({ side: 1, up: 0 })), 10); near(minutes(() => ({ ahead: 1, swift: 1 })), 7); assert.ok(SPEED * BOOST * 3.6 > 99, 'full speed is 100 km/h');
+});
+test('mixed, it lies between the two', () => { near(minutes((s) => s % 60 < 30 ? { ahead: 1, swift: 1 } : {}), 2 / (1 / 7 + 1 / 10), .15); near(minutes((s) => s < 210 ? { ahead: 1, swift: 1 } : { ahead: 1 }), 3.5 + 5, .1); });
+test('the number of pictures a second makes no difference', () => { const used = (dt) => { const b = new Battery(() => 0); b.begin(); for (let i = 0; i < Math.round(60 / dt); i++) b.use(dt, [20, 0, 0]); return b.left; }; assert.ok(Math.abs(used(1 / 120) - used(1 / 10)) < 1e-6); });
+test('a head wind takes a little more, and a tail wind gives nothing back', () => { const used = (breeze) => { const b = new Battery(() => 0); b.begin(); b.use(60, [12.5, 0, 0], breeze); return 1 - b.left; }; assert.ok(used([-12, 0]) > used([0, 0]) && used([-30, 0]) <= used([0, 0]) * 1.1001); assert.equal(used([12, 0]), used([0, 0])); });
+test('empty, it charges in full, and after a short flight it goes on from what was left', () => {
+  let t = 100; const b = new Battery(() => t); assert.equal(b.wait, 0); b.begin(); assert.ok(b.use(601, [0, 0, 0])); b.end(); assert.equal(b.wait, CHARGE); assert.equal(CHARGE, 45); t += 44; assert.equal(b.wait, 1); t += 1; assert.equal(b.wait, 0); assert.equal(b.left, 1);
+  b.begin(); b.use(300, [0, 0, 0]); b.end(); assert.equal(b.wait, 0, 'at once'); t += 9; assert.ok(Math.abs(b.left - .7) < 1e-9); b.begin(); t += 50; assert.ok(Math.abs(b.left - .7) < 1e-9, 'not in the air');
+  b.use(420, [0, 0, 0]); b.end(); assert.equal(b.wait, 45, 'the rest of it was used up');
+});
+// the drone itself, with its own battery
+test('in the pause none of it is used, near the end it says so once, and then it comes back by itself', (t) => {
+  let now = 1000; t.mock.method(performance, 'now', () => now * 1000); const said = [], cell = { style: { setProperty: (k, v) => { cell.full = v; } }, classList: { toggle: (c, on) => { cell[c] = on; } } }; let back = 0;
+  const text = () => ({ textContent: '' }), d = Object.assign(Object.create(Drone.prototype), { flies: true, back: 0, rises: 0, told: 0, still: 0, small: false, front: [0, 0], soul: {}, cell, warned: false, signs: { v: text(), h: text(), at: text() }, bars: { remove: none }, rise: { remove: none, children: [0, 1].map(() => ({ classList: { toggle: none } })) }, woods: { on: none, off: none }, dash: { classList: { toggle: none } }, frozen: { busy: false, light: () => false }, place: none, run: none, follow: none, wish: () => ({ ...REST }), held: () => 0, awake: none, f: { v: [0, 0, 0], spin: [0, 0], breeze: [0, 0], shove: 0, high: () => 24, x: 0, y: 0, step: none },
+    g: { hood: () => '', pace: {}, city: {}, sound: {}, state: {}, input: { keys: new Set() }, lamps: { update: none }, ui: { q: () => ({ classList: { add: none } }), cut: none, hint: (h) => said.push(h), root: { classList: { toggle: none, remove: none } } }, pause: () => { back++; d.end(); d.back = -1; } } });
+  // taken off for real, on a page that only knows the parts of the bar
+  const bar = { remove: none, querySelector: (q) => q === '.cell' ? cell : q === 'button' ? {} : text() }, page = globalThis.document; globalThis.document = { createElement: () => ({ content: { firstElementChild: bar } }) }; const beds = new Map(), rise = d.rise, woods = d.woods; Object.assign(d.g, { rider: {}, trees: { reachU: { value: 1 } }, sound: { beds, learn: none, asleep: () => false, bed(n, gain, o) { beds.set(n, { gain, ...o }); } } }); d.show = d.riser = none; d.build(); globalThis.document = page; Object.assign(d, { rise, woods, rises: 0 });
+  const seconds = (s) => { for (let i = 0; i < s * 10 && !back; i++) { now += .1; d.step(.1); } }; seconds(300); assert.ok(Math.abs(cell.full - .5) < .051 && !cell.low, `${cell.full}`);
+  d.flies = false; seconds(3000); d.flies = true; seconds(200); assert.ok(!back && !said.length, 'the pause took nothing'); seconds(20); assert.equal(said.length, 1); assert.match(said[0], /battery is getting low/); assert.ok(cell.low); seconds(600 * (LOW + .1)); assert.equal(back, 1); assert.equal(said.length, 2); assert.match(said[1], /empty.*45 seconds/); assert.match(Drone.empty(), /ready in 45 seconds/); now += 45; assert.equal(Drone.empty(), '');
+});
+test('it is asked before it takes off, and it is on the bar', () => { const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'); assert.match(src('main.js'), /const no = grounded\(game\) \|\| Drone\.empty\(\); if \(no\) return ui\.hint/); assert.match(src('play/drone.js'), /class="cell" role="img"/); });

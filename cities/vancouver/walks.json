@@ -1,5 +1,14 @@
 {
   "_about": "Forest trails and named walks. Read by pipeline/23_trails.py, which finds the trails themselves in the map data. `walks`: a walk follows the mapped paths past the points in `via`, and `loop` closes it. `along` counts metres from its start, `side` is as seen in walking direction, `off` is metres from the middle of the path. Everything says whether it was seen (source, date) or is a guess.",
+  "alignments": [
+    {
+      "segment": "6feca6f6-2684-455f-905f-774c6de72241",
+      "from": [[-1092.48,2458.64],[-1066.77,2473.40],[-1057.77,2480.35],[-1051.43,2486.10]],
+      "via": [[-1086.85,2465.57],[-1082.31,2471.45],[-1078.07,2475.95],[-1073.02,2479.19],[-1060.90,2486.96],[-1058.80,2487.83],[-1056.29,2487.54],[-1053.82,2486.75]],
+      "passage": {"ends": [[-1072.60,2479.45],[-1061.65,2486.47]], "floor": 2.35},
+      "source": "Estimate for OpenStreetMap way 363574826 v3 (2025-01-17, Overture 2026-12-05). NRCan Lower Mainland 2016, tile bc_092g035_1_2_1_xyes_8_utm10_2018. At the mapped crossing the forest bank is within 0.6 m of Stanley Park Drive. About 7 m towards Beaver Creek the ground on both sides is 2.5 to 3.1 m high, below a deck at 6.1 m. Follow that shelf between the existing footbridge and the seawall cycle path. The scan does not see under the deck. Estimate a level walk at 2.50 m including the 15 cm surface, extending just beyond both walls."
+    }
+  ],
   "trails": {
     "surfaces": ["gravel", "unpaved", "dirt", "ground", "compacted", "fine_gravel", "earth", "woodchips"],
     "half": { "footway": 1.55, "cycleway": 1.75, "bridleway": 1.75, "path": 0.75, "track": 1.6 },
