@@ -2,8 +2,8 @@
   "_help": "Playing as a gull, read by src/play/seagull.js. name: what the gull is called; people talk about it in lines.json, but never say that one can be it. spots: where the gull that you can be hangs out, on sand or grass with room around it, [east, north, the way it looks in radians], map metres; of several it is at the one nearest to you. reach: metres it strolls from there. busy: places where many people have something to eat, reach in metres, share: how many of those who have a hand free, food: what is likely there. foods: points are for how hard it is to get away with. lines: what somebody calls after you, 60 characters at most. Kind and about habits, never about a person: nobody is hurt, all anyone loses is lunch. A line that a stranger wouldn't understand says why. first: said the first time that food is taken. pause: what the pause calls this game while you are the gull (game, title, what, go); without a title it is the name of the gull and \"World\". No food and no jokes where people.json says quiet.",
   "name": "Davie",
   "pause": { "game": "Seagull Simulator", "what": "A true-scale simulation of other people’s lunch.", "go": "Back to the fries" },
-  "spots": [{ "name": "English Bay", "at": [-1654, 112, 0.6] }],
-  "reach": 14,
+  "spots": [{ "name": "English Bay", "at": [-1608, 110, 0.6] }],
+  "reach": 4,
   "busy": [
     { "name": "English Bay", "at": [-1600, 130], "reach": 340, "share": 0.75, "food": ["fries", "icecream", "hotdog", "pizza", "sushi"] },
     { "name": "Sunset Beach", "at": [-1420, -400], "reach": 260, "share": 0.75, "food": ["fries", "icecream", "hotdog"] },
