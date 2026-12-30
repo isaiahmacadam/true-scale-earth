@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// "The" seagull while nobody is it: it hangs out on its stretch of beach with a fry. It strolls, stops to look, puts the fry down and
-// picks it up again, and now and then runs along the sand for no reason. Go up to it and it greets you: it stays where it is, turns to
+// "The" seagull while nobody is it: it hangs out in its place beside the path with a fry. It strolls, stops to look, puts the fry down and
+// picks it up again, and now and then runs a little for no reason. It never walks further than `reach` from its place. Go up to it and it greets you: it stays where it is, turns to
 // you with small steps and patters its feet, the fry in its bill, and then it settles. Only a bicycle that comes at it fast makes it trot
 // aside, and soon it can't be bothered to do that either. It never flies off and never follows you.
 // It only moves its entry in the flock: one step of its feet for every bit of way, see world/gait.js. How it is drawn: world/gullview.js.
@@ -31,16 +31,16 @@ export class Hangout {
   }
   go(act, t, goal = null) { const way = !PACE[act] || goal; this.act = way ? act : 'look'; this.t = way ? t : .6; this.goal = goal; }
   next(g, home, reach, out, near) {
-    const r = this.rnd(), any = () => this.free(g, out > reach * .7 ? Math.atan2(home.y - g.y, home.x - g.x) + (this.rnd() - .5) : g.a + (this.rnd() - .5) * 3, 1.5 + this.rnd() * 4.5);
+    const at = { ...home, most: max(reach, out - .5) }, r = this.rnd(), any = () => this.free(g, out > reach * .7 ? Math.atan2(home.y - g.y, home.x - g.x) + (this.rnd() - .5) : g.a + (this.rnd() - .5) * 3, 1.5 + this.rnd() * 4.5, at);
     if (this.act !== 'look') return this.go('look', .8 + this.rnd() * 2.2);
     if (near) return this.go(r < .3 ? 'play' : 'look', r < .3 ? 3.4 : 1 + this.rnd() * 3);
     if (out > reach) return this.go('stroll', 14, any());
-    if (r < .42) this.go('stroll', 14, any()); else if (r < .56) this.go('dash', 5, this.free(g, out > reach * .5 ? Math.atan2(home.y - g.y, home.x - g.x) : this.rnd() * 6.3, 5 + this.rnd() * 5)); else if (r < .85) this.go('play', 3.4); else this.go('look', 1 + this.rnd() * 4);
+    if (r < .42) this.go('stroll', 14, any()); else if (r < .56) this.go('dash', 5, this.free(g, out > reach * .5 ? Math.atan2(home.y - g.y, home.x - g.x) : this.rnd() * 6.3, 5 + this.rnd() * 5, at)); else if (r < .85) this.go('play', 3.4); else this.go('look', 1 + this.rnd() * 4);
   }
-  // a place in that direction, and nothing in the way there
-  free(g, a, d) { for (let k = d; k > .8; k -= 1.2) { let ok = true; for (let s = .4; s < k + .4 && ok; s += .5) ok = this.floor(g.x + cos(a) * s, g.y + sin(a) * s) !== null; if (ok) return [g.x + cos(a) * k, g.y + sin(a) * k]; } return null; }
+  // a place in that direction, and nothing in the way there. at: { x, y, most }, it has to be within `most` metres of that
+  free(g, a, d, at) { for (let k = d; k > .8; k -= 1.2) { const x = g.x + cos(a) * k, y = g.y + sin(a) * k; let ok = !at || hypot(x - at.x, y - at.y) <= at.most; for (let s = .4; s < k + .4 && ok; s += .5) ok = this.floor(g.x + cos(a) * s, g.y + sin(a) * s) !== null; if (ok) return [x, y]; } return null; }
 
-  // The fry goes down on the sand, is looked at, and comes up again: before it does anything else, too
+  // The fry goes down on the ground, is looked at, and comes up again: before it does anything else, too
   play(g, dt) {
     const wants = this.act === 'play' ? this.t > 2.9 && !this.fry || this.t < .9 && this.t > 0 && this.fry : this.fry; if (wants && !this.dip && g.v < .05) this.dip = .8; if (!this.dip) { g.peck = toward(g.peck, 0, dt * 6); return; }
     const was = this.dip; this.dip = max(0, this.dip - dt); g.peck = toward(g.peck, this.dip > .36 ? 1 : 0, dt * 5); if (was > .36 && this.dip <= .36) { if (this.fry) this.fry = null; else { const p = this.tip(g), z = this.floor(p.x, p.y); this.fry = { ...p, z: (z ?? g.z) + .012 }; } }

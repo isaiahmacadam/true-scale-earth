@@ -8,8 +8,10 @@ const POND = 2500;                                                   // m2
 export const ease = (v, to, rate, dt) => v + (to - v) * (1 - Math.exp(-rate * dt));
 
 export class Waters {
-  constructor({ city, terrain, sky, seed = 5 }) { Object.assign(this, { city, terrain, sky, seed }); this.sea = sky.sea; this.threats = []; this.stones = new Set(); this.at = [1e9, 0]; }
+  constructor({ city, terrain, sky, seed = 5 }, keep = []) { Object.assign(this, { city, terrain, sky, seed, keep }); this.sea = sky.sea; this.threats = []; this.stones = new Set(); this.at = [1e9, 0]; }
   rnd = (a = 1, b) => { this.seed = (this.seed * 16807) % 2147483647; const r = this.seed / 2147483647; return b === undefined ? r * a : a + r * (b - a); };
+  // one of the places that birds leave free, [east, north, m around it]
+  kept(x, y, more = 0) { return this.keep.some(([u, v, r]) => Math.hypot(x - u, y - v) < r + more); }
   pick(l) { return l[Math.floor(this.rnd() * l.length)]; }
   // Boulders that stand in the water around x, y, as squares of one metre, so that nobody swims through one
   around(x, y, dt) {
