@@ -71,7 +71,9 @@ const round = (v) => clamp(Math.atan(v * v / (G * 800)), 42 * DEG, 71 * DEG);
 
 // ---- in the air -----------------------------------------------------------------------------------------------------
 function wing(r, f, dt, inp) {
-  const S = r.spec, vs = stall(S), land = f.wet === null && r.sky.inCity(r.x, r.y) && !r.sky.hard(r.x, r.y) ? r.z - KEEL - r.t.ground(r.x, r.y) : 1e9, over = f.wet === null ? land : r.z - f.wet, go = clamp(inp.go, -1, 1), back = !!f.home; f.stick += (clamp(inp.pitch || 0, -1, 1) - f.stick) * Math.min(1, dt * 9);
+  const S = r.spec, vs = stall(S), land = f.wet === null && r.sky.inCity(r.x, r.y) && !r.sky.hard(r.x, r.y) ? r.z - KEEL - r.t.ground(r.x, r.y) : 1e9, over = f.wet === null ? land : r.z - f.wet, go = clamp(inp.go, -1, 1), back = !!f.home, pitch = clamp(inp.pitch || 0, -1, 1);
+  // Take up a fresh pull or push sooner. Keep the old release, and soften at low airspeed.
+  f.stick += (pitch - f.stick) * Math.min(1, dt * (9 + (pitch && !back ? 11 * smooth(S.off, S.free, r.v) : 0)));
   const landing = f.steep < .2 && f.wet !== null && !(f.stick < -.05) && Math.abs(f.bank) < .5 && low(f, over, go);
   // W and S move the throttle along with the speed, and it stays where it is left. Held on at the slowest speed, S closes it. A
   // trigger that is pressed only a little does the same more slowly: go is how much of it is asked for.
