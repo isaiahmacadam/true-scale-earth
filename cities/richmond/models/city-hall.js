@@ -103,7 +103,7 @@ function water(s) {
   s.ground([[37.8, -316], [L - .4, -316], [L - .4, -306.3], [37.8, -306.3]].map((q) => [...q, GROUND + .05]), reeds); s.ground([[37.8, -306.3], [L - .4, -306.3], [L - .4, -303.4], [37.8, -303.4]].map((q) => [...q, GROUND]), paving);
   block(s, 37.6, L, -316.4, -316, 2, GROUND + .18, curb); block(s, 37.6, 37.95, -325.7, -303.4, 1.4, GROUND + .12, curb); block(s, 37.8, L, F - .3, F, 2, GROUND + .15, curb); block(s, L - .45, L, -316, -303.4, 2, GROUND + .18, curb); s.tree(50, -310, 7, 2.6, 0, GROUND); s.ground([[37.8, -325.3], [L - .1, -325.3], [L - .1, F], [37.8, F]].map((q) => [...q, GROUND]), reeds); block(s, 37.8, L - .1, -325.7, -325.3, .9, GROUND + .15, curb); block(s, L - .5, L, -325.7, F, .9, GROUND + .15, curb);
   block(s, 92.4, 98.9, -287.1, -286.35, 1, GROUND + .1, curb); s.ground([[92.4, -287.1], [98.9, -287.1], [98.9, -286.35], [92.4, -286.35]].map((q) => [...q, GROUND + .11]), paving);
-  s.steps([L, -323.5, BASIN - .3], [E, -323.5, BASIN - .3], [L, F, POOL - .2], [E, F, POOL - .2]);      // carries whoever wades up or down the cascade
+  { const k = (POOL - .2 - BASIN + .3) / (F + 323.5); s.floors.push({ poly: ring(L, E, -323.5, F), z: POOL - .2, slope: [0, k, POOL - .2 - k * F] }); }      // carries whoever wades up or down the cascade
   // the cascade: twelve dark steps with water running over them, into a basin 1.5 m lower
   const n = 12, foot = -323.5, H = (POOL - BASIN) / n, D = (F - foot) / n; for (let i = 0; i < n; i++) { const y = F - i * D, z = POOL - i * H; s.panel([L, y - .01, z - H], [E, y - .01, z - H], [E, y - .01, z], [L, y - .01, z], wet); s.panel([L, y - D, z - H], [E, y - D, z - H], [E, y, z - H], [L, y, z - H], wet);
     // the water comes down in streaks, which go on from step to step

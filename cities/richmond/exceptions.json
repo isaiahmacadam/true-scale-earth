@@ -169,6 +169,6 @@
     {"rule": "size", "what": "house", "at": [874, 101], "value": 722.6, "why": "A row of townhouses that the map draws as one outline and calls a terrace.", "source": "Overture Maps, release 2026-12-16.0", "date": "2026-12-30"},
     {"rule": "size", "what": "house", "at": [849, 102], "value": 48.6, "why": "A row of townhouses that the map draws as one outline and calls a terrace.", "source": "Overture Maps, release 2026-12-16.0", "date": "2026-12-30"},
     {"rule": "size", "what": "house", "at": [822, 189], "value": 51.4, "why": "A row of townhouses that the map draws as one outline and calls a terrace.", "source": "Overture Maps, release 2026-12-16.0", "date": "2026-12-30"},
-    {"rule": "size", "what": "house", "at": [819, 208], "value": 51.4, "why": "A row of townhouses that the map draws as one outline and calls a terrace.", "source": "Overture Maps, release 2026-12-16.0", "date": "2026-12-30"}
-  ]
+    {"rule": "size", "what": "house", "at": [819, 208], "value": 51.4, "why": "A row of townhouses that the map draws as one outline and calls a terrace.", "source": "Overture Maps, release 2026-12-16.0", "date": "2026-12-30"},
+{"rule": "scan", "what": "building", "at": [-412, 296], "value": -7.7, "why": "No building: low boardwalks and boulders at Minoru Lakes. Trees on the shore lean over them, with crowns up to 20 m in the surface of 2024, while the ground there lies at 1.4 to 2.2 m, as the boardwalks do.", "source": "Province of British Columbia, LidarBC 1 m surface (DSM) and ground (DEM) of 2024", "date": "2026-12-30"}]
 }
