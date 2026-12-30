@@ -15,7 +15,7 @@ import { FINE } from './tuck.js';
 const HEM = .05, SLIM = .012, TUCKED = .008, STEPS = .15, CRACK = .0015, LIP = .01;      // m: how wide the strip is, and where only a low step is to be closed, how far below the neighbour it ends, over which step it goes, and from which width and which height on a crack counts
 export { depths, edges } from './bridge.js';
 export { bends, dip, fold, ramps } from './ramps.js'; export { tops } from './tops.js';      // come along, so that the worker itself stays a small file
-const RISE = [.045, 1.5], CAP = .3, ASIDE = .02, CURB = 12, GRANITE = 13, EARTH = 9, SLAB = 24, BARE = new Set([CURB, 16, 31, 32]);      // m: from which step on and up to which one a riser is drawn, how far down a face closes the gap below the cap of a seawall, always by that much, because boulders are uneven, and how far beside the edge the neighbour is looked for; materials as in tile.worker.js: curbs, rails and rocks have sides of their own
+const RISE = [.045, 1.5], CAP = .3, ASIDE = .02, HAIR = .003, CURB = 12, GRANITE = 13, EARTH = 9, SLAB = 24, BARE = new Set([CURB, 16, 31, 32]);      // m: from which step on and up to which one a riser is drawn, how far down a face closes the gap below the cap of a seawall, always by that much, because boulders are uneven, how far beside the edge the neighbour is looked for, and below which width a triangle gets none; materials as in tile.worker.js: curbs, rails and rocks have sides of their own
 export function seams(P, N, A, I, lawns) {
   const end = I.n, pos = P.a, own = new Map(), rest = new Map(), faces = new Map(), flat = new Uint8Array(end / 3), grid = new Int32Array(160000), inTile = (v) => Math.min(399.999, Math.max(0, v));
   const at = (v) => Math.round(pos[v * 3] * 200) * 131072 + Math.round(-pos[v * 3 + 2] * 200), name = (a, b) => { const p = at(a), q = at(b); return (Math.min(p, q) % 67108859) * 134217689 + Math.max(p, q) % 134217689; };
@@ -26,8 +26,10 @@ export function seams(P, N, A, I, lawns) {
   }
   // the edges of everything else, and how far up the curbs and walls reach that stand already
   const cell = (x, y) => (y * 4 | 0) * 1601 + (x * 4 | 0);
+  // a splinter of ground too narrow to be seen: with a riser on each side it would stand there as a thin board. Its wide neighbour gets the riser
+  const hair = (t) => { const [a, b, c] = t.map((v) => v * 3), ux = pos[b] - pos[a], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vz = pos[c + 2] - pos[a + 2]; return Math.abs(ux * vz - vx * uz) < HAIR * Math.max(Math.hypot(ux, uz), Math.hypot(vx, vz), Math.hypot(vx - ux, vz - uz)); };
   for (let q = 0; q < end; q += 3) {
-    const t = [I.a[q], I.a[q + 1], I.a[q + 2]], up = N.a[t[0] * 4 + 1]; if (up > 40) { if (!BARE.has(A.a[t[0] * 4])) for (let e = 0; e < 3; e++) { const a = t[e], b = t[(e + 1) % 3], k = name(a, b) + Math.round((pos[a * 3 + 1] + pos[b * 3 + 1]) * 12) * 65537; rest.set(k, rest.has(k) ? null : [a, b]); } continue; }
+    const t = [I.a[q], I.a[q + 1], I.a[q + 2]], up = N.a[t[0] * 4 + 1]; if (up > 40) { if (!BARE.has(A.a[t[0] * 4]) && (lawns.has(A.a[t[0] * 4]) || !hair(t))) for (let e = 0; e < 3; e++) { const a = t[e], b = t[(e + 1) % 3], k = name(a, b) + Math.round((pos[a * 3 + 1] + pos[b * 3 + 1]) * 12) * 65537; rest.set(k, rest.has(k) ? null : [a, b]); } continue; }
     if (up < -40) continue; const [a, b, c] = t.map((v) => v * 3), lo = Math.min(pos[a + 1], pos[b + 1], pos[c + 1]), hi = Math.max(pos[a + 1], pos[b + 1], pos[c + 1]);
     for (const [u, v] of [[a, b], [b, c], [c, a]]) { const dx = pos[v] - pos[u], dz = pos[v + 2] - pos[u + 2], n = Math.ceil(Math.hypot(dx, dz) * 5); for (let i = 0; i <= n; i++) { const k = cell(pos[u] + dx * i / (n || 1), -pos[u + 2] - dz * i / (n || 1)), f = faces.get(k); if (!f) faces.set(k, [lo, hi]); else { if (lo < f[0]) f[0] = lo; if (hi > f[1]) f[1] = hi; } } }
   }

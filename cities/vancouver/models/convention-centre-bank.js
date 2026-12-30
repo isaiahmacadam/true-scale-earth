@@ -21,6 +21,8 @@ const ENDS = [[9, -3.5, 3.2, 11.27, 5.9, 9.8, 14.2], [12, -4.7, 2.5, 11.33, 5.4,
 const near = (p, f) => { const k = ROWS.findIndex(([q]) => q > p), i = Math.max(1, k < 0 ? ROWS.length - 1 : k), a = ROWS[i - 1], b = ROWS[i], t = (p - a[0]) / (b[0] - a[0]); return f(a).map((v, j) => v + (f(b)[j] - v) * t); };      // between two cross-sections
 export const pathAt = (p) => near(p, ([, z]) => [z])[0];
 export const CURB = -1.3;
+// What the restaurant's own model lays beside this ground, for `ledges`: its planted slope begins 28 cm above the upper path, up to the foot of its stairs, and its paving goes on level with the plaza and the stairs of the level walk
+export const lot = (x, y) => { const p = (x - 182) * .773 + (y - 557) * .634, v = (y - 557) * .773 - (x - 182) * .634; if (v > -1.1 || p < 0 || p > 73.5 || v < Math.min(-43.6 + .698 * (p - 14.3), -21.9 - 2.27 * p)) return null; return v < -1.5 || p < 2.75 ? -Infinity : p < 66.8 ? pathAt(p) + .28 : 15.07; };
 
 // A slope of grass between a lower and an upper line, both [x, y, z] by t from 0 to 1: a grid whose inner points lie up to `rough`
 // metres higher or lower, never on its edges, so that neighbours fit.

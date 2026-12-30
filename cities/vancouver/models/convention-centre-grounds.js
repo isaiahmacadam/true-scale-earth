@@ -5,7 +5,7 @@
 // 3D made with: Claude Opus 5.6, GPT-6.3 Astra
 import { Site } from '../../../src/world/site.js';
 import { bar, brick, edge, kerb, lampglow, post, seat, slab, smooth, tube, wall, white } from './convention-centre-finishes.js';
-import { bank, R, ROWS } from './convention-centre-bank.js';
+import { bank, lot, R, ROWS } from './convention-centre-bank.js';
 import { burrard, E, pavement, thurlow } from './convention-centre-corners.js';
 import { apron, kerbs } from './convention-centre-harbour.js';
 import { plaza, Q } from './convention-centre-plaza.js';
@@ -46,7 +46,7 @@ export function build(s) {
 
   bank(s, WALK); seats(s);
   plaza(s); thurlow(s); pavement(s); burrard(s);
-  s.ledges(wall);
+  s.ledges(wall, -2, lot);
   s.coping([[444.3, 439.5, 12.28], [440.3, 430.5, 12.78], [438.5, 425, 13.03], [438.5, 419, 13.26], [440, 412.5, 13.54], [441, 407, 13.7]], 0, .3, wall, { solid: false, sink: 16 });      // the quay below the corner at Burrard Street
 
   // --- on top: rails, low walls, benches and light posts --------------------------------------------------------------------
