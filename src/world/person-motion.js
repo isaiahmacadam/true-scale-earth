@@ -71,7 +71,7 @@ function reel(p, c, n) {
 
 // out: the table of person-batch.js. help: { ground(x, y, z), lend(rig) gives whoever has no run of their own that of a runner }
 function own(R, state, p, now, help) {
-  if (!R.run) help?.lend?.(R); const { F, dt, goes, spot, active, aside } = advance(state, p, now, R), s = state, h = p.height, c = cos(F.a), n = sin(F.a), run = ease(s.run), holds = !(p.d > HOLD), { walk } = R, r = R.run;
+  if (!R.run) help?.lend?.(R); const { F, dt, goes, spot, active, aside } = advance(state, p, now, R), s = state, h = p.height, c = cos(F.a), n = sin(F.a), run = ease(s.run), holds = !(p.d > HOLD) || !!p.leap || !!F.aside || !!F.recover, { walk } = R, r = R.run;
   // the movement itself. Longer strides move the arms and the shoulders more, too
   const far = clamp(s.k, .35, 1.4), wide = 1 + (far - 1) * .85; at.fill(0); if (run < 1) sample(walk, frame(walk, s), 1, wide, !holds); if (run > 0) sample(r, frame(r, s), run === 1 ? 1 : run, spot ? .9 : clamp(1 + (far - 1) * .6, .7, 1.25), !holds);
   if (holds) {
@@ -79,17 +79,24 @@ function own(R, state, p, now, help) {
     LEGS.forEach((g, i) => { land[i] = r ? mix(walk.land[i], r.land[i], run) : walk.land[i]; down[i].x = r ? mix(walk.down[i].x, r.down[i].x, run) : K.down[i].x; down[i].z = r ? mix(walk.down[i].z, r.down[i].z, run) : K.down[i].z; const o = SOLES[i], on = r ? mix(walk.down[i].share, r.down[i].share, run) : walk.down[i].share, less = on * (1 - (run > .5 ? clamp(1 / s.k, .62, 1) : clamp(1.22 - .22 * s.k, .88, 1))) / 2; land[i] += less; down[i].x -= less * K.far; sole(R, i, P[g + 2], Q, (g + 2) * 4, o); const u = (((s.phase - land[i]) % 1 + 1) % 1 - on + 2 * less) / (1 - on + 2 * less); o.stand = u < 0; o.up = max(0, o.up) + (u < 0 ? 0 : .012 * sin(PI * u) + LIFT * min(1, less / .04) * ease(min(1, min(u, 1 - u) / .14))); down[i].left = land[i] + on - 2 * less; if (!active) Object.assign(o, R.idle.stand[i], still); });
     if (dt || !F.legs) {
       if (!active && F.legs) for (const g of F.legs) if (!g.on && !g.long) lift(g, (aside > .3 ? .16 : .22) * min(1, sqrt(h)), 0);
-      plan(F, { h, t: s.phase, gait: goes, period: 1 / s.often, k: s.k, leap: p.leap, soles: SOLES, land, down, share, secs: active ? undefined : 1, spot, quiet: true, path: true }, dt, help?.ground || ((x, y, z) => z));
+      plan(F, { h, t: s.phase, gait: goes, period: 1 / s.often, k: s.k, leap: p.leap, person: p, distant: p.d > HOLD, soles: SOLES, land, down, share, secs: active ? undefined : 1, spot, quiet: true, path: true }, dt, help?.ground || ((x, y, z) => z));
     }
-  } else F.legs = null;
+  } else { F.legs = null; F.rise = 0; }
   if (s.mix < 1) sample(R.idle, (now + p.n * .31) * R.idle.frames / R.idle.secs, 1 - ease(s.mix));
   // what the body adds: it leans into going faster and into a turn, the shoulders turn towards what they look at, the head all the way
   const look = clamp(p.draw[5]?.[0] ?? p.look ?? 0, -1.1, 1.1), quick = goes ? clamp((far - 1) * .16 * (1 - run * .5), -.02, .07) : 0, f = clamp((F.ax * c + F.ay * n) * .030, -.11, .13) + quick + (p.elder ? .07 : 0), e = clamp((F.ay * c - F.ax * n) * .034, -.13, .13); let sink = 0;
   if (abs(f) + abs(e) > .004) { about(f, 0, -e, hypot(f, e), w_); for (const j of TRUNK) spin(w_, j); about(f, 0, -e, hypot(f, e) * .5, w_); spin(w_, PELVIS); }
   if (abs(look) > .01) { const wake = 1 - s.mix * .3; about(0, 1, 0, look * .22 * wake, w_); for (const j of TRUNK) if (j > SPINE) spin(w_, j); about(0, 1, 0, look * .25, w_); spin(w_, NECK); about(0, 1, 0, look * .6, w_); spin(w_, HEAD); spin(w_, HEAD + 1); }
   if (p.jolt) sink = reel(p, c, n);
-  hips(R); const hop = p.leap ? sin(clamp(p.leap.t / p.leap.long, 0, 1) * PI) * .13 : 0; hang(R, REST);
-  if (holds) stand(R, F, s, h, c, n, dt, hop, sink, goes); else { P[PELVIS][1] += hop - sink; P[SPINE][1] += hop - sink; hang(R, REST); }
+  else if (F.balance) for (const g of ARMS) {
+    const side = g === ARMS[0] ? 1 : -1, lift = abs(F.balance) + side * F.balance * .25;
+    about(-1, 0, 0, .85 * lift, w_);
+    for (let j = g + 2; j < g + 10; j++) spin(w_, j);
+    about(-.25, 0, side, lift, w_);
+    for (let j = g + 1; j < g + 10; j++) spin(w_, j);
+  }
+  hips(R); const hop = F.rise || 0; hang(R, REST);
+  if (holds) stand(R, F, s, h, c, n, dt, hop, sink, goes && !F.aside); else { P[PELVIS][1] += hop - sink; P[SPINE][1] += hop - sink; hang(R, REST); }
 }
 // whose skin is the same on a seat: the same shape (near by it is another than from afar), the same body, as broad to 5 in 100 (so that this list has an end), on as deep and as high a seat for their height
 const front = (s) => s.perch?.front ?? .22, like = (R, s, p) => `${s.skin} ${built(R, s, p) ? [p.build, ...[p.body?.[1], p.body?.[3]].map((v) => Math.round((v || 1) * 20)), p.child] : ''} ${s.perch?.leans ? 'leans' : p.clip === 'sitForward' ? 'forward' : ''} ${[front(s), s.perch?.floor || 0, s.perch?.fall || 0, s.perch?.top || 0].map((v) => Math.round(v / p.height * 50))}`;
@@ -175,7 +182,11 @@ function bend(R, j, U, L, reach, D, twist) {
 function stand(R, F, s, h, c, n, dt, hop, sink, goes) {
   let need = 0;
   F.legs.forEach((g, i) => {
-    const t = T[i], dx = g.x - F.x, dy = g.y - F.y, hip = P[LEGS[i]], [U, L] = R.long[i], j = LEGS[i] + 2, o = sole(R, i, P[j], Q, j * 4, t.was); t.x = (c * dx + n * dy) / h; t.z = (n * dx - c * dy) / h; t.y = (g.z - F.z) / h + g.up + hop * .5; t.d = atan2(sin(g.yaw - F.a), cos(g.yaw - F.a)); t.p = g.p; t.yaw = o.yaw; t.tilt = o.p; times(about(0, 1, 0, -o.yaw, E), 0, Q, j * 4, t.q);
+    const t = T[i], dx = g.x - F.x, dy = g.y - F.y, hip = P[LEGS[i]], [U, L] = R.long[i], j = LEGS[i] + 2, o = sole(R, i, P[j], Q, j * 4, t.was); t.x = (c * dx + n * dy) / h; t.z = (n * dx - c * dy) / h; t.y = (g.z - F.z) / h + g.up; t.d = atan2(sin(g.yaw - F.a), cos(g.yaw - F.a)); t.p = g.p; t.yaw = o.yaw; t.tilt = o.p;
+    // A side step lands flat. The captured walk can already be rolling that shoe onto its edge.
+    t.sideStep = !!F.aside || g.hop;
+    if (t.sideStep) { t.q[0] = t.q[1] = t.q[2] = t.tilt = 0; t.q[3] = 1; }
+    else times(about(0, 1, 0, -o.yaw, E), 0, Q, j * 4, t.q);
     // how high the ankle would be, and whether the leg reaches down to it
     const roll = g.on && goes ? clamp((-.05 - t.p) * 2, 0, .3) : 0;      // the foot behind rolls farther over its ball before the hips have to come down
     over(R, i, t.x, t.z, t.y, t.p - roll, t.d, set(t, t.p - roll), A); const r = hypot(A[0] - hip[0], A[2] - hip[2]), most = (U + L) * .985; need = max(need, (hip[1] + hop - sink - A[1] - sqrt(max(.05, most * most - r * r))) * (g.on ? 1 : 1 - ease(clamp(g.up / .07, 0, 1))));
@@ -188,7 +199,10 @@ function stand(R, F, s, h, c, n, dt, hop, sink, goes) {
     // a leg in the air doesn't snap straight: it comes to its full length softly, and stands on it from where it was
     const soft = most * .97, give = D > soft ? D - soft - (most - soft) * (1 - Math.exp((soft - D) / (most - soft))) : 0, ends = g.on && goes && !g.long ? 1 - (((down[i].left - s.phase) % 1 + 1) % 1) / s.often / .06 : 0; g.soft = max(ends, clamp((g.soft || 0) * (g.on ? max(0, 1 - dt * 14) : 1) + (g.on ? 0 : dt * 24), 0, 1)); bend(R, j, U, L, clamp(D - give * g.soft, .3, most), D, clamp(t.d - t.yaw, -.9, .9) * .5);
     // the foot, flat or on its ball or heel, as the step has it; the toes stay on the ground while the heel lifts
-    for (let k = 0; k < 4; k++) Q[(j + 2) * 4 + k] = G[k]; spin(about(0, 1, 0, -t.yaw), j + 3); if (g.on && tilt < 0 && !goes) { turn(Q, (j + 3) * 4, [0, 0, 1], v_); spin(about(1, 0, 0, atan2(v_[1], v_[2])), j + 3); } else spin(about(1, 0, 0, t.tilt - tilt), j + 3); spin(about(0, 1, 0, t.d), j + 3); hang(R, BELOW[i]);
+    for (let k = 0; k < 4; k++) Q[(j + 2) * 4 + k] = G[k];
+    if (t.sideStep) Q.set(g.on && tilt < 0 ? about(0, 1, 0, t.d) : G, (j + 3) * 4);
+    else { spin(about(0, 1, 0, -t.yaw), j + 3); if (g.on && tilt < 0 && !goes) { turn(Q, (j + 3) * 4, [0, 0, 1], v_); spin(about(1, 0, 0, atan2(v_[1], v_[2])), j + 3); } else spin(about(1, 0, 0, t.tilt - tilt), j + 3); spin(about(0, 1, 0, t.d), j + 3); }
+    hang(R, BELOW[i]);
     // and however far the heel is up, they lie on the ground and not in it
     const o = (j + 3) * 4, ball = P[j + 3][1] - R.joint[j + 3][1] - (g.z - F.z) / h; turn(Q, o, TOE, v_); const dips = asin(clamp(-v_[1] / TOE[2], -1, 1)), may = asin(clamp(ball / TOE[2], 0, 1)); if (dips > may) spin(about(v_[2], 0, -v_[0], may - dips), j + 3);
   });

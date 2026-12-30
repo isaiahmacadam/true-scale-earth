@@ -53,7 +53,13 @@ export class Footwork {
   // the nearest people get feet that hold; list is sorted by distance
   step(dt, list, me) {
     if (!(dt > 0)) return; if (this.people.frame % 20 === 0) this.manners.sit(list); let n = 0, sat = 0;
-    for (const p of list) { if (CLIPS[p.clip].seat) continue; if (p.d < NEAR && n < MOST && stands(p.clip).upright && (!p.blend || stands(p.was).upright)) { this.pose(p, dt); n++; } else if (n < MOST && this.shy(p, dt, me)) n++; else if (n < MOST && p.d < NEAR && p.tip && low(p.clip)) { this.base(p, p.live ||= this.spare.pop() || new Float32Array(N)); p.feet = null; this.slope(p, p.live); n++; } else if (p.live) this.rest(p); }
+    // Keep the nearest walkers and every reserved seat. A dodge can use an empty seat row.
+    let free;
+    for (const p of list) {
+      if (CLIPS[p.clip].seat) continue;
+      const active = p.leap || p.feet?.aside || p.feet?.recover;
+      if (active && n >= MOST && free === undefined) free = LIVE - min(SEATED, list.reduce((k, q) => k + (CLIPS[q.clip].seat ? 1 : 0), 0));
+      if ((p.d < NEAR || active) && (n < MOST || active && n < free) && stands(p.clip).upright && (!p.blend || stands(p.was).upright)) { this.pose(p, dt); n++; } else if (n < MOST && this.shy(p, dt, me)) n++; else if (n < MOST && p.d < NEAR && p.tip && low(p.clip)) { this.base(p, p.live ||= this.spare.pop() || new Float32Array(N)); p.feet = null; this.slope(p, p.live); n++; } else if (p.live) this.rest(p); }
     // Whoever sits gets the height of their seat and their ground, also farther away than that, or they would drop when you walk up to them. In a crowd that
     // is SEATED of them, those in sight on your own floor first, then the rest of that floor: in a tall building the people above and below you are near as well
     for (let turn = 0; turn < 4; turn++) for (const p of list) { if (!CLIPS[p.clip].seat || (me && abs(p.z - me.z) > FLOOR ? 2 : 0) + (p.seen === false ? 1 : 0) !== turn) continue; if (sat < SEATED) { if (!this.shy(p, dt, me)) { this.base(p, p.live ||= this.spare.pop() || new Float32Array(N)); p.feet = null; } sat++; } else if (p.live) this.rest(p); }
@@ -109,12 +115,18 @@ export class Footwork {
     const w = p.jolt ? this.recoil(p.jolt) : 0;
     { const f = (1 - w) * clamp((F.ax * c + F.ay * n) * .030, -.11, .13), e = (1 - w) * clamp((F.ax * n - F.ay * c) * .034, -.13, .13), y = clamp((p.look || 0) * .32, -.42, .42); if (abs(f) + abs(e) > .004) swing(m, ALL, [1, f, 0, -f, 1, -e, 0, e, 1], [0, .9, 0]); if (abs(y) > .01 && !p.clip.startsWith('strum')) swing(m, TRUNK, [cos(y), 0, sin(y), 0, 1, 0, -sin(y), 0, cos(y)], SPINE); if (p.jolt) this.reel(p, m, c, n, w); }
     const k = p.stride || 1, frame = Math.floor(t * FRAMES) % FRAMES; LEG.forEach((L, i) => { const s = sole(A, L.foot, L.ankle, SOLES[i]); s.stand = K.on[i][frame] || (!!clip.secs && max(0, s.up) < .04); });
-    plan(F, { h, t, gait, period: gait ? clip.far * h * k / max(.3, go) : 0, k, leap: p.leap, soles: SOLES, land: K.land, down: K.down, share: K.share, secs: clip.secs, spot: clip.spot, quiet: clip.secs && K.on.every((o) => o[frame]) }, dt, (x, y, z) => this.ground(x, y, z));
+    plan(F, { h, t, gait, period: gait ? clip.far * h * k / max(.3, go) : 0, k, leap: p.leap, person: p, distant: p.d >= NEAR, soles: SOLES, land: K.land, down: K.down, share: K.share, secs: clip.secs, spot: clip.spot, quiet: clip.secs && K.on.every((o) => o[frame]) }, dt, (x, y, z) => this.ground(x, y, z));
+    if (F.balance && !p.jolt) for (const side of [-1, 1]) {
+      const b = side < 0 ? 5 : 8, lift = abs(F.balance) - side * F.balance * .25;
+      const pivot = (j) => { const v = JOINT[j]; return [0, 4, 8].map(k => { const o = j * 12 + k; return m[o] * v[0] + m[o + 1] * v[1] + m[o + 2] * v[2] + m[o + 3]; }); };
+      swing(m, [b + 1, b + 2], tip(1, 0, -.85 * lift), pivot(b + 1));
+      swing(m, [b, b + 1, b + 2], tip(.25, side, -lift), pivot(b));
+    }
     this.legs(p, F, m, h, c, n, dt, gait, w);
   }
   // bends the legs so that the feet are where they belong
   legs(p, F, m, h, c, n, dt, gait, recoil = 0) {
-    const X = F.x, Y = F.y, hop = p.leap ? sin(clamp(p.leap.t / p.leap.long, 0, 1) * PI) * .13 : 0, T = F.legs.map((g, i) => { const L = LEG[i], dx = g.x - X, dy = g.y - Y, o = L.thigh, J = L.hip; return { x: (c * dx + n * dy) / h, z: (n * dx - c * dy) / h, y: (g.z - p.z) / h + g.up + hop * .5, d: wrap(g.yaw - F.a), hx: m[o] * J[0] + m[o + 1] * J[1] + m[o + 2] * J[2] + m[o + 3], hy: m[o + 4] * J[0] + m[o + 5] * J[1] + m[o + 6] * J[2] + m[o + 7], hz: m[o + 8] * J[0] + m[o + 9] * J[1] + m[o + 10] * J[2] + m[o + 11] }; });
+    const X = F.x, Y = F.y, hop = F.rise || 0, T = F.legs.map((g, i) => { const L = LEG[i], dx = g.x - X, dy = g.y - Y, o = L.thigh, J = L.hip; return { x: (c * dx + n * dy) / h, z: (n * dx - c * dy) / h, y: (g.z - p.z) / h + g.up, d: wrap(g.yaw - F.a), hx: m[o] * J[0] + m[o + 1] * J[1] + m[o + 2] * J[2] + m[o + 3], hy: m[o + 4] * J[0] + m[o + 5] * J[1] + m[o + 6] * J[2] + m[o + 7], hz: m[o + 8] * J[0] + m[o + 9] * J[1] + m[o + 10] * J[2] + m[o + 11] }; });
     const ankle = (t, tilt) => { const r = tilt > 0 ? HEEL : BALL, b = r - r * cos(tilt) - LOW * sin(tilt); t.ax = t.x + cos(t.d) * b; t.az = t.z - sin(t.d) * b; t.ay = t.y + LOW * cos(tilt) - r * sin(tilt); return hypot(t.ax - t.hx, t.az - t.hz); };
     // Bending the knees to catch a bump also helps reach the planted
     // foot. Use the deeper bend for both.
