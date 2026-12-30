@@ -13,11 +13,14 @@ WATER = SEA + .35      # where the game draws the water, seaLevel in 09_pack.py;
 RAILS, BOULDERS = range(16, 22), {34: .7, 35: 1.15, 36: 2., 37: 1.15}      # kinds of railings, and of boulders with their heights, see src/world/edges.js
 
 
-def lowest(side=SIDE):
-    """The lowest surface of a model that people walk on within `side` metres of each whole metre, NONE where there is none."""
+def lowest(side=SIDE, but=()):
+    """The lowest surface of a model that people walk on within `side` metres of each whole metre, NONE where there is none.
+    `but`: outlines whose surfaces don't count, such as steps that end on the ground below them."""
     f = CACHE / "walks.json"; z = np.full((H // 2 + 1, W // 2 + 1), NONE, np.float32)
     if not f.exists(): return z
-    for t in np.array(json.loads(f.read_text()), float).reshape(-1, 3, 3):
+    T = np.array(json.loads(f.read_text()), float).reshape(-1, 3, 3)
+    if len(but): T = T[~shapely.covers(shapely.union_all(but), shapely.points(T[:, :, :2])).all(1)]
+    for t in T:
         x, y = t[:, 0] + OX - X0, t[:, 1] + OY - Y0; i0, i1, j0, j1 = max(0, math.floor(x.min())), min(W // 2, math.ceil(x.max())), max(0, math.floor(y.min())), min(H // 2, math.ceil(y.max()))
         w = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0])
         if i1 < i0 or j1 < j0 or abs(w) < 1e-6: continue
