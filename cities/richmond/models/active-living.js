@@ -100,7 +100,7 @@ function yard(s) {
   s.prism([[-570, -213], [-554, -213], [-554, -187], [-570, -187]], .9, 6.7, block, { solid: true, top: roofing }); for (const [a, b] of [[[-570, -187.1], [-570, -213]], [[-554, -187.1], [-570, -187.1]]]) { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], L = len(a, b); s.box(...m, 6.65, a[0] === b[0] ? .3 : L, a[0] === b[0] ? L : .3, .45, white); }
   s.prism([[-571.8, -234.2], [-565.9, -234.2], [-565.9, -213], [-571.8, -213]], .9, 7, block, { solid: true, top: roofing }); s.box(-559.8, -199, 6.7, 3.6, 15, 4.7, { c: '#9aa0a3', r: .6, m: .3, finish: FINISH.strips }); s.box(-565.5, -196, 6.7, 3.4, 7, 1.3, { c: '#a4a9ab', r: .5, m: .5 });
   const z = zMain, W = plane([-565.8, -213], [-565.8, -233.83], z), S = plane([-565.8, -233.83], [-553.2, -233.83], z), N = plane([-554, -213.1], [-565.8, -213.1], z); for (const w of [W, S, N]) { sheet(s, w, 0, w.L, 5.2, 99, metal); sheet(s, w, 0, w.L, .9, 5.2, block); } doors(s, S, 5.4, 7.6, 2.05, door); s.solid([[-565.8, -233.83], [-553.2, -233.83]], 11, false);
-  for (const [y0, y1, P] of [[-187, -206, LOW], [-206, -213, MIDDLE]]) sheet(s, plane([-554, y0], [-554, y1], (x) => on(P, x)), 0, y0 - y1, 6.6, 99, metal);
+  for (const [y0, y1, P] of [[-187, -206, LOW], [-206, -213.1, MIDDLE]]) sheet(s, plane([-554, y0], [-554, y1], (x) => on(P, x)), 0, y0 - y1, 6.6, 99, metal);
 }
 
 // the court to the west, with the tall glass of the pool below the highest roof

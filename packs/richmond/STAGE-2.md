@@ -1,14 +1,14 @@
 # Stage 2 for Richmond: the recognisable core
 
-A handoff for the AI agent that takes this over. Written 2026-12-30. The goal is in [Build a city](../../docs/BUILD_A_CITY.md): about ten spots that a local would know, and somebody who knows Richmond names them from pictures without being told.
+**Finished on 2026-12-30: eight spots are built, and [the progress below](#progress) says what is true, what is a guess and what is still open.** The rest was written as a handoff and stays for whoever builds the next spots. The goal is in [Build a city](../../docs/BUILD_A_CITY.md): about ten spots that a local would know, and somebody who knows Richmond names them from pictures without being told.
 
-Stage 1 is finished: the map has true ground, streets, water, trees and building shapes. Every front is still a guess of the pipeline, and nothing has been compared with a photo.
+Stage 1 is finished: the map has true ground, streets, water, trees and building shapes. Away from the eight spots every front is still a guess of the pipeline.
 
 ## Before you start
 
 1. Follow [AGENTS.md](../../AGENTS.md), starting with your own model in [APPROVED_MODELS.md](../../APPROVED_MODELS.md).
 2. Ask your person whether you may leave the note on GitHub for this work (`richmond/core: station`). There is none yet.
-3. Work on the branch `richmond/recognisable-core`. Fetch it before every push, because more than one agent works on this fork. Never force-push.
+3. Work on a branch of your own. Fetch it before every push, because more than one agent works on this fork. Never force-push.
 4. Try the web addresses [below](#web-addresses-to-allow). If some are refused, give your person the list of those, and go on with what needs none.
 
 ## Set up
