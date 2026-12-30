@@ -106,9 +106,11 @@ function beside(s) {
   // every sidewalk stands a kerb higher than the scanned land, so the lowest of the eight steps, from 13.14 m, lies in it: drawn from there, the foot stood in a pit with open sides
   const slabs = { ...sidewalk, run: Math.atan2(k[1], k[0]) }; s.ground([f(A, -1.6), f(B, -1.6), f(B, 0), f(A, 0)], slabs);
   // The map has no ground where a stair hangs less than 2.2 m above it, so that piece is laid here. The paving on top hides its edges, the corner of lawn below the second flight and a darker strip
-  // along the wall. It comes before the flights: an overlay lies on the highest ground there is so far. Beside the wall the mapped sidewalk rises 18 mm above the land, so it lies 22 mm higher, up to
-  // the path of the map, which is drawn over it
-  s.ground([f(A, .3), f(B, .3), f(B, 3.45), f(A, 3.45)], slabs); s.ground([f(A, 3.45), f(B, 3.45), f(B, 6.95)], slabs); for (const w of [.55, 1.73, 2.91]) { const m = [A[0] - .71264 * w, A[1] + .70153 * w]; for (const [a, b, up] of [[-1.64, 5.7, .022], [5.7, 7, .012]]) s.overlay(steps(a, b, .72).map((d) => f(m, d)), 1.18, slabs, up); }
+  // along the wall. From the first landing on its edge runs to the corner of the path of the map, and it ends below that path. It lies 24 mm higher, because the mapped sidewalk
+  // rises up to 18 mm above the land, and only 10 mm where it goes under the path
+  s.ground([f(A, .3), f(B, .3), f(B, 3.45), f(A, 3.45)], slabs); s.ground([f(A, 3.45), f(B, 3.45), f(B, 6.95)], slabs);
+  const edge = along([[3.45, -.04], [5.78, .885], [5.86, .95]]), lift = along([[5.1, .024], [5.78, .01]]), lay = (d, i) => { const w = mix(edge(d), 3.5, i / 3), x = A[0] + k[0] * d - k[1] * w, y = A[1] + k[1] * d + k[0] * w; return [x, y, s.height([x, y]) + lift(d)]; }, ds = [...steps(-1.64, 3.45, .72), ...steps(3.45, 5.78, .72).slice(1), 5.86];
+  for (let n = 1; n < ds.length; n++) for (let i = 0; i < 3; i++) s.panel(lay(ds[n - 1], i), lay(ds[n], i), lay(ds[n], i + 1), lay(ds[n - 1], i + 1), slabs);
   for (let i = 1; i < rows.length; i++) { const [[a, za], [b, zb]] = [rows[i - 1], rows[i]]; if (zb > za) s.steps(at(A, a, za), at(B, a, za), at(A, b, zb), at(B, b, zb), tread, { rise: .164, under: THICK }); else s.ground([at(A, a, za), at(B, a, za), at(B, b, zb), at(A, b, zb)], paving, { under: THICK }); }
   // a plate of .3 m with a kerb and a railing on both sides, open below
   const e = [.71264, -.70153], off = (p, w) => [p[0] + e[0] * w, p[1] + e[1] * w]; for (const [p, w] of [[A, .15], [B, -.15]]) for (let i = 1; i < rows.length; i++) { const [[a, za], [b, zb]] = [rows[i - 1], rows[i]], q = off(p, w); s.coping([at(q, a, za), at(q, b, zb)], .28, .3, smooth, { sink: THICK, solid: false }); s.railing(steps(0, 1, 1 / Math.round((b - a) / 1.2)).map((t) => at(q, mix(a, b, t), mix(za, zb, t) + .28)), .78, steel, 1.5); }
