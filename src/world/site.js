@@ -271,7 +271,7 @@ export class Site {
   // Where the mapped land was cleared down to a bed within a step of the edge, the wall goes down to that bed: the land measured there is no longer drawn.
   // `beside`: the height of ground at a place that this site doesn't know yet, because another model lays it or because it comes later; -Infinity where nothing has to rise to it, null for the mapped land.
   ledges(style, foot = -2, beside = () => null) {
-    const seen = new Map(), key = (p) => p.map((v) => Math.round(v * 50)).join(); for (const [a, b, c, u] of this.tiles) for (const [p, q] of [[a, b], [b, c], [c, a]]) { const k = [key(p), key(q)].sort().join('|'), o = seen.get(k); if (o) o.n++; else seen.set(k, { p, q, u, n: 1 }); }
+    const seen = new Map(), key = (p) => `${Math.round(p[0] * 50)},${Math.round(p[1] * 50)},${Math.round(p[2] * 50)}`; for (const [a, b, c, u] of this.tiles) for (const [p, q] of [[a, b], [b, c], [c, a]]) { const i = key(p), j = key(q), k = i < j ? i + '|' + j : j + '|' + i, o = seen.get(k); if (o) o.n++; else seen.set(k, { p, q, u, n: 1 }); }
     for (const { p, q, u, n } of seen.values()) {
       if (n > 1) continue; const L = Math.hypot(q[0] - p[0], q[1] - p[1]), m = Math.max(1, Math.round(L / 2)), nx = (q[1] - p[1]) / L * .06, ny = -(q[0] - p[0]) / L * .06, on = (t) => [0, 1, 2].map((d) => mix(p[d], q[d], t));
       for (const [e, f] of this.pieces(p, q, m, (near, z) => near === null ? 0 : near < z - .012 ? 1 : 2, .04)) {
@@ -291,7 +291,8 @@ export class Site {
   // An edge from p to q in m equal pieces, each of them cut once more where the built ground beside it begins, ends or changes sides: `kind` says what that ground is, from its height or null
   // and the height of the edge. Judged by its middle alone, a piece ran on past the end of its neighbour and stood in the open as a thin board.
   pieces(p, q, m, kind, reach) {
-    const L = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = (q[1] - p[1]) / L * .02, ny = -(q[0] - p[0]) / L * .02, near = (t) => { const z = mix(p[2], q[2], t); return kind(this.land.at(mix(p[0], q[0], t) + nx, mix(p[1], q[1], t) + ny, z + reach, 0), z); }, n = Math.max(1, Math.ceil(L / m / .25)) * m, cuts = [0];
+    const L = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = (q[1] - p[1]) / L * .02, ny = -(q[0] - p[0]) / L * .02, beside = this.land.along(p[0] + nx, p[1] + ny, q[0] + nx, q[1] + ny); if (!beside.length) return Array.from({ length: m }, (_, i) => [i / m, (i + 1) / m]);
+    const near = (t) => { const z = mix(p[2], q[2], t); let best = null, any = null; for (const o of beside) if (t >= o.from && t <= o.to) { const h = o.h + o.d * t; if (h <= z + reach && (best === null || h > best)) best = h; if (!o.over && (any === null || h > any)) any = h; } return kind(best ?? any, z); }, n = Math.max(1, Math.ceil(L / m / .25)) * m, cuts = [0];
     for (let i = 1, was = near(.5 / n); i <= n; i++) {
       if (i % (n / m) === 0) cuts.push(i / n); if (i === n) break; const is = near((i + .5) / n); if (is === was) continue;
       let a = (i - .5) / n, b = (i + .5) / n; while ((b - a) * L > .002) { const t = (a + b) / 2; if (near(t) === was) a = t; else b = t; } cuts.push(b); was = is;
@@ -302,7 +303,7 @@ export class Site {
   // Every free edge gets a strip of its own surface that runs on `wide` metres below its neighbour, and a face up or down to it where the two differ by a step.
   // Edges over water, and those `step` or more above or below the land, stay as they are: they need a real wall (`ledges`, `coping`). Not for floors beside a pond or a quay: the land there is not known to the decimetre.
   hem({ wide = .5, step = .7 } = {}) {
-    const seen = new Map(), key = (p) => p.map((v) => Math.round(v * 50)).join(), T = this.terrain, low = .05; for (const [a, b, c, , style] of this.tiles) for (const [p, q] of [[a, b], [b, c], [c, a]]) { const k = [key(p), key(q)].sort().join('|'), o = seen.get(k); if (o) o.n++; else seen.set(k, { p, q, style, n: 1 }); }
+    const seen = new Map(), key = (p) => `${Math.round(p[0] * 50)},${Math.round(p[1] * 50)},${Math.round(p[2] * 50)}`, T = this.terrain, low = .05; for (const [a, b, c, , style] of this.tiles) for (const [p, q] of [[a, b], [b, c], [c, a]]) { const i = key(p), j = key(q), k = i < j ? i + '|' + j : j + '|' + i, o = seen.get(k); if (o) o.n++; else seen.set(k, { p, q, style, n: 1 }); }
     for (const { p, q, style, n } of seen.values()) {
       const L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (n > 1 || !style || L < .05) continue; const nx = (q[1] - p[1]) / L, ny = -(q[0] - p[0]) / L, at = (t, d, z) => [mix(p[0], q[0], t) + nx * d, mix(p[1], q[1], t) + ny * d, z], skin = { ...style, tall: 0 };
       for (const [e, f] of this.pieces(p, q, Math.ceil(L / 2.5), (near, z) => near === null || near <= z - step ? 0 : near < z - .02 ? 1 : 2, step)) {

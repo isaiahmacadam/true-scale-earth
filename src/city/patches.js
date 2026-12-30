@@ -32,6 +32,21 @@ export class Patches {
     for (; e; e = this.next[e]) { const k = this.of[e], px = X - q[k], py = Y - q[k + 1], ux = q[k + 3], uy = q[k + 4], vx = q[k + 6], vy = q[k + 7], w = ux * vy - vx * uy, u = (px * vy - vx * py) / w, v = (ux * py - px * uy) / w; if (u < -1e-4 || v < -1e-4 || u + v > 1.0002) continue; const h = (q[k + 2] + q[k + 5] * u + q[k + 8] * v) / STEPS; if (h <= z + step && (best === null || h > best)) best = h; if (!q[k + 9] && (any === null || h > any)) any = h; }
     return best ?? any;                                // under solid ground there is nowhere to be: come out on top of it
   }
+
+  // The same for many places on one line: between which t, from 0 to 1, each triangle lies on it, and its height there as h + d * t. Asked place by place, a long edge looked through the same squares again and again.
+  along(x0, y0, x1, y1) {
+    const q = this.all, out = [], X = x0 * STEPS, Y = y0 * STEPS, dx = x1 * STEPS - X, dy = y1 * STEPS - Y, W = x1 - x0, flat = Math.abs(W) < 1e-9, last = Math.floor(Math.max(x0, x1) / CELL);
+    for (let i = Math.floor(Math.min(x0, x1) / CELL); i <= last; i++) {
+      const a = flat ? y0 : y0 + (y1 - y0) * Math.min(1, Math.max(0, (i * CELL - x0) / W)), b = flat ? y1 : y0 + (y1 - y0) * Math.min(1, Math.max(0, ((i + 1) * CELL - x0) / W)), end = Math.floor((Math.max(a, b) + 1e-6) / CELL);
+      for (let j = Math.floor((Math.min(a, b) - 1e-6) / CELL); j <= end; j++) for (let e = this.cells.get(i * 65536 + j); e; e = this.next[e]) {
+        const k = this.of[e], ux = q[k + 3], uy = q[k + 4], vx = q[k + 6], vy = q[k + 7], w = ux * vy - vx * uy, px = X - q[k], py = Y - q[k + 1], u = (px * vy - vx * py) / w, v = (ux * py - px * uy) / w, du = (dx * vy - vx * dy) / w, dv = (ux * dy - dx * uy) / w, r = 1.0002 - u - v, dr = -du - dv;
+        if (u < -1e-4 && u + du < -1e-4 || v < -1e-4 && v + dv < -1e-4 || r < 0 && r + dr < 0) continue;      // all of it on the far side of one edge: most of them
+        let from = 0, to = 1; if (du > 0) from = Math.max(from, (-1e-4 - u) / du); else if (du < 0) to = Math.min(to, (-1e-4 - u) / du); if (dv > 0) from = Math.max(from, (-1e-4 - v) / dv); else if (dv < 0) to = Math.min(to, (-1e-4 - v) / dv); if (dr > 0) from = Math.max(from, -r / dr); else if (dr < 0) to = Math.min(to, -r / dr);
+        if (from <= to && !out.some((o) => o.k === k)) out.push({ k, from, to, h: (q[k + 2] + q[k + 5] * u + q[k + 8] * v) / STEPS, d: (q[k + 5] * du + q[k + 8] * dv) / STEPS, over: q[k + 9] });
+      }
+    }
+    return out;
+  }
 }
 
 // The height of every surface at one place, one above the other. Only the checks in tools/ ask for it, so it stands outside the class and never gets into the game

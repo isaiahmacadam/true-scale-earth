@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Where the ground of a model meets the mapped ground: Site.ledges closes the side of both, and tools/check-seams.mjs finds what stays open, tools/check-stubs.mjs what runs on into the open
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { FINISH, KERB, Site } from '../src/world/site.js'; import { Mesh } from '../tools/check-openings.mjs'; import { footAt, seamAt } from '../tools/check-seams.mjs'; import { strips } from '../tools/check-stubs.mjs';
+import { Patches } from '../src/city/patches.js'; import { FINISH, KERB, Site } from '../src/world/site.js'; import { Mesh } from '../tools/check-openings.mjs'; import { footAt, seamAt } from '../tools/check-seams.mjs'; import { strips } from '../tools/check-stubs.mjs';
 
 // a floor of 10 by 10 m at height z in a land of height `land`
 const site = (z, land) => { const T = { ground: land, level: land }, s = new Site(T); s.ground([[0, 0, z], [10, 0, z], [10, 10, z], [0, 10, z]], { c: '#888888' }); s.ledges({ c: '#777777' }); return s; };
@@ -40,4 +40,12 @@ test('the check sees a board that stands in the open, and leaves a curb, a wall 
   const land = plate(0, 0, 10, 10, 1), up = (x, z0, z1, y0 = 3, y1 = 6) => [x, y0, z0, x, y1, z0, x, y1, z1, x, y0, z0, x, y1, z1, x, y0, z1], see = (t, ground = land) => strips([['the map', Float32Array.from([...ground, ...t]), Float32Array.from(ground), NONE]]).length;
   assert.ok(see(up(5, 1, 1.15)) > 50); assert.equal(see([...up(5, 1, 1.15), ...up(5.12, 1, 1.15), ...plate(5, 3, 5.12, 6, 1.15)]), 0);      // a curb has a top
   assert.equal(see(up(5, 1, 3)), 0); assert.equal(see(up(5, 1, 1.02)), 0); assert.equal(see(up(5, 1, 1.15), [...plate(0, 0, 5, 10, 1), ...plate(5, 0, 10, 10, 1.15)]), 0);
+});
+test('the ground along a line is the same as asked for point by point', () => {
+  const L = new Patches(); let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, p = (x, y) => [x + rnd() * 14, y + rnd() * 14, rnd() * 3]; for (let i = 0; i < 300; i++) { const x = rnd() * 60 - 30, y = rnd() * 60 - 30; L.add(p(x, y), p(x, y), p(x, y), i % 3 === 0); }
+  let n = 0; for (let i = 0; i < 400; i++) {
+    const a = [rnd() * 80 - 40, rnd() * 80 - 40], b = i % 4 ? [rnd() * 80 - 40, rnd() * 80 - 40] : i % 8 ? [a[0], a[1] + 9] : [a[0] - 9, a[1]], l = L.along(...a, ...b);
+    for (let k = 0; k <= 40; k++) { const t = k / 40, z = rnd() * 3; let best = null, any = null; for (const o of l) if (t >= o.from && t <= o.to) { const h = o.h + o.d * t; if (h <= z && (best === null || h > best)) best = h; if (!o.over && (any === null || h > any)) any = h; } const is = best ?? any, was = L.at(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z, 0); if (was !== null) n++; if (is === null || was === null) assert.equal(is, was); else assert.ok(Math.abs(is - was) < 1e-6, `${is} ${was}`); }
+  }
+  assert.ok(n > 5000, `${n} places with ground`);
 });
