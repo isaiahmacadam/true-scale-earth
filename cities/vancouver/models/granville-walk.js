@@ -11,7 +11,8 @@
 // it is not less than that.
 // The three flights beside the bridge: a photo of 2012 shows an open railing with several rails, its top about 1.06 m above the steps, and on the upper flight
 // an edge that reaches only 25 to 30 cm below the steps. Estimated: that the two lower flights, whose underside the photo doesn't show, are as thin and open
-// below too, the plate of .3 m, the kerbs, the distance of the posts, and that the side along the wall of the square, which the photo doesn't show, has a railing.
+// below too, the plate of .3 m, the kerbs, the distance of the posts, what the ground below is paved with, and that the side along the
+// wall of the square, which the photo doesn't show, has a railing.
 // Along the right edge of the bridge the scan also sees something level 3.4 m above the road. What it is is unknown, so it is left out.
 // 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
@@ -101,12 +102,14 @@ function bridge(s) {
 
 // three flights with two landings beside the end of the bridge, up from West Cordova Street
 function beside(s) {
-  const A = [600.3, 165.9], B = [598.1, 168.1], k = [.70153, .71264], at = (p, d, z) => [p[0] + k[0] * d, p[1] + k[1] * d, z], THICK = .3, rows = [[-1.6, 13.14], [0, 13.14], [2.07, 14.45], [3.45, 14.45], [6.95, 16.66], [8.25, 16.66], [11.95, 18.87], [13.4, 18.87]];
-  for (let i = 1; i < rows.length; i++) { const [[a, za], [b, zb]] = [rows[i - 1], rows[i]]; if (zb > za) s.steps(at(A, a, za), at(B, a, za), at(A, b, zb), at(B, b, zb), tread, { rise: .164, under: THICK }); else s.ground([at(A, a, za), at(B, a, za), at(B, b, zb), at(A, b, zb)], i === 1 ? sidewalk : paving, { under: i === 1 ? null : THICK }); }
+  const A = [600.3, 165.9], B = [598.1, 168.1], k = [.70153, .71264], at = (p, d, z) => [p[0] + k[0] * d, p[1] + k[1] * d, z], THICK = .3, rows = [[0, 13.26], [2.07, 14.45], [3.45, 14.45], [6.95, 16.66], [8.25, 16.66], [11.95, 18.87], [13.4, 18.87]];
+  // every sidewalk stands a kerb higher than the scanned land, so the lowest of the eight steps, from 13.14 m, lies in it: drawn from there, the foot stood in a pit with open sides
+  s.ground([[A, -1.6], [B, -1.6], [B, 0], [A, 0]].map(([p, d]) => at(p, d, null)), sidewalk); for (let i = 1; i < rows.length; i++) { const [[a, za], [b, zb]] = [rows[i - 1], rows[i]]; if (zb > za) s.steps(at(A, a, za), at(B, a, za), at(A, b, zb), at(B, b, zb), tread, { rise: .164, under: THICK }); else s.ground([at(A, a, za), at(B, a, za), at(B, b, zb), at(A, b, zb)], paving, { under: THICK }); }
   // a plate of .3 m with a kerb and a railing on both sides, open below. The map has no ground where a stair hangs less than 2.2 m above it, so that piece is laid here
-  const e = [.71264, -.70153], off = (p, w) => [p[0] + e[0] * w, p[1] + e[1] * w]; for (const [p, w] of [[A, .15], [B, -.15]]) for (let i = 2; i < rows.length; i++) { const [[a, za], [b, zb]] = [rows[i - 1], rows[i]], q = off(p, w); s.coping([at(q, a, za), at(q, b, zb)], .28, .3, smooth, { sink: THICK, solid: false }); s.railing(steps(0, 1, 1 / Math.round((b - a) / 1.2)).map((t) => at(q, mix(a, b, t), mix(za, zb, t) + .28)), .78, steel, 1.5); }
-  const C = off(A, .3), D = off(B, -.3), low = ([d, z]) => [at(C, d, z - THICK), at(D, d, z - THICK)]; for (let i = 2; i < rows.length; i++) { const [a, b] = low(rows[i - 1]), [c, d] = low(rows[i]); s.face([a, b, d, c], under, false); }
+  const e = [.71264, -.70153], off = (p, w) => [p[0] + e[0] * w, p[1] + e[1] * w]; for (const [p, w] of [[A, .15], [B, -.15]]) for (let i = 1; i < rows.length; i++) { const [[a, za], [b, zb]] = [rows[i - 1], rows[i]], q = off(p, w); s.coping([at(q, a, za), at(q, b, zb)], .28, .3, smooth, { sink: THICK, solid: false }); s.railing(steps(0, 1, 1 / Math.round((b - a) / 1.2)).map((t) => at(q, mix(a, b, t), mix(za, zb, t) + .28)), .78, steel, 1.5); }
+  const C = off(A, .3), D = off(B, -.3), low = ([d, z]) => [at(C, d, z - THICK + .01), at(D, d, z - THICK + .01)]; for (let i = 1; i < rows.length; i++) { const [a, b] = low(rows[i - 1]), [c, d] = low(rows[i]); s.slab([a, b, d, c], .02, { top: null, edge: smooth, under }); }      // 1 cm below the kerbs, or their lower edges shine through
   const f = (p, d) => at(p, d, null); s.ground([f(A, .3), f(B, .3), f(B, 3.45), f(A, 3.45)], sidewalk); s.ground([f(A, 3.45), f(B, 3.45), f(B, 6.95)], sidewalk);
+  { const mid = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]; s.overlay([.3, 3.45, 7].map((d) => f(mid, d)), 3.11, { ...sidewalk, run: Math.atan2(k[1], k[0]) }); }      // the lawn of the map reaches in under the second flight with a pointed corner
   // From the side of the bridge one can walk below. What stops people there hangs 30 cm below the second flight, at its open side and across, as below the covered ways of the station: only where the head would be in the concrete
   const z = (d) => mix(14.45, 16.66, (d - 3.45) / 3.5) - THICK, rail = (p, a, q, b, h) => s.rails.push(...at(p, a).slice(0, 2), ...at(q, b).slice(0, 2), z(a), h - .3); for (let d = 3.45; d < 6.9; d += .5) rail(C, d, C, d + .5, z(d)); for (let d = 6.2; d > 3.5; d -= .76) rail(C, d, D, d, z(d - .38));
 }
