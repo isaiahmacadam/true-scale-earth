@@ -1,0 +1,6 @@
+bc_092g015_3_1_2_xyes_8_utm10_20170714.copc.laz
+bc_092g015_3_1_4_xyes_8_utm10_20170714.copc.laz
+bc_092g015_3_2_1_xyes_8_utm10_20170714.copc.laz
+bc_092g015_3_2_2_xyes_8_utm10_20170714.copc.laz
+bc_092g015_3_2_3_xyes_8_utm10_20170714.copc.laz
+bc_092g015_3_2_4_xyes_8_utm10_20170714.copc.laz

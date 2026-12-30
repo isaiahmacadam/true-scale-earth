@@ -1,0 +1,22 @@
+{
+  "id": "richmond",
+  "name": "Richmond",
+  "crs": "EPSG:3157",
+  "origin": [489900, 5445900],
+  "heights": "CGVD2013",
+  "extent": [488900, 5444900, 490900, 5446900],
+  "bbox": [-123.152308, 49.156824, -123.124822, 49.174849],
+  "where": { "lat": 49.165837, "lon": -123.138562, "tz": "America/Vancouver", "clock": 12 },
+  "seasons": { "Blossom": 90, "Summer": 213, "Autumn": 299, "Winter": 1 },
+  "drives": "right",
+  "overture_release": "2026-12-16.0",
+  "lidar_base": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/BC/Lower_Mainland_2016/",
+  "lidar_tiles": "lidar_tiles.txt",
+  "sea_level": 0.0,
+  "tallest": {
+    "metres": 45,
+    "name": "Estimate from the southern towers at Richmond Centre",
+    "source": "https://catalogue.data.gov.bc.ca/dataset/lidarbc-open-lidar-data-portal",
+    "date": "2026-12-29"
+  }
+}
