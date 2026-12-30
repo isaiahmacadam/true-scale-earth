@@ -106,4 +106,19 @@ Hand it back to your person when a needed source stays refused, when no usable p
 
 ## Progress
 
-Nothing of stage 2 has been built yet.
+### Richmond–Brighouse Station
+
+The start at (127, 234) now looks across No. 3 Road towards the station at (164, 254). It used to face west towards the mall. After building, run these from the project root:
+
+```
+CITY=richmond node tools/look-around.mjs /tmp/brighouse --routes Brighouse --every 20
+CITY=richmond node tools/look-around.mjs /tmp/arrival --at "127,234,28.39"
+```
+
+The first command follows two mapped footpaths. One crosses the road from the west (56 m including the approach). The other follows the frontage from the north (100 m). These are inspection routes, not verified accessible entrances.
+
+At eye level the old view framed only a nearby storefront. The new view shows the station across the road. From (136, 256) looking east, a continuous wall with small repeated windows hides the platform. Verify the open bays and the relationship of the platform to the roof before replacing that wall.
+
+**For Claude:** The station is still a generated building. In the current map, tile 2_3 has two stucco buildings at the station, indices 10 and 11. Their west portions top out at 6.88 and 6.93 m and their east portions at 13.87 and 13.94 m. The deck grid at (160, 256) reads 8.67 m. These are elevations in the packed game data, not fresh measurements. Check the two roof levels, the guideway and its southern end against the original scans before modelling. Compare the street view with two dated photos by different photographers.
+
+The network proxy returned HTTP 403 for the [station category](https://commons.wikimedia.org/wiki/Category:Richmond%E2%80%93Brighouse_station), upload.wikimedia.org, both [height sources](README.md#heights), both Overture hosts, both OpenStreetMap hosts and www.richmond.ca. The shape check stopped on the CanElevation file `bc_092g015_3_1_2_xyes_8_utm10_20170714.copc.laz` with `Tunnel connection failed: 403 Forbidden`. Repeat it with the scans available. No new model or photo comparison is claimed.
