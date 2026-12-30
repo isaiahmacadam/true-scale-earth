@@ -10,8 +10,9 @@ export const body = (X, Y, z, a, vx = 0, vy = 0) => ({ x: X, y: Y, z, a, vx, vy,
 export function follow(F, X, Y, z, a, dt) {
   const q = min(1, dt * 16), vx = (X - F.x) / dt, vy = (Y - F.y) / dt, w = wrap(a - F.a) / dt, bx = F.vx, by = F.vy; F.vx += (vx - F.vx) * q; F.vy += (vy - F.vy) * q; F.turn += (w - F.turn) * q; const s = min(1, dt * 7); F.ax += ((F.vx - bx) / dt - F.ax) * s; F.ay += ((F.vy - by) / dt - F.ay) * s; F.x = X; F.y = Y; F.a = a; F.z = z; F.speed2 = vx * vx + vy * vy;
 }
+const TURN = 5;      // how fast a foot on the ground tilts when a walk is disturbed, in radians a second
 // long: seconds, for a step of its own; otherwise it lasts as long as the walk says. t: where in the walk it begins
-export function lift(g, long, t) { g.up0 = g.on ? 0 : g.up; g.p0 = g.p; g.on = false; g.since = 0; g.long = long; g.t = 0; g.x0 = g.x; g.y0 = g.y; g.z0 = g.z; g.y1 = g.yaw; g.late = g.zt = g.tx = g.ty = g.angle = g.dp = g.du = undefined; g.sure = g.early = g.hop = g.wait = false; if (!long) g.from = t; g.ox = g.x - g.wx; g.oy = g.y - g.wy; }
+export function lift(g, long, t) { g.up0 = g.on ? 0 : g.up; g.p0 = g.p; g.on = false; g.since = 0; g.long = long; g.t = 0; g.x0 = g.x; g.y0 = g.y; g.z0 = g.z; g.y1 = g.yaw; g.late = g.zt = g.tx = g.ty = g.angle = g.dp = g.du = undefined; g.sure = g.early = g.hop = g.wait = false; g.tip = 0; if (!long) g.from = t; g.ox = g.x - g.wx; g.oy = g.y - g.wy; }
 // how far a foot that stands has been left behind by the body, in body heights
 const left = (F, g, h) => hypot(g.wx + F.vx * .22 - g.x, g.wy + F.vy * .22 - g.y) / h + abs(wrap(g.wyaw + F.turn * .15 - g.yaw)) * .16;
 
@@ -70,7 +71,7 @@ function aside(F, { h, leap, person }, dt, ground, c, n) {
   }
   for (let i = 0; i < 2; i++) {
     const g = legs[i];
-    if (g.on) { g.up = 0; g.p *= max(0, 1 - dt * 16); continue; }
+    if (g.on) { g.up = 0; g.p -= clamp(g.p * min(1, dt * 16), -TURN * dt, TURN * dt); continue; }
     g.t += dt / g.long;
     const u = min(1, g.t + 1e-8), arc = sin(PI * u), left = (1 - u) * g.long;
     // During flight the body leads and the trailing knee comes through early.
@@ -119,7 +120,7 @@ function aside(F, { h, leap, person }, dt, ground, c, n) {
 // h: height. t: where in the movement they are, 0 to 1. gait: do they walk? period: seconds for two steps, k: how long the strides are, 1 as in the movement.
 // soles: per foot x, z, up, p, yaw and `stand`. land, down, share: when and where each foot comes down, and how much of the time it stands. secs, spot, quiet, leap: see footwork.js. path: a foot in the air goes the way it goes in the movement
 export function plan(F, o, dt, ground) {
-  const { h, t, gait, period, k, leap, soles, land, down, share, secs, spot, quiet, path } = o, { x: X, y: Y, z: Z, a } = F, c = cos(a), n = sin(a), go = F.vx * c + F.vy * n, fresh = !F.legs; F.legs ||= SIDE.map(() => ({ on: false, x: 0, y: 0, z: Z, yaw: 0, t: 1, long: 0, wx: 0, wy: 0, up: 0, p: 0, since: 0 })); F.rest += dt;
+  const { h, t, gait, period, k, leap, soles, land, down, share, secs, spot, quiet, path } = o, { x: X, y: Y, z: Z, a } = F, c = cos(a), n = sin(a), go = F.vx * c + F.vy * n, fresh = !F.legs; F.legs ||= SIDE.map(() => ({ on: false, x: 0, y: 0, z: Z, yaw: 0, t: 1, long: 0, wx: 0, wy: 0, up: 0, p: 0, tip: 0, since: 0 })); F.rest += dt;
   // A step of its own can land a fraction before the walking footfall. Keep that
   // landing instead of fitting another whole stride into the last frame.
   const landing = i => gait && ((land[i] - t) % 1 + 1) % 1 < .12;
@@ -132,9 +133,9 @@ export function plan(F, o, dt, ground) {
     if (path && gait && F.gait) { const by = h * (k - F.k) * s.x; g.px += c * by; g.py += n * by; if (!g.on && !g.long) { g.ox -= c * by; g.oy -= n * by; } }
     // a foot on the ground rolls as the movement has it. However it stood when that began, it gets there softly, unless it is the one that sets off
     if (!leap && !F.aside && path && gait && g.on && (g.stand || F.gait)) {
-      if (!F.gait || !(g.since > dt)) { g.hp = g.p - g.cp; g.hu = g.up - g.cup; } const q = Math.exp(-dt * 12); g.p = g.cp + (g.hp *= q); g.up = max(0, g.cup + (g.hu *= q));
-      // and its heel comes up early when it has been left farther behind than a steady walk has it at this moment
-      const on = ((g.x - X) * c + (g.y - Y) * n) / h, back = down[i].off + go * (((down[i].left - t) % 1 + 1) % 1) * period / h - on; if (F.gait && g.stand && on < 0) g.p -= clamp((back - .09) * 2, 0, .5);
+      if (!F.gait || !(g.since > dt)) { g.hp = g.p - g.cp; g.hu = g.up - g.cup; } const q = max(Math.exp(-dt * 12), 1 - TURN * dt / (abs(g.hp) + 1e-9)); g.p = g.cp + (g.hp *= q); g.up = max(0, g.cup + (g.hu *= q));
+      // and its heel comes up early, but no higher, when it has been left farther behind than a steady walk has it at this moment
+      const on = ((g.x - X) * c + (g.y - Y) * n) / h, back = down[i].off + go * (((down[i].left - t) % 1 + 1) % 1) * period / h - on, tip = F.gait && g.stand && on < 0 ? clamp((back - .09) * 2, 0, .5) : 0; g.tip = F.gait ? g.tip + clamp(tip - g.tip, -TURN * dt, TURN * dt) : 0; g.p = min(g.p, max(0, g.p) - g.tip);
       // After a flat landing the heel can rise, but the foot cannot rock back onto it for a second heel strike.
       if (g.hop) g.p = min(0, g.p);
     }
