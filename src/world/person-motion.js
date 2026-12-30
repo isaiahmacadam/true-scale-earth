@@ -39,19 +39,32 @@ const frame = (t, s) => (s.round % t.rounds + s.phase + t.start) * t.n;
 function hang(R, list) { for (const j of list) { const k = PARENT[j], J = R.joint[j], K = R.joint[k], p = P[k]; turn(Q, k * 4, [J[0] - K[0], J[1] - K[1], J[2] - K[2]], v_); const o = P[j]; o[0] = p[0] + v_[0]; o[1] = p[1] + v_[1]; o[2] = p[2] + v_[2]; } }
 function hips(R) { for (let n = 0; n < 3; n++) { P[PELVIS][n] = at[n]; P[SPINE][n] = at[n] + at[n + 3]; } }
 
+// After a turn, a stop or a step aside the foot that stands can be closer to the body, or farther behind it, than the walk has it. Waiting for its
+// usual moment to leave would drag it a long way behind, and the hips down with it. So the next step comes sooner, until both agree again.
+function hurry(s, F, v, often, h, dt) {
+  if (!F.legs || !F.gait || !s.off) return 1; const c = cos(F.a), n = sin(F.a); let q = 1;
+  F.legs.forEach((g, i) => {
+    const { x, left } = s.off[i], rest = ((left - s.phase) % 1 + 1) % 1; if (!g.on || !g.stand || rest > .8) return;
+    const on = ((g.x - F.x) * c + (g.y - F.y) * n) / h, by = max(0, abs((g.x - F.x) * n - (g.y - F.y) * c) / h - .1), room = (on < 0 ? -hypot(on, by) : on) - x, way = v * max(0, rest / often - dt) / h, late = clamp((way - room - .09) / .08, 0, 1);
+    q = max(q, 1 + late * (1 - s.run) * (clamp(min(way / max(.02, room), rest / often / max(dt, .001)), 1, max(1, mix(1.22, 1.5, clamp((v - 1.6) / .8, 0, 1)) / often)) - 1));
+  });
+  return q;
+}
+
 // The clock of the feet and what they do now. state: what is remembered of somebody.
 export function advance(state, p, now, R) {
   const [x, z, y_, a] = p.draw[0], y = -y_, dt = clamp(now - (state.last ?? now), 0, .25), s = state; let F = s.feet;
-  if (F && (now - s.last > .6 || hypot(x - F.x, y - F.y) > .5 + 9 * dt)) F = null; s.last = now;
+  // whoever was out of sight for a moment has walked on meanwhile, and so have their feet
+  if (F && (now - s.last > .25 || hypot(x - F.x, y - F.y) > .5 + 9 * dt)) F = null; s.last = now;
   if (!F) { F = s.feet = body(x, y, z, a, cos(a) * p.v, sin(a) * p.v); F.last = p.n % 2; } else if (dt) follow(F, x, y, z, a, dt);
   // Whoever is pushed or steps aside faster than they walk takes side steps, one foot after the other, and no long strides that carry them along
-  const spot = p.clip.startsWith('jogSpot'), go = F.vx * cos(a) + F.vy * sin(a), aside = abs(F.vx * sin(a) - F.vy * cos(a)), goes = !spot && !p.clip.startsWith('stand') && (go > .12 || p.v > .12) && !(aside > (s.goes ? .45 : .3) && aside > max(0, go) * (s.goes ? 1.2 : .9)), active = spot || goes, wants = +(!!R.run && /^(jog|trot|chase)/.test(p.clip)), h = p.height;
+  const spot = p.clip.startsWith('jogSpot'), go = F.vx * cos(a) + F.vy * sin(a), aside = abs(F.vx * sin(a) - F.vy * cos(a)), goes = !spot && !p.clip.startsWith('stand') && (go > .12 || p.v > .12) && !(aside > (s.goes ? .45 : .3) && aside > max(0, go) * (s.goes ? 1.2 : .9)), active = spot || goes, wants = +(!!R.run && (/^(jog|trot|chase)/.test(p.clip) || goes && s.run > .5 && go > 1.9)), h = p.height;
   s.round ??= p.n % 5; s.phase ??= p.phase % 1; const fresh = s.run === undefined;      // whoever sat or lay since you first saw them hasn't walked yet either
   // off from standing: with the foot that is farther behind, seen along the way they go, while the other one stands. A run begins there too, and not in the air between two steps, and if one foot is on its way already, it is that one
   if (goes && !s.goes && F.legs) { const v = hypot(F.vx, F.vy), [dx, dy] = v > .1 ? [F.vx / v, F.vy / v] : [cos(a), sin(a)], [l, r] = F.legs.map((g) => (g.x - x) * dx + (g.y - y) * dy), i = wants && F.legs[0].on !== F.legs[1].on ? +F.legs[0].on : abs(l - r) > .06 ? +(r < l) : 1 - F.last, first = wants ? R.run : R.walk; if (s.mix < .3) { s.run = wants; s.phase = (wants ? first.land[1 - i] : first.land[i] + first.down[i].share) % 1; } } s.goes = goes;
   s.mix = fresh ? +active : clamp(s.mix + (active ? 4 : -5) * dt, 0, 1); s.run = fresh ? wants : clamp(s.run + (wants > s.run ? 4 : -4) * dt, min(s.run, wants), max(s.run, wants));
   // how often they step goes by the whole way the feet have to make, how long the strides are by the way ahead
-  const v = max(.3, hypot(go, aside * 1.6)), { often: calm, k } = spot ? { often: 1 / .74, k: 0 } : pace(R, v, h, ease(s.run)), often = calm * clamp(k / 1.35, 1, 2.2); s.often = often; s.k = spot ? 0 : max(0, go) / v * k * calm / often;      // thrown forward faster than anybody walks: quicker steps, and none longer than legs are
+  const v = max(.3, hypot(go, aside * 1.6)), { often: calm, k } = spot ? { often: 1 / .74, k: 0 } : pace(R, v, h, ease(s.run)), short = spot ? 1 : clamp(k / 1.35, 1, 2.2) / (1 - .3 * clamp((abs(F.turn) - 1) / 2, 0, 1)), often = calm * short * (goes ? hurry(s, F, v, calm * short, h, dt) : 1); s.often = often; s.k = spot ? 0 : max(0, go) / v * k / short;      // in a sharp turn, or thrown forward faster than anybody walks: quicker steps, and none longer than legs are
   if (active || s.mix > 0) { s.phase += (active ? 1 : .5) * often * dt; if (s.phase >= 1) { s.phase -= 1; s.round++; } }
   return { F, dt, goes, spot, active, go, aside };
 }
@@ -76,10 +89,10 @@ function own(R, state, p, now, help) {
   const far = clamp(s.k, .35, 1.4), wide = 1 + (far - 1) * .85; at.fill(0); if (run < 1) sample(walk, frame(walk, s), 1, wide, !holds); if (run > 0) sample(r, frame(r, s), run === 1 ? 1 : run, spot ? .9 : clamp(1 + (far - 1) * .6, .7, 1.25), !holds);
   if (holds) {
     hips(R); hang(R, REST); const K = run > .5 && r ? r : walk, share = r ? mix(walk.share, r.share, run) : walk.share;
-    LEGS.forEach((g, i) => { land[i] = r ? mix(walk.land[i], r.land[i], run) : walk.land[i]; down[i].x = r ? mix(walk.down[i].x, r.down[i].x, run) : K.down[i].x; down[i].z = r ? mix(walk.down[i].z, r.down[i].z, run) : K.down[i].z; const o = SOLES[i], on = r ? mix(walk.down[i].share, r.down[i].share, run) : walk.down[i].share, less = on * (1 - (run > .5 ? clamp(1 / s.k, .62, 1) : clamp(1.22 - .22 * s.k, .88, 1))) / 2; land[i] += less; down[i].x -= less * K.far; sole(R, i, P[g + 2], Q, (g + 2) * 4, o); const u = (((s.phase - land[i]) % 1 + 1) % 1 - on + 2 * less) / (1 - on + 2 * less); o.stand = u < 0; o.up = max(0, o.up) + (u < 0 ? 0 : .012 * sin(PI * u) + LIFT * min(1, less / .04) * ease(min(1, min(u, 1 - u) / .14))); down[i].left = land[i] + on - 2 * less; if (!active) Object.assign(o, R.idle.stand[i], still); });
+    LEGS.forEach((g, i) => { land[i] = r ? mix(walk.land[i], r.land[i], run) : walk.land[i]; down[i].x = r ? mix(walk.down[i].x, r.down[i].x, run) : K.down[i].x; down[i].z = r ? mix(walk.down[i].z, r.down[i].z, run) : K.down[i].z; const o = SOLES[i], on = r ? mix(walk.down[i].share, r.down[i].share, run) : walk.down[i].share, less = on * (1 - (run > .5 ? clamp(1 / s.k, .62, 1) : clamp(1.22 - .22 * s.k, .88, 1))) / 2; land[i] += less; down[i].x -= less * K.far; sole(R, i, P[g + 2], Q, (g + 2) * 4, o); const u = (((s.phase - land[i]) % 1 + 1) % 1 - on + 2 * less) / (1 - on + 2 * less); o.stand = u < 0; o.up = max(0, o.up) + (u < 0 ? 0 : .012 * sin(PI * u) + LIFT * min(1, less / .04) * ease(min(1, min(u, 1 - u) / .14))); down[i].left = land[i] + on - 2 * less; const off = (s.off ||= [{}, {}])[i]; off.left = down[i].left; down[i].off = off.x = (down[i].x - (on - 2 * less) * (r ? mix(walk.far, r.far, run) : walk.far)) * s.k; if (!active) Object.assign(o, R.idle.stand[i], still); });
     if (dt || !F.legs) {
       if (!active && F.legs) for (const g of F.legs) if (!g.on && !g.long) lift(g, (aside > .3 ? .16 : .22) * min(1, sqrt(h)), 0);
-      plan(F, { h, t: s.phase, gait: goes, period: 1 / s.often, k: s.k, leap: p.leap, person: p, distant: p.d > HOLD, soles: SOLES, land, down, share, secs: active ? undefined : 1, spot, quiet: true, path: true }, dt, help?.ground || ((x, y, z) => z));
+      plan(F, { h, t: s.phase, gait: goes, period: 1 / s.often, k: s.k, step: (r ? mix(walk.far, r.far, run) : walk.far) * s.k / 2, leap: p.leap, person: p, distant: p.d > HOLD, soles: SOLES, land, down, share, secs: active ? undefined : 1, spot, quiet: true, path: true }, dt, help?.ground || ((x, y, z) => z));
     }
   } else { F.legs = null; F.rise = 0; }
   if (s.mix < 1) sample(R.idle, (now + p.n * .31) * R.idle.frames / R.idle.secs, 1 - ease(s.mix));
