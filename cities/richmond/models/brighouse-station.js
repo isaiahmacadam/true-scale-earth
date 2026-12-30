@@ -83,7 +83,7 @@ function eastWall(s) {
 }
 
 function hall(s) {
-  const W = PLAT - .1; s.clear(ring(W, WALL, S0 - .5, HEAD)); s.ground(ring(W, WALL, S0 - .5, HEAD).map((q) => [...q, HALL]), tile);
+  const W = PLAT - .1; s.clear(ring(W, WALL, S0 - .5, HEAD)); s.ground(ring(W, WALL, S0 - .5, HEAD).map((q) => [...q, HALL]), tile); block(s, WALL - .05, WALL + .12, S0 - .5, HEAD, 1, HALL + .06, concrete);
   // towards the street: glass between grey posts on a low wall
   const foot = Math.min(...[232, 246, 260].map((y) => s.terrain.ground(W - .5, y))) - .4; block(s, W - .12, W + .12, S0 - .3, HEAD, foot, HALL + .3, concrete); s.curtain([W, HEAD, HALL + .3], [W, S0 - .3, HALL + .3], [W, HEAD, 8.6], [W, S0 - .3, 8.6], { bay: 3.4, row: 2, glass, frame: metal }); for (const y of every(S0 - .3, HEAD, 3.4)) block(s, W - .02, W + .16, y - .07, y + .07, HALL, 8.7, metal); s.solid([[W, S0 - .3], [W, HEAD]], 8.6, false);
   // the stair, with moving stairs on both sides
@@ -124,7 +124,10 @@ function entrance(s) {
 function forecourt(s) {
   const X = [165.2, 178.6], edge = [214.6]; while (edge.at(-1) < 228) edge.push(edge.at(-1) + (edge.length % 2 ? 1.75 : .55)); edge.push(S0 - .5);
   s.clear(ring(...X, edge[0], S0 - .5));
-  for (let i = 0; i < edge.length - 1; i++) s.ground([[X[0], edge[i]], [X[1], edge[i]], [X[1], edge[i + 1]], [X[0], edge[i + 1]]], i % 2 ? strip : pale);
+  // it rises gently to the floor of the hall, so that nobody meets a step at the entrance, and ends beside it at the height of the ground
+  const across = [X[0], PLAT - .1, WALL, X[1]], from = 224.8, h = (x, y) => { const g = s.height([x, y]); return x === X[0] || x === X[1] || y < from ? g : mix(g, HALL, (y - from) / (edge.at(-1) - from)); };
+  for (let i = 0; i < edge.length - 1; i++) for (let k = 0; k < 3; k++) s.ground([[across[k], edge[i]], [across[k + 1], edge[i]], [across[k + 1], edge[i + 1]], [across[k], edge[i + 1]]].map(([x, y]) => [x, y, h(x, y)]), i % 2 ? strip : pale);
+  const y = edge.at(-1); for (const k of [0, 2]) { const [a, b] = [across[k], across[k + 1]]; s.panel([b, y, 1], [a, y, 1], [a, y, h(a, y)], [b, y, h(b, y)], concrete); s.panel([a, y, 1], [b, y, 1], [b, y, h(b, y)], [a, y, h(a, y)], concrete); }
 }
 
 // --- the track and its trains ----------------------------------------------------------------------------------------
