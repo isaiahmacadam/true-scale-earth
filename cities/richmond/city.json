@@ -13,6 +13,7 @@
   "lidar_base": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/BC/Lower_Mainland_2016/",
   "lidar_tiles": "lidar_tiles.txt",
   "sea_level": 0.0,
+  "low_ground": -1.0,
   "tallest": {
     "metres": 45,
     "name": "Estimate from the southern towers at Richmond Centre",
