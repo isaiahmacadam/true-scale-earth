@@ -121,12 +121,13 @@ The start at (127, 234) looks across No. 3 Road towards the station at (164, 254
 
 Every model says at its top what was measured, what is from photos and what is a guess. The photos are in `cities/richmond/landmarks.json`.
 
+**The test by a person, 2026-12-30:** the contributor behind this work named all eight pictures without names correctly: spots 1 to 4 and 6 to 8, and City Hall's terrace. The lakes came with a question mark, as "Minoru Park". They knew the list of spots beforehand. Spot 5 was built later and wasn't among the pictures.
+
 **Still open:**
 
 - Spot 5: who took the six photos that a contributor sent, and when. Photos of the south wall's western part, the west wall south of the court, the plant yard, and the east end of the north hall. The map also has two narrow stairs there that aren't built yet, at (-481, -198) and (-499, -166).
 - A newer photo of the front of the Arenas, and a second photo of the lakes since they were rebuilt.
 - A photo of the terrace west of City Hall. Its walls, paving and rails are guesses.
 - The mall has a second arch at (71, 130) and a long blue glass roof behind it, and a new entrance to the west that opened in 2026. None of them is built.
-- **The test by a person who knows Richmond:** show them pictures of the spots without names. No AI can do this part.
 
 **For whoever changes a model with ground of its own** (`s.clear`, `s.ground`): the hole in the mapped ground is part of the tiles, so run `node tools/built.mjs richmond`, then step 05, `21_stairs.py`, steps 06 to 09, `21_slabs.py` and `23_inside.py`. It needs the shared repairs that [PR 43](https://github.com/isaiahmacadam/true-scale-earth/pull/43) waits for.
