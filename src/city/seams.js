@@ -39,7 +39,9 @@ export function seams(P, N, A, I, lawns) {
       const i0 = ax + Math.min(0, bx, cx) | 0, i1 = Math.min(399, ax + Math.max(0, bx, cx)), j1 = Math.min(399, -az - Math.min(0, bz, cz));
       for (let j = -az - Math.max(0, bz, cz) | 0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const g = grid[j * 400 + i]; if (g) for (const s of cells[g]) {
         const x = s.x - ax, z = s.z - az, u = (x * cz - cx * z) / w, v = (bx * z - x * bz) / w; if (u < 0 || v < 0 || u + v > 1) continue;
-        const d = pos[a + 1] * (1 - u - v) + pos[b + 1] * u + pos[c + 1] * v - s.y; if (s.d === null || Math.abs(d) < Math.abs(s.d)) s.d = d;
+        const d = pos[a + 1] * (1 - u - v) + pos[b + 1] * u + pos[c + 1] * v - s.y; if (s.d === null || Math.abs(d) < Math.abs(s.d)) {
+          const m = A.a[I.a[q] * 4]; s.d = d; s.shore = m === 31 || m === 32;
+        }
       } }
     }
   };
@@ -66,7 +68,10 @@ export function seams(P, N, A, I, lawns) {
   const shut = (s) => { let lo = 99, hi = -99; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const f = faces.get(cell(s.x + i * .25, -s.z + j * .25)); if (f) { lo = Math.min(lo, f[0]); hi = Math.max(hi, f[1]); } } return Math.min(hi, s.y) - Math.max(lo, s.y + s.d) > -s.d * .6; };
   for (const { e: [a, b], at, nx, nz } of steps) for (let i = 1; i < at.length; i++) {
     const two = [at[i - 1], at[i]], cap = I.shoreCaps?.get(a) === b; if (!two.some((s) => s.d !== null && s.d < -RISE[0] && s.d > -RISE[1] && !shut(s))) continue; if (two.some((s) => s.d === null ? cap : s.d < -(cap ? CAP : RISE[1]))) continue;      // where the drop below a cap is deeper, the wall behind it closes it
-    const k = P.n / 3, m = cap ? GRANITE : lawns.has(A.a[a * 4]) && A.a[a * 4] !== SLAB ? EARTH : CURB, low = Math.min(...two.map((s) => s.d ?? 0)); for (const up of [0, 1]) for (const s of two) { P.push(pos[a * 3] + (pos[b * 3] - pos[a * 3]) * s.t, s.y + (up ? 0 : (cap ? -CAP : s.d ?? low) - ASIDE), pos[a * 3 + 2] + (pos[b * 3 + 2] - pos[a * 3 + 2]) * s.t); N.push(nx * 127, 0, nz * 127, 0); A.push(m, 0, 0, 0); } I.push(k, k + 1, k + 3, k, k + 3, k + 2);
+    // A tall riser from paving to the foreshore continues the wall down to
+    // the water. A bright strip of curb here would cut across the rockweed.
+    const masonry = A.a[a * 4] === 3 && two.some((s) => s.shore && s.d < -CAP);
+    const k = P.n / 3, m = cap || masonry ? GRANITE : lawns.has(A.a[a * 4]) && A.a[a * 4] !== SLAB ? EARTH : CURB, low = Math.min(...two.map((s) => s.d ?? 0)); for (const up of [0, 1]) for (const s of two) { P.push(pos[a * 3] + (pos[b * 3] - pos[a * 3]) * s.t, s.y + (up ? 0 : (cap ? -CAP : s.d ?? low) - ASIDE), pos[a * 3 + 2] + (pos[b * 3 + 2] - pos[a * 3 + 2]) * s.t); N.push(nx * 127, 0, nz * 127, 0); A.push(m, 0, 0, 0); } I.push(k, k + 1, k + 3, k, k + 3, k + 2);
   }
 }
 
@@ -201,6 +206,19 @@ export function shoulder(p, top, stones) {
     const c = [rows[i - 1][k], rows[i][k], rows[i][k + 1], rows[i - 1][k + 1]], e = [0, 1, 2].map((m) => c[2][m] - c[0][m]), f = [0, 1, 2].map((m) => c[3][m] - c[1][m]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n) || 1; out.push([c, n.map((m) => m / l)]);
   }
   return out;
+}
+
+// The corners of a metre of rock shift by up to 35 cm on each axis. That can leave a fall of
+// half a metre squeezed into 5 cm beside the chosen diagonal a-c, stretching the pebbles into
+// stripes. Take b-d only if both new faces spread out and face up. Keep the waterline.
+export function rockDrop(p, a, b, c, d, sea) {
+  a *= 3; b *= 3; c *= 3; d *= 3;
+  const low = p[b + 1] < p[d + 1] ? b : d;
+  if (p[low + 1] <= sea || Math.min(p[a + 1], p[c + 1]) - p[low + 1] <= .5) return false;
+  const area = (i, j, k) => (p[j + 2] - p[i + 2]) * (p[k] - p[i]) - (p[j] - p[i]) * (p[k + 2] - p[i + 2]);
+  if (Math.abs(area(a, c, low)) >= .05 * Math.hypot(p[a] - p[c], p[a + 2] - p[c + 2])) return false;
+  const wide = .05 * Math.hypot(p[b] - p[d], p[b + 2] - p[d + 2]);
+  return area(b, d, a) > wide && area(d, b, c) > wide;
 }
 
 // The shore continues under the land so that no slit opens at the water's edge. Only omit a face if

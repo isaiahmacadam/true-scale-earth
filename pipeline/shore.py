@@ -18,7 +18,7 @@ import common, overhead
 FILE = ROOT / "cities" / CITY / "seawall.json"; SPEC = json.loads(FILE.read_text()) if FILE.exists() else {}
 SEA = CFG.get("sea_level", .35); HARD = 2.6                    # metres either side of a path's middle that are level
 KERB = .15                                                     # m: paving over the land, as in src/city/tile.worker.js
-SAND, UNDER = 1024, 2048                                       # flags in the shore grid: sand, and hidden under the land
+SAND, UNDER, LEVEL = 1024, 2048, 4096                         # sand, hidden under land, and sand level with the walk
 parts = lambda g: [l for l in shapely.get_parts(shapely.line_merge(g)) if l.geom_type == "LineString" and l.length > .5] if not g.is_empty else []
 
 
@@ -138,8 +138,12 @@ def descents(rows, sea, near, path, read, foot, things=(), ways=()):
         if not n: continue
         if more:
             body, new = l.buffer(wide / 2, cap_style="flat"), LineString([c[1], l.coords[1]]).buffer(wide / 2, cap_style="flat")
-            if low < SEA + .35 or new.intersects(path) or len(things.query(body, "intersects")) or any(not onward(ways.geometries[k], c[1], v, more, new) for k in ways.query(new, "dwithin", distance=ASIDE)): continue      # + .35: where the game draws the water
-        out.append((l, wide, top, low, r, notch(l, wide, sea)))
+            nearby = ways.query(new, "dwithin", distance=ASIDE)
+            if low < SEA + .35 or new.intersects(path) or len(things.query(body, "intersects")) or any(not onward(ways.geometries[k], c[1], v, more, new) for k in nearby): continue      # + .35: where the game draws the water
+        # When the stairs borrow the start of a continuing footway the landing
+        # is on that path. Running the cut on to the water would take it away.
+        landing = more and any(ways.geometries[k].dwithin(Point(np.array(l.coords[1]) + v * .5), wide / 2) for k in nearby)
+        out.append((l, wide, top, low, r, notch(l, wide, sea, landing)))
     return out
 
 
@@ -153,10 +157,10 @@ def onward(way, foot, v, more, new):
     return bool(clear[k:].all() and (side < .4 + np.maximum(on - more, 0)).all() and (on > np.maximum.accumulate(on) - .05).all())
 
 
-def notch(l, wide, sea):
+def notch(l, wide, sea, landing=False):
     """The ground that a flight down to the shore takes out of the land: its own width, and on from its foot to the beach."""
     b = Point(l.coords[-1]); own = l.buffer(wide / 2 + .1, cap_style="flat", join_style="mitre"); gap = b.distance(sea)
-    if gap < .05: return own
+    if landing or gap < .05: return own
     q = nearest_points(sea, b)[0]; far = (gap + .5) / gap; return own.union(LineString([b, (b.x + (q.x - b.x) * far, b.y + (q.y - b.y) * far)]).buffer(wide / 2 + .1, cap_style="round"))
 
 
@@ -323,7 +327,9 @@ def foreshore(seg_sand, water, decks=Polygon(), paved=Polygon()):
     pad = lambda a: np.pad(a, 1); s, n = pad(np.where(ok, z, 0).astype(np.float32)), pad(ok.astype(np.uint8)); add = lambda a: a[:-1:2, :-1:2] + a[1::2, :-1:2] + a[:-1:2, 1::2] + a[1::2, 1::2]
     N = add(n); Zn = np.where(N > 0, add(s) / np.maximum(N, 1), -9); del s, n, z, ok                 # one node per whole metre
     past = past_crest(layer("segment")) if any("crest" in q for q in SPEC.get("sloped", [])) else None; land = covered(sea, past); beaches = [g.buffer(50) for g in shapely.get_parts(seg_sand.buffer(2)) if g.area > 1500 and (burn([g.buffer(4)], 1.0) > 0)[sea].any()]; area = np.pad(burn([zone(), *beaches], 1.0) > 0, ((0, 1), (0, 1)), "edge")      # every beach of the city, but no playground behind a quay
-    top = overhead.lowest() - overhead.ROOM; have = (N > 0) & (Zn > -.45) & (Zn < np.where(heap, 6, 3.4)) & (Zn < top) & ~land; foot = slopes(have, Zn, land, np.pad(burn([common.built().buffer(1)], 1.0) > 0, ((0, 1), (0, 1)), "edge")); np.save(CACHE / "slopes.npy", foot); area |= ndi.binary_dilation(foot, iterations=6); have &= area; have &= ndi.distance_transform_edt(~ndi.binary_opening(have & (Zn > .45))) < 14        # the scan also calls calm water ground: keep what lies beside something dry
+    # The steps down to the shore are walked on too, but they end on it: below_steps() makes room for them. With the room that a
+    # deck needs, the rock was cut away around every foot and the lowest step hung in the air.
+    top = overhead.lowest(but=[l.buffer(wide / 2, cap_style="flat").buffer(.3, join_style="mitre") for l, wide, *_ in down()]) - overhead.ROOM; have = (N > 0) & (Zn > -.45) & (Zn < np.where(heap, 6, 3.4)) & (Zn < top) & ~land; foot = slopes(have, Zn, land, np.pad(burn([common.built().buffer(1)], 1.0) > 0, ((0, 1), (0, 1)), "edge")); np.save(CACHE / "slopes.npy", foot); area |= ndi.binary_dilation(foot, iterations=6); have &= area; have &= ndi.distance_transform_edt(~ndi.binary_opening(have & (Zn > .45))) < 14        # the scan also calls calm water ground: keep what lies beside something dry
     fill = (ndi.binary_closing(have, iterations=2) | ndi.binary_closing(have | (land & area), iterations=4)) & area & ~land;      # no slit between the foot of the wall and the shore
     lab, m = ndi.label(fill | land); keep = np.unique(lab[land & ndi.binary_dilation(fill, iterations=2)]); keep = np.union1d(keep, np.unique(lab[heap & fill])); fill &= np.isin(lab, keep[keep > 0]); lab, m = ndi.label(fill, np.ones((3, 3))); size = np.bincount(lab.ravel()); fill &= size[lab] > 25      # a cell that touches the rest at a corner belongs to it, else it stays behind as a hole
     w = ndi.gaussian_filter(have.astype(np.float32), .7); zz = np.where(have, Zn, 0).astype(np.float32); zz = np.where(have, Zn, ndi.gaussian_filter(zz, .7) / np.maximum(w, 1e-3)); bad = ~(have | (fill & (w > .05))); near = ndi.distance_transform_edt(bad, return_distances=False, return_indices=True); zz = zz[tuple(near)]

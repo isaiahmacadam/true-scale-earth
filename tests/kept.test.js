@@ -72,8 +72,38 @@ test('XUltra checks each new shadow target and replaces a failed pair before use
     assert.equal(s.map.width, 2 * dots); assert.equal(kept.store.height, dots);
     e.shadows(sky, q); assert.equal(sky.dots(), dots);
     picture(); assert.equal(checks, fail + 2, 'no readback on the next picture');
-    e.shadows(sky, {}); assert.equal(kept.check, null);
+    e.shadows(sky, {}); assert.equal(kept.check, null); assert.equal(kept.smaller, null); assert.equal(kept.clearErrors, null);
     s.mapSize.set(1024, 1024); picture(); assert.equal(checks, fail + 2); assert.equal(disposed, fail + 2);
+  }
+});
+
+test('the restored level must also find two usable shadow targets or leave shadows off', async () => {
+  const { experiments } = await import('../src/experimental.js'), { Sky } = await import('../src/world/sky.js');
+  for (const limit of [0, 2304]) {
+    const { kept, s, picture } = city(box()), r = kept.r, gl = r.getContext(), e = experiments(false, 8);
+    r.capabilities = { maxTextureSize: 16384 };
+    const sky = Object.assign(Object.create(Sky.prototype), { kept, renderer: r, veil: 0 });
+    let fits = 0, checks = 0, hints = 0;
+    Object.assign(gl, { NO_ERROR: 0, FRAMEBUFFER_COMPLETE: 1, getError: () => 0, isContextLost: () => false,
+      checkFramebufferStatus() { checks++; return +(s.mapSize.x <= fits); } });
+    r.getContext = () => gl;
+    const state = { quality: 'xultra', experimental: true };
+    const game = { state, ui: { hint() { hints++; } }, set(k, v) { e.change(game, k, v, () => {}, apply); state[k] = v; apply(); } };
+    function apply() {
+      const q = e.detail(state, { shadow: 4096, reach: 1.5, far: 1e6 });
+      sky.sharp = q.shadow; e.shadows(sky, q, game, apply); s.mapSize = new THREE.Vector2(sky.dots(), sky.dots());
+    }
+    apply(); assert.equal(picture(), ''); await Promise.resolve();
+    fits = limit; const frame = picture(); await Promise.resolve();
+    assert.equal(hints, 1); assert.equal(state.quality, 'ultra');
+    if (limit) {
+      assert.match(frame, /live/); assert.equal(s.map.height, limit); assert.equal(kept.store.height, limit);
+      const before = checks; picture(); assert.equal(checks, before);
+    } else {
+      assert.equal(frame, ''); assert.equal(s.map, null); assert.equal(kept.store, null); assert.equal(kept.sun.castShadow, false);
+      fits = 8192; game.set('quality', 'xultra'); assert.equal(kept.sun.castShadow, true);
+      assert.match(picture(), /live/); assert.equal(s.map.height, fits);
+    }
   }
 });
 
@@ -110,8 +140,9 @@ test('when no shadow size fits, XUltra restores the preceding choice and photo m
     assert.deepEqual(hints, [`No room for XUltra shadows. Back to ${name}.`]);
     if (best) assert.equal(detail.factor, 2);
     else assert.deepEqual(buttons.map(b => b['aria-checked']), buttons.map(b => String(b.dataset.v === level)));
-    assert.equal(kept.check, null); assert.equal(kept.smaller, null); assert.equal(kept.clearErrors, null);
-    fits = true; assert.match(picture(), /live/); assert.equal(checks, best ? 3 : 5);
+    for (const fn of [kept.check, kept.smaller, kept.clearErrors]) assert.equal(typeof fn, 'function');
+    fits = true; assert.match(picture(), /live/); assert.equal(checks, best ? 5 : 7, 'both restored targets were checked');
+    picture(); assert.equal(checks, best ? 5 : 7, 'no readback between allocations');
     game.set('experimental', false); assert.equal(state.quality, level); assert.equal(state.beforeTrial, undefined);
     game.set('experimental', true);
     game.set('quality', 'xultra');

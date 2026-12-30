@@ -12,6 +12,18 @@ test('the shoulder leaves the paving at its own height and ends below the stones
   }
 });
 
+test('change the diagonal where one rock corner drops almost straight down', () => {
+  // West of Stanley Park, after the four corners shift. The low corner is 37 mm from the high edge.
+  const p = new Float32Array([19.838, 1.304, -71.331, 20.913, 1.432, -71.201, 20.744, 1.257, -72.208, 20.293, .610, -71.823]);
+  assert.ok(SEAMS.rockDrop(p, 0, 1, 2, 3, .35) && SEAMS.rockDrop(p, 2, 3, 0, 1, .35));
+  assert.ok(!SEAMS.rockDrop(p, 1, 2, 3, 0, .35), 'the other diagonal spreads the fall');
+  assert.ok(!SEAMS.rockDrop(p, 0, 1, 2, 3, .7), 'the waterline stays put');
+  const folded = p.slice(); folded[3] = 20; folded[5] = -72;
+  assert.ok(!SEAMS.rockDrop(folded, 0, 1, 2, 3, .35), 'the other diagonal would turn a face over');
+  p[10] = 1.2; assert.ok(!SEAMS.rockDrop(p, 0, 1, 2, 3, .35), 'a shallow dip');
+  p[10] = .61; p[9] = 19.9; assert.ok(!SEAMS.rockDrop(p, 0, 1, 2, 3, .35), 'an ordinary slope');
+});
+
 const data = new URL('../public/data/vancouver/', import.meta.url), read = (n) => { const b = gunzipSync(readFileSync(new URL(n, data))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 test('a real edge of paving with such a face below it is closed, near and far', { skip: !existsSync(new URL('city.json', data)) }, async (t) => {
   const man = JSON.parse(readFileSync(new URL('city.json', data))), send = globalThis.postMessage; t.mock.method(globalThis, 'fetch', async (u) => new Response(readFileSync(new URL(u))));

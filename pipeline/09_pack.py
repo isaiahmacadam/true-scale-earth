@@ -93,7 +93,7 @@ if __name__ == "__main__":
         print(f"{len(SEEN)} of {len(found)} notes from photos found their building")
     B, copies_, cut_ = copies.sort_out(B, LM)                # before anything is filed into tiles: a copy may lie across the border
     ground4 = np.load(CACHE / "ground4.npy"); ground = np.load(CACHE / "ground.npy", mmap_mode="r"); dsm = np.load(CACHE / "dsm.npy", mmap_mode="r"); fore = overhead.lone(overhead.rock(np.load(CACHE / "fore.npy", mmap_mode="r"), SAND, UNDER), drawn(water=True))
-    ride = promenade.profile(sea=G["sea"], roads=G["final"]["road"]); proms = promenade.packed(ride + promenade.quays(G, P["walks"])); crag = np.load(CACHE / "crag.npy", mmap_mode="r")      # the seawall path with heights of its own, and the rock beside it
+    ride = promenade.profile(sea=G["sea"], roads=G["final"]["road"], sand=G["final"]["sand"]); proms = promenade.packed(ride + promenade.quays(G, P["walks"])); crag = np.load(CACHE / "crag.npy", mmap_mode="r")      # the seawall path with heights of its own, and the rock beside it
     stood = copies.stand(B, lambda x, y: float(ground[int(np.clip(y + OY - Y0, 0, H // 2 - 1)), int(np.clip(x + OX - X0, 0, W // 2 - 1))])); print("parts of buildings brought down to the ground:", stood)
     print("buildings on piers set on their deck:", planks.on_piers(B, json.loads((ROOT / "cities" / CITY / "models/wharves.json").read_text())["wharves"]) if (ROOT / "cities" / CITY / "models/wharves.json").exists() else 0)
     import shapely.ops
@@ -116,7 +116,9 @@ if __name__ == "__main__":
     stairs = ROOT / "cities" / CITY / "models" / "outdoor-stairs.json"
     down = [r for r in json.loads(stairs.read_text()).get("up", []) if r[2] == 3] if stairs.exists() else []
     brims.dry_paths(wet, G["final"]["path"], (LX, LY), down)
-    granite = promenade.wall(G, ride); promenade.footing(fore, wet, granite, (LX, LY), G["sea"])
+    granite = promenade.wall(G, ride); rocks, front, outer_wall = promenade.offshore(G, granite, wet, fore, (LX, LY), q, proms)
+    promenade.footing(fore, wet, granite, (LX, LY), G["sea"])
+    promenade.sand_at_steps(fore, granite, (LX, LY), down)
     # decks: the difference to the cell before, else to the one in the row before, plus one, because 0 says that there is no deck. A third smaller
     e_ = d2_.astype(np.int32).ravel(); b_ = np.concatenate([[0], e_[:-1]]); u_ = np.concatenate([np.zeros(d2.shape[1], np.int32), e_[:-d2.shape[1]]]); e_ = np.where(e_ > 0, e_ - np.where(b_ > 0, b_, u_), 0); assert np.abs(e_).max() < 32767; e_ = np.where(d2_.ravel() > 0, ((e_ << 1) ^ (e_ >> 31)) + 1, 0).astype(np.uint16).reshape(d2.shape)
     slits = [l.simplify(.05) for l in [*G["rifts"], *ledges(G["road_deck"].difference(G["step"].buffer(.01)), G["step"], np.where(d2_ > 0, d2_ / 100. - 20, np.nan))]]        # between two decks at different heights, or a terrace and a bridge: each side has its own height up to the edge (spans.apart)
@@ -246,6 +248,7 @@ if __name__ == "__main__":
     kerb = by_tile([q for l in kerb for q in (shapely.get_parts(l.difference(same)) if l.intersects(same) else [l]) if q.geom_type == "LineString" and q.length > .05])
     kerb = {k: [(l, t) for l, t in v if not wet.contains(l.interpolate(.5, normalized=True))] for k, v in kerb.items()}
     shore = promenade.behind(G["shore"], granite); slants = getattr(G["paving"], "slants", []); shore = by_tile(shore + slants, [0] * len(shore) + [2] * len(slants))
+    for k in shore: shore[k] = list(promenade.sides(shore[k], G["sea"], rocks, front, outer_wall, G["final"]["sand"]))
     paint = list(tile_marks(G["marks"], tkey))
     marks = by_tile([g for _, g in paint], [k for k, _ in paint])
     del paint
@@ -354,6 +357,7 @@ if __name__ == "__main__":
         cells, tris = ground_mesh.repave(x0, y0, cells, tris, walks); tris = thin(tris); A["cells"] = cells
         if unused: tris = ground_mesh.restore_pads(x0, y0, tris, unused)
         if walls: tris = ground_mesh.quay_banks(x0, y0, tris, walls, wall_scan)
+        tris = promenade.off_rocks(x0, y0, cells, tris, rocks)
         ck = dirs[int(y0 - LY) // 8:int(y0 - LY) // 8 + T // 8, int(x0 - LX) // 8:int(x0 - LX) // 8 + T // 8]; A["cang"] = ck
         A["gmat"] = np.array([m for m in tris], np.uint8); A["gnv"] = np.array([len(v) for v, _ in tris.values()], np.uint32); A["gni"] = np.array([i.size for _, i in tris.values()], np.uint32)
         A["gv"] = np.concatenate([v.reshape(-1) for v, _ in tris.values()]) if tris else np.zeros(0, np.uint16)

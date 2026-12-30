@@ -62,8 +62,9 @@ test('only active play counts, including a slow frame and a flying drone', () =>
   const step = main.slice(main.indexOf('  function step(dt)'), main.indexOf('    if (!paused) return live(dt)'));
   const run = new Function('env', 'with (env) { ' + step + ' } return step; }')(env);
   env.playing = false; run(60); env.playing = true;
-  env.paused = true; run(60); env.photo = { live: true }; run(60);
+  env.paused = true; run(60); let still = 16; env.photo = { live: true, as(f) { const own = state.hour; state.hour = still; f(); still = state.hour; state.hour = own; } }; run(60);
   game.drone = { flies: false }; run(60); assert.equal(state.hour, 20.5);
+  assert.ok(Math.abs(still - 16 - 2 / 60) < 1e-10, 'the photo that plays has a clock of its own'); env.photo.live = false; run(60); assert.ok(Math.abs(still - 16 - 2 / 60) < 1e-10); env.photo.live = true;
   game.drone.flies = true; run(18); assert.equal(state.hour, 20.505);
   game.drone = env.photo = null; env.paused = false; env.mapOpen = true; run(60); env.mapOpen = false;
   document.hidden = true; run(600); document.hidden = false; run(.25);

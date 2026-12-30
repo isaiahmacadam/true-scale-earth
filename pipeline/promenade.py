@@ -10,6 +10,7 @@ import json, math
 import numpy as np, scipy.ndimage as ndi, shapely
 from scipy.spatial import cKDTree
 from shapely.ops import substring
+from thin import ordered
 from common import CACHE, CITY, OX, OY, ROOT, X0, Y0, layer, split
 import shore
 
@@ -85,7 +86,7 @@ def across(rows, crossings, dtm, sea, roads):
     return out
 
 
-def profile(dtm=None, sea=None, roads=None):
+def profile(dtm=None, sea=None, roads=None, sand=None):
     """[(kind, points, heights, how much it counts, side of the water)] with a point every STEP metres. kind 0 rides, 1 walks.
     It counts for nothing where a street crosses: there the street decides."""
     if not shore.SPEC.get("bike"): return []
@@ -98,7 +99,18 @@ def profile(dtm=None, sea=None, roads=None):
                 d, i = tree.query(c); w = np.clip((7 - d) / 3, 0, 1); z = ndi.gaussian_filter1d(top[i] * w + z * (1 - w), 5, mode="nearest")
             out.append([kind, c, z])
         if kind == 0 and out: tree, top = cKDTree(np.vstack([c for _, c, _ in out])), np.concatenate([z for *_, z in out])
-    done = []
+    done = []; offsets = (3, 5, 7, 8.6)
+    if sea is not None:
+        bank = sea.boundary.intersection(shore.natural())
+        # The cut for a stair also counts as water. Widening the level walk
+        # across that cut can raise a bank across the way out onto the sand.
+        if sand is not None:
+            for line, width, *_ in shore.down():
+                a, b = np.asarray(line.coords)[[0, -1]]
+                if sand.dwithin(shapely.Point(b), width):
+                    exit_ = shapely.LineString([b, b + (b - a) * (2 * width / line.length)])
+                    bank = bank.union(exit_.buffer(width / 2))
+        shapely.prepare(bank)
     for kind, c, z in out:
         n = frame(c)[1]; P = shapely.points(c); count = np.ones(len(c))
         if roads is not None: count = np.clip((shapely.distance(P, roads) - .5) / 3, 0, 1)
@@ -106,7 +118,13 @@ def profile(dtm=None, sea=None, roads=None):
         side = np.zeros(len(c), int)
         if sea is not None:
             shapely.prepare(sea)
-            for s in (1, -1): side[(side == 0) & np.any([shapely.contains_xy(sea, c[:, 0] + n[:, 0] * o * s, c[:, 1] + n[:, 1] * o * s) for o in (3, 5, 7, 8.6)], 0)] = s
+            for s in (1, -1): side[(side == 0) & np.any([shapely.contains_xy(sea, c[:, 0] + n[:, 0] * o * s, c[:, 1] + n[:, 1] * o * s) for o in offsets], 0)] = s
+            # Only a wall holds the path level all the way to the water. At a natural bank
+            # keep the ordinary path width, or the lawn hangs in the air above the rock.
+            if not bank.is_empty:
+                i = np.flatnonzero(side)
+                sections = shapely.linestrings(np.stack([c[i], c[i] + n[i] * side[i, None] * offsets[-1]], 1))
+                side[i[shapely.intersects(bank, sections)]] = 0
         k = np.unique(np.append(np.arange(0, len(c), STEP), len(c) - 1)); done.append((kind, c[k], z[k], count[k], side[k]))
     return done + across(done, crossings_, dtm, sea, roads)
 
@@ -456,6 +474,32 @@ def footing(fore, wet, runs, origin, sea):
         fore[j[rock & land], i[rock & land]] |= shore.UNDER
 
 
+def sand_at_steps(fore, runs, origin, down):
+    """The five-metre apron in shore.py brings hidden sand up to the paving. Against granite beside
+    a stair cut that can pull a whole triangle up the face. Extend the exposed sand to the wall
+    only where the bare scan at that sand is no higher than the foot of the flight."""
+    if not runs or not down: return
+    wall = shapely.MultiLineString([q for q, *_ in runs]); shapely.prepare(wall)
+    hidden = shore.SAND | shore.UNDER
+    for _, width, _, top, foot, x, y, u, v in down:
+        head = shapely.Point(x, y); flight = shapely.LineString([(x, y), (u, v)])
+        i, j = round(x - origin[0]), round(y - origin[1])
+        for dx, dy in np.ndindex(11, 11):
+            a, b = i + dx - 5, j + dy - 5
+            if not (0 < a < fore.shape[1] - 1 and 0 < b < fore.shape[0] - 1): continue
+            h = int(fore[b, a])
+            if h & hidden != hidden or abs((h & 1023) / 100 - 1 - top) > .15: continue
+            p = shapely.Point(a + origin[0], b + origin[1])
+            if not head.dwithin(p, 5) or flight.dwithin(p, width / 2 + .8) or not wall.dwithin(p, .5): continue
+            # Keep the highest adjoining sand. A smaller rise can be a real bank (see wall()).
+            beside = [(a - 1, b), (a + 1, b), (a, b - 1), (a, b + 1)]
+            sand = [(int(fore[t, s]) & 1023, s, t) for s, t in beside if fore[t, s] & hidden == shore.SAND]
+            if not sand: continue
+            z, s, t = max(sand)
+            if (h & 1023) - z > 90 and shore.scan(s + origin[0], t + origin[1], bare=True) <= foot:
+                fore[b, a] = hidden | z
+
+
 def clear_blocks(props, runs):
     """A rough quay block (kind 20) must not poke through a slab. Check its whole two metres after the pier
     adjustments in 09, including blocks already present before 06 reserved the line for the granite."""
@@ -505,6 +549,43 @@ def slabs(q, foot, heights):
     return np.array(joints), np.append(path, heights[-1, -1]), np.array(base), np.append(cap, cap[-1])
 
 
+def at_steps(q, t, u, mouths):
+    """Trim only the ends of a run, interpolating the heights at the cut and keeping the other joints."""
+    for end, other in ((0, 1), (-1, -2)):
+        while len(q) > 1 and mouths.dwithin(shapely.Point(q[end]), .36):
+            d = q[other] - q[end]; length = np.linalg.norm(d)
+            n = d[::-1] * ([1, -1] if end == 0 else [-1, 1]) / length
+            # Include both edges of the cap, with the variation of the stone in wallShape().
+            trim = 0
+            for off in (-.25, 0, .36):
+                edge = shapely.LineString(q[[end, other]] + off * n)
+                for point in shapely.get_coordinates(edge.intersection(mouths)):
+                    trim = max(trim, np.linalg.norm(point - edge.coords[0]))
+            if trim == 0: break
+            if length - trim > .35:
+                for v in (q, t, u): v[end] += (v[other] - v[end]) * (trim / length)
+                break
+            keep = slice(1, None) if end == 0 else slice(None, -1)
+            q, t, u = q[keep], t[keep], u[keep]
+    return q, t, u
+
+
+def returns(q, line, sea):
+    """At a sharp return, smoothing can round the last slabs out over water,
+    leaving a triangular recess between the cap and the land. Keep that joint
+    on the mapped outline. Leave the ends and the line of a long run alone."""
+    if len(q) < 3: return
+    p = shapely.get_coordinates(line.simplify(.08))
+    leg = np.diff(p, axis=0); length = np.linalg.norm(leg, axis=1)
+    unit = leg / np.maximum(.001, length[:, None])
+    bend = ((unit[1:] * unit[:-1]).sum(1) < .35) & (length[1:] > .8) & (length[:-1] > .8)
+    for corner in p[1:-1][bend]:
+        d = np.linalg.norm(q - corner, axis=1); j = d.argmin()
+        if min(j, len(q) - 1 - j) not in (1, 2) or d[j] > 1.5: continue
+        if not shapely.contains_xy(sea, *q[j]) or shapely.LineString(q[j - 1:j + 2]).distance(shapely.Point(corner)) < .4: continue
+        if min(d[j - 1], d[j + 1]) >= .8 and max(d[j - 1], d[j + 1]) <= 3: q[j] = corner
+
+
 def wall(G, rows, gates=(), levels=None):
     """Where the granite wall stands, as runs of points that are the joints between the slabs on top: place, height of the path there,
     height of the ground at its foot, and the datum of the level slab starting there. The water is on the right.
@@ -516,6 +597,10 @@ def wall(G, rows, gates=(), levels=None):
         c = f[np.clip(np.round(y + OY - Y0).astype(int), 0, f.shape[0] - 1), np.clip(np.round(x + OX - X0).astype(int), 0, f.shape[1] - 1)].astype(int); return np.where((c > 0) & (c & shore.UNDER == 0), (c & 1023) / 100 - 1, np.nan), (c & shore.SAND) > 0
     mapped = shapely.union_all([r["geometry"] for r in layer("infrastructure") if r["class"] == "wall" and r["geometry"].geom_type == "LineString" and r["geometry"].intersects(near)]); shapely.prepare(mapped); read = reader()
     merged = shapely.union_all([l for l in lines if l.intersects(near) or l.dwithin(mapped, ON)]); steps = shapely.union_all([q[5] for q in shore.down()]).buffer(.05)
+    # At an oblique landing the line can miss the first riser by centimetres but the slab still
+    # covers the steps. Trim the fitted ends back to the shoulders, keeping the other joints.
+    mouths = shapely.union_all([l.buffer(w / 2 + .03, cap_style="square") for l, w, *_ in shore.down()])
+    shapely.prepare(mouths)
     # The wall ends against a solid building. Cut the line before smoothing so both ends sit at the
     # building, allowing for the 35 cm of slab and the difference between the mapped and built outlines.
     if "paving" in G:
@@ -557,7 +642,10 @@ def wall(G, rows, gates=(), levels=None):
             while at[-1] < b - 1: at.append(min(b - 1, at[-1] + (dice.uniform(1.5, 2.6))))
             if len(at) > 2 and at[-1] - at[-2] < .8: at.pop(-2)
             at = np.array(at); q = np.column_stack([np.interp(at, np.arange(len(m)), m[:, k]) for k in (0, 1)]); t = ndi.gaussian_filter1d(top, 2, mode="nearest"); t = np.interp(at, np.arange(len(t)), t); u = np.interp(at, np.arange(len(m)), ndi.minimum_filter1d(foot, 5))
-            runs.append((q, t, u)); total += at[-1] - at[0]
+            returns(q, l, sea)
+            q, t, u = at_steps(q, t, u, mouths)
+            if len(q) > 1:
+                runs.append((q, t, u)); total += np.linalg.norm(np.diff(q, axis=0), axis=1).sum()
     if runs: runs = [opened(slabs(q, u, z), gates) for (q, t, u), z in zip(runs, bearings(runs, levels))]
     print("granite wall", len(runs), "runs", round(total), "m, slabs", sum(len(r[0]) - 1 for r in runs), flush=True); return runs
 
@@ -611,6 +699,200 @@ def behind(lines, runs, back=.2):
     new = []
     for q, *_ in runs: n = frame(q)[1]; new.append(shapely.LineString(q + n * back))
     if not new: return list(lines)
+    # A few short pieces of the ordinary cap can survive between sections of open beach.
+    joins = shapely.MultiLineString(shore.SPEC.get("sandJoins", [])).buffer(.04)
+    if not joins.is_empty:
+        shapely.prepare(joins)
+        lines = [l for l in lines if not joins.covers(l)]
     near = shapely.union_all(new).buffer(1.1, cap_style="flat"); shapely.prepare(near); out = []
-    for l in lines: out += [k for k in shapely.get_parts(l.difference(near)) if k.length > .05] if near.intersects(l) else [l]
+    for l in lines:
+        if not near.intersects(l):
+            out.append(l)
+            continue
+        for k in shapely.get_parts(l.difference(near)):
+            if k.length <= .05: continue
+            # Where the old wall meets the end slab the bank can rise by a
+            # metre within a single panel. Sample the curve of the bank there.
+            points = np.asarray(k.coords); row = [points[0]]
+            d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
+            start, end = (near.dwithin(shapely.Point(p), .01) for p in (points[0], points[-1]))
+            for i, (a, b) in enumerate(zip(points, points[1:])):
+                if (start and d[i] < 3) or (end and d[-1] - d[i + 1] < 3):
+                    row.extend(np.linspace(a, b, math.ceil((d[i + 1] - d[i]) / .25) + 1)[1:])
+                else: row.append(b)
+            out.append(shapely.LineString(row))
     return out + new
+
+
+def sand_spits(sea, mapped, sand):
+    """A cut by shore.outside can leave a tongue of the old beach connected at one end.
+    Its inside edge is the limit of the cut, exactly OUTSIDE metres from the mapped wall.
+    Where sand continues on the far side, keep the measured beach below it instead."""
+    edge = []; known = []; r = shore.OUTSIDE
+    shapely.prepare(mapped); shapely.prepare(sand)
+    for ring in shapely.get_parts(sea.boundary):
+        if not sand.intersects(ring): continue
+        p = np.asarray(ring.coords); q = (p[:-1] + p[1:]) / 2; mid = shapely.points(q); beach = shapely.dwithin(sand, mid, .02)
+        hit = beach & shapely.dwithin(mapped, mid, r + .02) & ~shapely.dwithin(mapped, mid, r - .02)
+        if not hit.any(): continue
+        known.extend(mid[hit])
+        # At a bend a second wall can be nearer. Look across the cut to the wall that made it.
+        i = np.flatnonzero(beach & ~hit); v = p[i + 1] - p[i]
+        n = v[:, ::-1] * [-r, r] / np.maximum(.001, np.linalg.norm(v, axis=1)[:, None])
+        for side in (n, -n): hit[i] |= shapely.dwithin(mapped, shapely.points(q[i] + side), .02)
+        edge.extend(shapely.linestrings(np.stack([p[:-1][hit], p[1:][hit]], axis=1)))
+    for l in shapely.get_parts(shapely.line_merge(shapely.MultiLineString(edge))):
+        if not any(l.dwithin(m, .001) for m in known): continue
+        strip = l.buffer(1.5 * r, cap_style="flat")
+        for a in shapely.get_parts(strip.difference(sea)):
+            if not a.intersects(l) or not l.buffer(1.5 * r - .02).covers(a): continue
+            # Only follow a known cut close to a second wall if the whole sliver fits
+            # within half a cell of the cut on the metre grid of the beach.
+            if a.distance(mapped) < r - ON and not l.buffer(.5).covers(a): continue
+            if a.intersection(sand).area > a.area / 2: yield a
+
+
+def sand_end(a, sea, sand, mapped, holds, fore, origin, grid, ways):
+    """The cut can run across a continuous beach. Bring its metre grid to the same height as
+    the bank on both sides of the cut. The clearance under a path would leave a step here."""
+    # The end must cross the interior of the beach. Ignore a thin tip and sand on just one side.
+    rim = sea.intersection(a.envelope.buffer(shore.OUTSIDE + 1))
+    end = a.boundary.difference(rim.buffer(.01))
+    if end.length < 1 or not end.intersects(sand.intersection(a.envelope.buffer(1)).buffer(-.25)): return
+    # The same cut can continue straight across the old shore to the wall that made it.
+    back = shapely.shortest_line(end, mapped)
+    if abs(back.length - shore.OUTSIDE) < .03 and rim.boundary.buffer(.03).covers(back):
+        end = end.union(back)
+    meet(end, fore, origin, grid, ways, sand, holds)
+
+
+def sand_walk(fore, origin, meta, ways):
+    """Wait for the final shore grid. It fills in sand under a walk where only rock was known."""
+    from above_sea import unpack
+    grid = unpack(ways, meta["w"], meta["h"])
+    for line in shore.SPEC.get("sandJoins", []):
+        meet(shapely.LineString(line), fore, origin, grid, ways)
+
+
+def meet(end, fore, origin, grid, ways, sand=None, holds=()):
+    """Join the shore grid to dry sand, or to the paving where the beach runs up to a walk."""
+    from above_sea import level
+    from camber import walked
+    x, y, u, v = end.bounds
+    X, Y = np.meshgrid(np.arange(math.floor(x) - 3, math.ceil(u) + 4), np.arange(math.floor(y) - 3, math.ceil(v) + 4))
+    j, i = (Y - origin[1]).astype(int), (X - origin[0]).astype(int)
+    if i.min() < 0 or j.min() < 0 or i.max() >= fore.shape[1] or j.max() >= fore.shape[0]: return
+    # Sample the land and its path profile at metre posts. Keep a rim for the nearby paths
+    # and shift their origins half a metre since walked samples the middle of each cell.
+    pad = 14
+    I, J = np.meshgrid(np.arange(i.min() - pad, i.max() + pad + 1), np.arange(j.min() - pad, j.max() + pad + 1))
+    z = level(grid, I, J) / 100 - 20 + .15
+    if "way0" in ways:
+        off = np.array([I.min(), J.min()]) - .5
+        local = dict(ways, way0=(ways["way0"].reshape(-1, 2) - np.round(20 * off).astype(int)).ravel())
+        z = walked(z, local, *(off + origin))
+    z = z[pad:-pad, pad:-pad]
+    points = shapely.points(X, Y); d = shapely.distance(end, points)
+    h = fore[j, i]; bank = (z + 1) * 100; old = (h & 1023).astype(float)
+    if sand is None:
+        # At a walk the ordinary clearance under the path would leave a 15 cm step.
+        # Hold the nearest posts 1 cm below the paving. A full diagonal of the metre
+        # grid reaches too far under a bend and sand can stand through the path.
+        use = (d <= 1.3) & (h & shore.SAND > 0) & (np.abs(bank - old) < 60)
+        fore[j[use], i[use]] = np.clip(np.round(bank[use]) - 1, 1, 1023).astype(np.uint16) | shore.SAND | shore.LEVEL
+        return
+    # Only the corners of squares on the join may come out from under the bank.
+    # Keep rock, pronounced drops and the clearance under a path or deck.
+    join = d <= 1.5
+    beach = (h & shore.SAND > 0) & (np.abs(bank - old) < 40)
+    use = beach & (join | ((d < 3) & (h & shore.UNDER == 0)))
+    use |= join & (h == 0) & shapely.contains_xy(sand, X, Y)
+    use &= shapely.dwithin(sand, points, 1.1)
+    for g in holds: use &= ~shapely.dwithin(g, points, 1.5)
+    # Ease back to the scan on the exposed beach over the next metre and a half.
+    w = np.clip((3 - d) / 1.5, 0, 1)
+    height = np.where(h == 0, bank, old + (bank - old) * w)
+    fore[j[use], i[use]] = np.clip(np.round(height[use]), 1, 1023).astype(np.uint16) | shore.SAND
+
+
+def offshore(G, runs, wet, fore, origin, grid, ways):
+    """Where shore.outside cut back to the mapped wall, the old ocean outline can leave thin islands.
+    A rock there still has its scan heights, but no flat lawn or paving with a quay around it.
+    Keep any island with a second mapped wall, building, deck or walk."""
+    if not runs: return (shapely.Polygon(),) * 3
+    wall = shapely.MultiLineString([q for q, *_ in runs])
+    front = shapely.union_all([l.buffer(-1.5 * shore.OUTSIDE, single_sided=True) for l in wall.geoms])
+    near = wall.buffer(1.1); front = front.difference(near)
+    outer = wall.buffer(2 * REACH)
+    mapped = shapely.union_all([r["geometry"] for r in layer("infrastructure") if r["class"] == "wall" and r["geometry"].intersects(outer)])
+    other = mapped.difference(near).buffer(.45)
+    holds = [G["paving"].b, G["pier"], G["road_deck"], *[G["final"][k] for k in ("road", "sidewalk", "path", "bike", "plaza")]]
+    shapely.prepare(front); out = []
+    islands = [shapely.Polygon(r) for s in shapely.get_parts(G["sea"]) for r in s.interiors if front.intersects(r)]
+    spits = [a for a in sand_spits(G["sea"], mapped, G["final"]["sand"]) if outer.intersects(a)]
+    for a in [a for a in islands if outer.covers(a)] + spits:
+        if not a.buffer(-shore.OUTSIDE).is_empty or other.intersects(a) or any(g.intersection(a).area > .01 for g in holds): continue
+        out.append(a)
+        # Expose the metre grid of the shore under the island. Fill missing samples from the bare scan.
+        x, y, u, v = a.bounds
+        X, Y = np.meshgrid(np.arange(np.floor(x), np.ceil(u) + 1), np.arange(np.floor(y), np.ceil(v) + 1))
+        take = shapely.contains_xy(a, X, Y); X, Y = X[take], Y[take]
+        j, i = (Y - origin[1]).astype(int), (X - origin[0]).astype(int)
+        inside = (j >= 0) & (j < wet.shape[0]) & (i >= 0) & (i < wet.shape[1])
+        j, i = j[inside], i[inside]
+        z = shore.scan(X[inside], Y[inside], bare=True)
+        bare = np.clip(np.round((z + 1) * 100), 0, 1023).astype(np.uint16)
+        beach = a in spits
+        if beach: bare[(bare > 0) & shapely.contains_xy(G["final"]["sand"], X[inside], Y[inside])] |= shore.SAND
+        fore[j, i] = np.where(fore[j, i], fore[j, i] & (shore.UNDER - 1), bare)
+        wet[j, i] = True
+        if beach: sand_end(a, G["sea"], G["final"]["sand"], mapped, holds, fore, origin, grid, ways)
+    rocks = shapely.union_all(out).buffer(.02)       # the land vertices are rounded to centimetres
+    for g in (rocks, other, G["sea"]): shapely.prepare(g)
+    return rocks, front, other
+
+
+def off_rocks(x, y, cells, tris, rocks):
+    """05 cut the land triangles at the outlines of the islands. Drop only their tops."""
+    size = cells.shape[0] * 8
+    if not rocks.intersects(shapely.box(x, y, x + size, y + size)): return tris
+    mid = np.arange(4, size, 8)
+    cells[shapely.contains_xy(rocks, x + mid, y + mid[:, None])] = 255
+    out = {}
+    for k, (v, t) in tris.items():
+        p = v[t].mean(1) / 100 + (x, y); keep = ~shapely.contains_xy(rocks, *p.T)
+        if keep.all(): out[k] = v, t
+        elif keep.any(): out[k] = ordered(v[t[keep].reshape(-1)])
+    return out
+
+
+def sides(lines, sea, rocks, front, other, sand=None):
+    """Only an edge with land behind it needs a side. Where the outline doubles back over the water
+    there is none. A bank facing the wall slopes down to the rock (2). A separate mapped wall on
+    solid ground keeps the same masonry as a plain quay, marked 3 so we can tell the two apart."""
+    for l, kind in lines:
+        beach = sand is not None and sand.dwithin(l, shore.OUTSIDE) and other.dwithin(l, shore.OUTSIDE)
+        if kind or not (front.dwithin(l, .36) or rocks.intersects(l) or beach):
+            yield l, kind
+            continue
+        p = np.asarray(l.coords); mid = (p[1:] + p[:-1]) / 2; t = np.diff(p, axis=0)
+        n = t[:, ::-1] * [-1, 1] / np.maximum(np.hypot(*t.T), .001)[:, None]
+        left, right = [shapely.contains_xy(sea, *(mid + n * d).T) for d in (.05, -.05)]
+        on = shapely.contains_xy(front, *mid.T)
+        # Check one cap width past the end too, where an oblique flight interrupts the wall.
+        drop = shapely.contains_xy(rocks, *mid.T) | (shapely.dwithin(front, shapely.points(mid), .36) & left & right)
+        # A mapped wall can run behind a beach where there are no fitted slabs. At the
+        # far edge of the cut a return stroke with water on both sides cannot support a cap.
+        if beach:
+            points = shapely.points(mid); r = shore.OUTSIDE
+            bare = shapely.dwithin(sand, points, r) & shapely.dwithin(other, points, r) & ~shapely.dwithin(other, points, r - ON)
+            drop |= bare & shapely.contains_xy(sea, *(mid + n * .15).T) & shapely.contains_xy(sea, *(mid - n * .15).T)
+        bank = on & (left ^ right)
+        tag = np.where(bank, np.where(shapely.contains_xy(other, *mid.T), 3, np.where(left, 2, -2)), 0)
+        tag[drop] = -1
+        cuts = np.r_[0, np.flatnonzero(np.diff(tag)) + 1, len(tag)]
+        for a, b in zip(cuts, cuts[1:]):
+            k = tag[a]
+            if k == -1: continue
+            q = p[a:b + 1]
+            yield shapely.LineString(q[::-1] if k == -2 else q), abs(k)     # shoulder() wants water on the left

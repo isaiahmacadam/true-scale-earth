@@ -364,7 +364,7 @@ async function main() {
     if (paused) return; forget();
     if (swim?.on) return under > 0 || swim.home();
     if ((rooms?.inside || rooms?.whole?.here) && rider.walk && kind !== 'walk') return ui.hint('Your ride waits outside', 2400);
-    if (under > 0) return; if ((kind || garage.coming()) === 'drone') return launch(); const was = rider.walk, flew = flying(); if (!was) rider.a += head.yawTo * (kind === 'walk'); const now = kind ? garage.use(kind) : garage.next(); planes.sync(); ui.aboard(null); if (now !== 'walk') set('ride', garage.land); chase.reset(); const bird = flying() && rider.spec.bird; if (flew && bird) return ui.hint(bird.stay(), 2600); if (flew && flying()) return ui.hint(rider.spec.stay(rider, by), 3600);
+    if (under > 0) return; if ((kind || garage.coming()) === 'drone') return launch(); const was = rider.walk, from = flying() && garage.now; if (!was && !from && kind === 'walk') rider.a += head.yawTo; const now = kind ? garage.use(kind) : garage.next(); planes.sync(); ui.aboard(null); if (now !== 'walk') set('ride', garage.land); chase.reset(); const bird = flying() && rider.spec.bird; if (from === now && bird) return ui.hint(bird.stay(), 2600); if (from === now) return ui.hint(rider.spec.stay(rider, by), 3600);
     head.yaw = head.yawTo = head.pitchTo = 0; if (was !== rider.walk) head.a = rider.a; input.lever = input.touch && !pad.using && craft() && !inHeli() ? .1 : null; if (flying() && !bird) chase.first = !!state[chair()]; ui.ways(garage, false, asked); ui.note(); ui.card(flying() ? cardOf() : null); if (bird) return ui.hint(bird.start(), 7000); if (now === 'motorboat' && !shown) { shown = true; setTimeout(() => inBoat() && ui.hint(by('C changes the view: from behind, or from the helm', 'The View button switches between behind and the helm', 'Press the right stick to change the view: from behind, or from the helm'), 5000), 6300); } if (flying()) return ui.hint(nose(by(...(rider.spec.hello || ['Hold W for the run, then the up arrow to take off', 'Push the lever up, then raise the nose', 'Hold RT for the run, then push the left stick up to take off']))), 6000); if (now === 'walk') ui.hint(by(`${FOOT[state.foot].label}ing. ${eyes(state, 'turn').replace(/.$/, '$& you, ')}R switches walk and run, Shift goes faster.`.replace('Runing', 'Running'), 'Push further to go faster', 'On foot. The further you push the left stick, the faster you go. RB sprints.'), 3600);
   }
   function hood(x, y) { let b = '', d = 1e9; for (const [n, a, c] of man.neighbourhoods) { const q = Math.hypot(a - x, c - y); if (q < d) { d = q; b = n; } } return b; }
@@ -372,7 +372,8 @@ async function main() {
   const known = new Set(store.get('known.' + man.id, []));
   function finds() {
     map.berths = []; for (const kind in rider.stalls) {
-      const { home: b, left, all } = rider.stall(kind), { near = 60, title, text, secret } = garage.rides[kind]?.found || VEHICLES[kind].found || {}; if (!b || secret) continue; const by = (p, m = near) => Math.hypot(p.x - rider.x, p.y - rider.y) < m, first = () => { if (known.has(kind)) return false; if (!flying()) { ui.note(title || `You found the ${garage.label(kind).toLowerCase()}`, text || 'Anyone can fly it. Its place is on your map now.', ''); } return !!known.add(kind); }, keep = () => store.set('known.' + man.id, [...known]);
+      const { home: b, left, all } = rider.stall(kind), { near = 60, title, text, at, mark } = garage.rides[kind]?.found || VEHICLES[kind].found || {}; if (!b) continue; const by = (p, m = near) => Math.hypot(p.x - rider.x, p.y - rider.y) < m, first = () => { if (known.has(kind)) return false; if (!flying()) { ui.note(title || `You found the ${garage.label(kind).toLowerCase()}`, text || 'Anyone can fly it. Its place is on your map now.', ''); } return !!known.add(kind); }, keep = () => store.set('known.' + man.id, [...known]);
+      if (at) { const p = at(); if (!p) continue; if (by(p) && !known.has(kind)) { known.add(kind); keep(); } if (known.has(kind)) map.berths.push({ kind, mark, get x() { return p.x; }, get y() { return p.y; } }); continue; }      // it moves about: marked where it is now, also while a drone flies, and without a word
       if (!all) { if (!known.has(kind) && (by(b) || (kind === 'seaplane' && planes.near()))) { first(); keep(); } if (known.has(kind)) map.berths.push({ kind, ...b, ...left }); continue; }
       // one lies at every dock: each is marked on its own, some of them from the start
       for (const h of all) { const p = (h === b ? left : h.left) || h, id = `${kind} ${Math.round(h.x)} ${Math.round(h.y)}`; if (by(p) && !known.has(id)) { if (!first() && !h.open && !flying()) ui.hint('Another boat you can take. It\'s on your map now.', 2600); known.add(id); keep(); } if (h.open || known.has(id)) map.berths.push({ kind, dock: h, x: p.x, y: p.y, name: h.name || hood(h.x, h.y) }); }
@@ -451,7 +452,10 @@ async function main() {
   function step(dt) {
     trees.pausedStep = paused ? dt : 0;      // The camera can still travel while the world stands still.
     // Count the whole frame for the clock, even on a slow phone. Movement still takes at most a tenth of a second.
-    if (playing && !mapOpen && (!paused || game.drone?.flies) && !document.hidden) advanceClock(state, dt, now_.year);
+    if (playing && !mapOpen && !document.hidden) {
+      if (!paused || game.drone?.flies) advanceClock(state, dt, now_.year);
+      else if (photo?.live) photo.as(() => advanceClock(state, dt, now_.year));
+    }
     dt = Math.min(.1, dt);
     if (!paused) return live(dt); input.read(dt, rider.walk, false); if (photo) photo.step(dt); else { view(dt); frozen?.step(dt); } if (photo?.live) return; camera.updateMatrixWorld(); U.uEye.value.copy(camera.position); flow(renderer, U.uTime.value, ripples, camera.position.x, -camera.position.z, water.fine);
   }

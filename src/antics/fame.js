@@ -2,9 +2,9 @@
 // The city remembers. Where lunches go missing, sheets of paper appear on the lamp posts around, more of them the more often it
 // happens, and at last a café puts up a board. They stay from one day to the next, and hang there for whoever walks by as well.
 // Nothing ever appears before anybody's eyes. What is written on them is in cities/<city>/gull-life.json.
-import { LAMP_POST } from '../play/lunch.js';
 
 const { cos, sin, hypot, min, max, floor } = Math, FROM = 3, MOST = 14, UNSEEN = 65, BOARD = 14;      // thefts until the first sheet; sheets in one place; m within which none appears or goes; thefts until the board comes
+const LAMP_POST = { 8: .08, 11: .08 };                   // object kind -> m, how thick the post of a street lamp is at eye height. Here and not in play/lunch.js, see tests/gull-again.test.js
 const HIGH = 1.62, REACH = 170, APART = 16;            // m: the middle of a sheet above the ground, how far from the middle of a place they hang, and how far from each other
 
 export const sheetsFor = (n) => n < FROM ? 0 : min(MOST, 1 + floor((n - FROM) * .75));

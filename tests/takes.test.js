@@ -86,6 +86,34 @@ test('F ends every choice that waits, and leaves the hands on the ride alone', a
     const t = await game(false), b = begin(t), from = t.garage.now; F[0](t); const now = t.garage.now; assert.notEqual(now, from); t.step(30, b.held); if (/G may/.test(what)) t.lift('KeyV'); else b.up(); await settle(); t.step(30); assert.equal(t.garage.now, now, what); assert.deepEqual(t.did, [], what); assert.ok(!t.ui.q('.ways').classList.contains('held'), what);
   }
 });
+test('asking to walk while looking sideways never turns the plane in flight', async () => {
+  await import('../src/play/flight.js');
+  const t = await game(false), { env, garage } = t, r = env.rider;
+  garage.join('seaplane', { g: {} }); garage.last = 'seaplane'; r.spec = VEHICLES.seaplane; r.fl = { up: true };
+  env.flying = () => !r.walk && !!r.spec.move; env.head.yawTo = .9; const heading = r.a;
+  t.press('KeyV'); t.step(20); t.press('Digit1'); t.lift('Digit1'); t.lift('KeyV'); t.step();
+  assert.equal(garage.now, 'seaplane'); assert.equal(r.a, heading);
+  t.press('KeyF'); t.lift('KeyF'); assert.equal(garage.now, 'seaplane'); assert.equal(r.a, heading);
+});
+test('boarding a plane straight from a boat switches the controls too, by V or the phone menu', async () => {
+  await import('../src/play/flight.js'); await import('../src/play/boating.js');
+  for (const phone of [false, true]) {
+    const t = await game(false), { env, garage, ui } = t, r = env.rider;
+    for (const k of ['motorboat', 'seaplane']) garage.join(k, { g: {} });
+    garage.last = 'motorboat'; r.spec = VEHICLES.motorboat; r.z = .35; r.fl = { boat: true, sway: 0, wet: r.z, load: 0 };
+    r.sky = { sea: .35, e: [-500, -500, 500, 500], inCity: () => true, water: () => .35 };
+    r.t.surface = (x, y) => y < -1.4 ? 1.5 : -4; r.berth = { gate: [0, -2], x: 10, y: 0, a: 0 };
+    env.flying = () => !r.walk && !!r.spec.move; env.craft = () => garage.now === 'seaplane'; env.chair = () => 'seat';
+    t.input.touch = phone; ui.ways(garage, true);
+    if (phone) t.go('seaplane');
+    else {
+      const number = 'Digit' + (garage.fitting().indexOf('seaplane') + 1);
+      t.press('KeyV'); t.step(20); t.press(number); t.lift(number); t.lift('KeyV'); t.step();
+    }
+    assert.equal(garage.now, 'seaplane'); assert.ok(!t.root.classList.contains('afloat')); assert.ok(t.root.classList.contains('bold'));
+    assert.equal(t.input.lever, phone ? .1 : null);
+  }
+});
 test('a report out of a pause ends what was begun in it, and the pause goes on', async () => {
   for (const flies of [false, true]) for (const [what, begin] of Object.entries(BEGUN)) for (const early of [true, false]) {
     const t = await game(flies), name = `${what}, ${flies ? 'in the air' : 'on the street'}`; t.pause(true); const b = begin(t), still = () => flies ? t.drone && !t.drone.flies : t.env.paused; if (what === 'Space') continue; t.did.length = 0; t.report(); if (early) b.up(); await settle(); t.step(10, early ? [] : b.held); assert.ok(still(), name); t.form(); if (!early) b.up(); await settle(); t.step(10); assert.ok(still(), `${name}: the pause goes on`); assert.deepEqual(t.did, [], name); const { keys, boost, stick, drag } = state(t); assert.deepEqual({ keys, boost, stick, drag }, { keys: [], boost: false, stick: false, drag: false }, name);

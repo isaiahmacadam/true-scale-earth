@@ -4,11 +4,11 @@
 // against the depth resolution, and separately find actual reversals of order.
 import * as THREE from 'three';
 import { apart, look, slim } from '../src/world/slim.js';
-import { DepthPairs, visible } from './depth-pairs.mjs';
+import { DepthPairs, depthStep, visible } from './depth-pairs.mjs';
 
 const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
 const minus = (a, b) => a.map((x, i) => x - b[i]);
-const distance = [5, 15, 30, 60, 90, 110, 125, 150, 200, 300, 450, 600];
+const distance = [5, 15, 30, 60, 90, 110, 125, 150, 200, 300, 330, 450, 600];
 const focal = 540 / Math.tan(33 * Math.PI / 180); // 1080 lines, 66 degrees
 
 export function vehicleDepth(model, { from = 5, to = 600, both = false, facing = 0, survey = false } = {}) {
@@ -89,5 +89,32 @@ export function vehicleDepth(model, { from = 5, to = 600, both = false, facing =
   }
   const ranges = [from, ...distance.filter(d => d > from && d < to), to];
   const hits = shell.find(ranges, ground, undefined, inspect);
-  return { triangles: shell.faces.length, thin, hits, reverse, exact };
+  // In one indexed draw, the later triangle wins equal depth. That is fine
+  // for a window drawn over paint, but lets paint flash over a window in
+  // the opposite order. Check the ranks at the actual ray, including the
+  // corners shared with a neighbouring panel. Keep all raw hits as well.
+  const late = [];
+  if (model.isBufferGeometry && !both) {
+    const triangle = new THREE.Triangle(), normal = new THREE.Vector3();
+    function read(i) {
+      triangle.a.fromArray(shell.t, i * 10);
+      triangle.b.fromArray(shell.t, i * 10 + 3).add(triangle.a);
+      triangle.c.fromArray(shell.t, i * 10 + 6).add(triangle.a);
+      triangle.getNormal(normal);
+    }
+    for (const h of hits) {
+      const { a, b, direction, point, distance: d } = h;
+      read(a);
+      const pixels = h.area * dot(normal.toArray(), direction) * (focal / d) ** 2;
+      if (pixels < 1) continue;
+      read(b);
+      const gap = normal.dot(v.fromArray(point).sub(triangle.a)) / -dot(normal.toArray(), direction);
+      const q = point.map((x, i) => x + direction[i] * gap);
+      if (!triangle.containsPoint(v.fromArray(q))) continue;
+      const shift = rankAt(shell.faces[b], q) - rankAt(shell.faces[a], point);
+      const ahead = gap + .00016 * d * shift;
+      if (ahead < 0 && -ahead <= depthStep(d)) late.push({ ...h, pixels });
+    }
+  }
+  return { triangles: shell.faces.length, thin, hits, reverse, exact, late };
 }

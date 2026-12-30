@@ -17,6 +17,9 @@ overhead.CACHE = Folder(); z = overhead.lowest(); at = lambda u, v: z[100 + v, 1
 assert abs(overhead.lowest(0)[101, 110] - 2.5) < .1, "the height halfway along the ramp"
 assert at(10, 4) < 2.5 and at(10, -2) < 2.5, "two metres beside the ramp count"
 assert at(10, 7) == overhead.NONE and at(30, 1) == overhead.NONE, "further off nothing is in the way"
+import shapely; foot = shapely.box(E[0] - .3, E[1] - .3, E[0] + 20.3, E[1] + 2.3)
+assert (overhead.lowest(but=[foot]) == overhead.NONE).all(), "steps that end on the shore don't push it down"
+assert (overhead.lowest(but=[shapely.box(E[0] + 10, E[1] - .3, E[0] + 20.3, E[1] + 2.3)]) == z).all(), "a ramp that only passes over them still counts"
 T = np.array([[E[0] + 300, E[1] + 300, 20, 0], [E[0] + 310, E[1] + 300, 20, 0], [E[0] + 320, E[1] + 300, 20, 0], [E[0] + 330, E[1] + 300, 6, 0]], float)
 h = overhead.trees(T, lambda x, y: np.array([10, 3, np.nan, 10.]), lambda x, y: np.zeros(4)); assert list(h) == [9, 0, 20, 6], h
 x, y = E; assert overhead.boats([[x + 18, y + 1, 0, 8, 3], [x + 18, y + 12, 0, 8, 3]], .35) == [[x + 18, y + 12, 0, 8, 3]], "a boat lies beside the ramp, not in it"

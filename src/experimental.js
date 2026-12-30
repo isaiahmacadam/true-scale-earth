@@ -118,7 +118,9 @@ export function experiments(phone, memory = globalThis.navigator?.deviceMemory) 
   }
   function shadows(sky, q, game, applyQuality) {
     const { kept } = sky;
-    if (!q.finish) { kept.clearErrors = kept.check = kept.smaller = null; return; }
+    // After every XUltra size failed, validate new allocations at the restored level too.
+    if (!q.finish && !skipPhotoXUltra) { kept.clearErrors = kept.check = kept.smaller = null; return; }
+    if (q.finish) kept.sun.castShadow = true;
     sky.sharp = Math.min(q.shadow, ceiling);
     kept.clearErrors = clearErrors;
     kept.check = gl => {
@@ -142,8 +144,9 @@ export function experiments(phone, memory = globalThis.navigator?.deviceMemory) 
       do {
         if (sky.sharp <= 512) {
           // Photo mode should not immediately borrow the level that just failed.
-          kept.sun.castShadow = false; skipPhotoXUltra = true; ceiling = Infinity;
-          queueMicrotask(fallback);
+          kept.sun.castShadow = false; ceiling = Infinity;
+          // If even the restored level cannot allocate a pair, stop here until an explicit retry.
+          if (q.finish) { skipPhotoXUltra = true; queueMicrotask(fallback); }
           return false;
         }
         sky.sharp /= 2; ceiling = sky.sharp;

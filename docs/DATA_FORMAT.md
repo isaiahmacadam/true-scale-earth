@@ -67,7 +67,7 @@ When crossings change, restart the build at step 05. Step 20 cuts the street str
 
 `btrim`, optional, in a tile: one number for each building, 0 for most. For a house up to 95 its painted frames plus 8 times its gable, both as places in `PAINTS` of `src/city/styles.js`. 96 and more is a garage: 97 to 126 give the way its door looks, in steps of 12 degrees from the east, and 96 means that no lane or street is near.
 
-`fore`, in a tile on a natural shore: rock and sand between the seawall and the water, one `uint16` for every whole metre (401 by 401), 0 where there is none. The low ten bits are centimetres above -1 m, 1024 marks sand and 2048 marks the rim that runs on underneath the land.
+`fore`, in a tile on a natural shore: rock and sand between the seawall and the water, one `uint16` for every whole metre (401 by 401), 0 where there is none. The low ten bits are centimetres above -1 m, 1024 marks sand, 2048 marks the rim that runs on underneath the land and 4096 keeps the sand level where it meets a path, without small bumps.
 
 `shore`, `shoren`, `shorek`, in a tile: the edge of the land at the water, as lines with their number of points and their kind: 0 a wall with stones on top, 1 the bank of a lake between trees, 2 paving above a sloping face of fitted stones, with the water on the left of the line: no wall, but a narrow shoulder of stone from the paving down to `fore`.
 

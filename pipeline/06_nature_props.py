@@ -221,7 +221,9 @@ for r in G["streets"]:
         if road.contains(Point(x, y)) or len(real.query(Point(x, y), "dwithin", 13)) or len(bt.query(Point(x, y), "intersects")): continue
         P.append([11, x, y, math.atan2(p.y - y, p.x - x)])
 P += [[0, x, y, a] for x, y, a in G["benches"]]
-G["paving"].fenced([l for r in layer("infrastructure") if r["class"] == "fence" and dict(r["source_tags"] or []).get("fence_type") == "railing" for l in shapely.get_parts(r["geometry"]) if l.geom_type == "LineString"])
+wharves = ROOT / "cities" / CITY / "models/wharves.json"
+piers = json.loads(wharves.read_text())["wharves"] if wharves.exists() else []
+G["paving"].fenced([l for r in layer("infrastructure") if r["class"] == "fence" and dict(r["source_tags"] or []).get("fence_type") == "railing" for l in shapely.get_parts(r["geometry"]) if l.geom_type == "LineString"], piers, lambda x, y: at(ground, x, y))
 P = G["paving"].furnish(P)                            # railings, lamps and benches of the places in paving.json
 P = footing.stand_all(P, G, D1, np.load(CACHE / "ground_low.npy"), lambda a, x, y: at(a, np.array([x]), np.array([y]))[0])
 if (CACHE / "ramps.json").exists():      # a folded ramp is a structure of its own: benches and bins that were mapped there would stick up through it

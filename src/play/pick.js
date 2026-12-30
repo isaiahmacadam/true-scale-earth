@@ -14,7 +14,7 @@ export class Pick {
     if (this.t === null) return; if (!down) return this.let(); if (this.list || (this.t += dt) < HOLD) return;
     this.list = this.on.list(); this.mark = this.from = this.list.indexOf(this.on.now()); this.way = 0; this.on.show(this.list, this.mark);
   }
-  let() { const { list, mark, from } = this; this.drop(); if (!list) return this.on.next(); if (mark !== from) this.on.take(list[mark]); }
+  let() { const { list, mark, from } = this; this.drop(); if (!list) return this.on.next(); if (mark !== from && this.on.list().includes(list[mark])) this.on.take(list[mark]); }
   drop() { const was = this.list; this.list = this.t = null; if (was) this.on.show(null); }
   to(i) { if (!this.list?.[i] || i === this.mark) return; this.mark = i; this.on.show(this.list, i); }
   move(by) { const n = this.list.length; this.to(this.mark < 0 ? by > 0 ? 0 : n - 1 : (this.mark + by + n) % n); }

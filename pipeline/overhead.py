@@ -13,11 +13,14 @@ WATER = SEA + .35      # where the game draws the water, seaLevel in 09_pack.py;
 RAILS, BOULDERS = range(16, 22), {34: .7, 35: 1.15, 36: 2., 37: 1.15}      # kinds of railings, and of boulders with their heights, see src/world/edges.js
 
 
-def lowest(side=SIDE):
-    """The lowest surface of a model that people walk on within `side` metres of each whole metre, NONE where there is none."""
+def lowest(side=SIDE, but=()):
+    """The lowest surface of a model that people walk on within `side` metres of each whole metre, NONE where there is none.
+    `but`: outlines whose surfaces don't count, such as steps that end on the ground below them."""
     f = CACHE / "walks.json"; z = np.full((H // 2 + 1, W // 2 + 1), NONE, np.float32)
     if not f.exists(): return z
-    for t in np.array(json.loads(f.read_text()), float).reshape(-1, 3, 3):
+    T = np.array(json.loads(f.read_text()), float).reshape(-1, 3, 3)
+    if len(but): T = T[~shapely.covers(shapely.union_all(but), shapely.points(T[:, :, :2])).all(1)]
+    for t in T:
         x, y = t[:, 0] + OX - X0, t[:, 1] + OY - Y0; i0, i1, j0, j1 = max(0, math.floor(x.min())), min(W // 2, math.ceil(x.max())), max(0, math.floor(y.min())), min(H // 2, math.ceil(y.max()))
         w = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0])
         if i1 < i0 or j1 < j0 or abs(w) < 1e-6: continue
@@ -45,10 +48,72 @@ def caps(room=.32):
     return z - room
 
 
+def beside_decks(h, top, sand, under, raw, wet):
+    """The fill beside a deck can carry its height right out to the submerged rim.
+    Where at least three of the four half-metre returns saw dry rock a metre
+    lower, follow that bank down into the water. Leave the deck itself alone."""
+    # The heights are centimetres above -1 m. Look for a fall from a metre
+    # above water to .75 m below it, within one more cell of the deck margin.
+    high, low, r = (WATER + 2) * 100, (WATER + .25) * 100, SIDE + 1
+    centre = h[r:-r, r:-r]; j, i = np.nonzero((centre >= high) & (centre & (sand | under) == 0)); j += r; i += r
+    rim = h[j[:, None] + [-1, 0, 0, 1], i[:, None] + [0, -1, 1, 0]]
+    face = ((rim > 0) & (rim <= low)).any(1); j, i = j[face], i[face]
+    reach = np.arange(-r, r + 1)
+    near = top[j[:, None, None] + reach[:, None], i[:, None, None] + reach].min((1, 2)) < NONE - 1
+    if not near.any(): return
+
+    # Read all nine posts together. One metre either side keeps the drop
+    # from simply moving back a row. Index 4 is the top of the drop itself.
+    def samples(j, i):
+        return 2 * j[..., None] + [-1, -1, 0, 0], 2 * i[..., None] + [-1, 0, -1, 0]
+
+    y, x = np.mgrid[-1:2, -1:2].reshape(2, -1)
+    j, i = j[near, None] + y, i[near, None] + x
+    q = samples(j, i)
+    a = raw[q]; dry = np.isfinite(a) & ~wet[q]; count = dry.sum(2)
+    highest = np.where(dry, a, -np.inf).max(2); old = h[j, i]; drop = old / 100 - 1 - highest
+    cut = (count[:, 4] >= 3) & (drop[:, 4] > 1)
+    if not cut.any(): return
+
+    # Keep boards and railings out of the submerged rim. On a slope the
+    # highest return can exceed the limit even when all four agree with the ground
+    # (the same .35 m tolerance as shore.foreshore) and their mean is low.
+    rim = highest < WATER + 1
+    if (CACHE / "dtm.npy").exists():
+        ground = np.load(CACHE / "dtm.npy", mmap_mode="r")
+        rim |= (count == 4) & (a.mean(2) < WATER + 1) & (np.abs(a - ground[q]) < .35).all(2)
+    use = cut[:, None] & (count >= 3) & (old > 0) & (old & (sand | under) == 0)
+    use &= (drop > .6) | ((old <= low) & rim)
+    z = np.where(dry, a, 0).sum(2)[use] / count[use]
+    h[j[use], i[use]] = np.clip(np.round((z + 1) * 100), 1, 1000)
+
+    # The submerged fringe can extend round a quay into open water. Where
+    # it ends beside a deck, the last triangle from the high ground behind
+    # the wall can poke through its face. Trim only a submerged corner that
+    # carries one such square, clear of sand and exposed rock.
+    v, u = np.mgrid[-SIDE:SIDE + 1, -SIDE:SIDE + 1].reshape(2, -1)
+    j, i = j[cut, 4, None] + v, i[cut, 4, None] + u
+    end = (h[j, i] > 0) & (h[j, i] <= low) & (top[j, i] < NONE - 1)
+    j, i = j[end], i[end]
+    adj = h[j[:, None] + y, i[:, None] + x]
+    corners = np.array([0, 1, 3, 4])        # corners of the first square and starting points of all four
+    squares = adj[:, corners[:, None] + corners]
+    full = (squares > 0).all(2)
+    back = ((squares & (sand | under)) == under) & ((squares & 1023) >= high)
+    edge = (full.sum(1) == 1) & (full & back.any(2)).any(1)
+    edge &= ((adj <= low) | ((adj & (sand | under)) == under)).all(1)
+    q = samples(j, i); a = raw[q]
+    trim = edge & ((np.isfinite(a) & (a < WATER) & ~wet[q]).sum(1) >= 3)
+    h[j[trim], i[trim]] = 0
+
+
 def rock(fore, sand, under):
-    """The strip of the shore as shore.py wrote it, with its rock cut down to caps(). A beach may run up to a deck, and what lies `under`
-    the land is not drawn. Where not even the deepest rock has room, there is none."""
-    h = np.array(fore); top = caps()[:h.shape[0], :h.shape[1]]; hit = (h > 0) & (h & (sand | under) == 0) & ((h & 1023) / 100 - 1 > top)
+    """The strip of the shore as shore.py wrote it, with its rock cut down to caps(). A beach may run up to a deck.
+    Corners under land can still join the visible shore. Where not even the deepest rock has room, there is none."""
+    h = np.array(fore); top = caps()[:h.shape[0], :h.shape[1]]
+    raw, wet = CACHE / "dsm_raw.npy", CACHE / "wet.npy"
+    if raw.exists() and wet.exists(): beside_decks(h, top, sand, under, np.load(raw, mmap_mode="r"), np.load(wet, mmap_mode="r"))
+    hit = (h > 0) & (h & (sand | under) == 0) & ((h & 1023) / 100 - 1 > top)
     h[hit] = np.where(top[hit] < -.98, 0, np.round((top[hit] + 1) * 100)); print("rock below walkways and bridges, cut down", int(hit.sum()), "m2", flush=True); return h
 
 

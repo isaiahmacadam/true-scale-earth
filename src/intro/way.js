@@ -14,7 +14,7 @@ export const way = {
   share: (k) => done[k] || 0,
   get now() { return Object.keys(PARTS).find((k) => !(done[k] >= 1)) || null; },
   get ready() { return !this.now; },
-  set(k, v) { if (!(v > (done[k] || 0))) return; done[k] = Math.min(1, v); if (v >= 1) this.took[k] = +(performance.now() / 1000).toFixed(1); globalThis.loading?.beat(); this.show(); },
+  set(k, v) { if (!(v > (done[k] || 0))) return; const was = Math.floor(this.p * 100); done[k] = Math.min(1, v); if (v >= 1) this.took[k] = +(performance.now() / 1000).toFixed(1); globalThis.loading?.beat(Math.floor(this.p * 100) > was); this.show(); },
   // also for a page that was drawn anew. Every text that names the work has the class `doing`
   show() {
     if (!globalThis.document) return; const s = document.documentElement.style; clearTimeout(late); if (this.now) { late = setTimeout(slow, PATIENCE); say(PARTS[this.now][1]); } this.tell?.(this.p); s.setProperty('--p', this.p.toFixed(3)); for (const k in PARTS) s.setProperty(`--${k}`, (done[k] || 0).toFixed(3));

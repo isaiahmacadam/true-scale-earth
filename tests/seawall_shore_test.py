@@ -13,7 +13,119 @@ assert shore.spits(sea, heap, [LineString([(49.5, 5), (49.5, -30)])]).is_empty, 
 assert shore.spits(box(-10, -50, 110, 0), box(40, -9, 60, 4)).is_empty, "the land behind a heap of rock isn't a strip"
 mapped = LineString([(0, 6), (100, 6)]); sea = box(-10, -50, 110, 0).union(box(-10, -1, 20, 8)).difference(box(-10, 6, 110, 9)); read = lambda low: lambda x, y: np.where(np.asarray(y) > 6, 4., low)
 assert abs(shore.outside(sea, [mapped], read(2.)).area - 80 * 6) < 20, "the beach in front of the wall is still land"
+
+# A second wall needs its own evidence and land behind it. The same stroke doubled back across water is no wall.
+outer = LineString([(30, 0), (70, 0)]); front = box(20, -5, 80, 5); empty = Polygon()
+def sides(water, known):
+    return list(promenade.sides([(outer, 0)], water, empty, front, known))
+assert not list(promenade.sides([(outer, 0)], front, empty, box(30, .12, 70, 1), empty)), "a return stroke in an opening stays"
+assert sides(sea, outer.buffer(.45)) == [(outer, 3)], "a separate mapped retaining wall is lost"
+assert sides(sea, empty) == [(shapely.reverse(outer), 2)], "the bank should slope toward the sea"
+assert not sides(front, outer.buffer(.45)), "an edge with water on both sides still stands"
+assert list(promenade.sides([(outer, 0)], front, empty, empty, empty)) == [(outer, 0)], "changed an edge away from the seawall"
+
+# The fitted granite has ended but the mapped wall continues behind a beach. The old shoreline
+# runs out and back on the sand, with less land between the two strokes than half a cap.
+back = LineString([(0, 8), (100, 8)])
+beach = box(0, -20, 100, 8).difference(box(20, -.1, 80, 0))
+sand = box(20, -.1, 80, 0)
+assert not list(promenade.sides([(outer, 0)], beach, empty, empty, back.buffer(.45), sand)), "a false face at the foot of the beach"
+for water, known, patch in [(sea, back, sand), (beach, outer, sand), (beach, back, empty)]:
+    assert list(promenade.sides([(outer, 0)], water, empty, empty, known.buffer(.45), patch)) == [(outer, 0)], "lost a solid bank, a mapped wall or an edge away from sand"
+
+# A narrow piece of high sand can be attached at one end. Its long edge comes from the
+# eight-metre cut, a metre grid of beach already runs below it.
+tip = Polygon([(30, 0), (70, 0), (70, -5)])
+water = box(0, -20, 100, 8).difference(tip.union(box(70, -5, 100, 8)))
+assert shapely.union_all(list(promenade.sand_spits(water, back, tip))).equals(tip)
+# A turn at one end of the cut can bring the next length of wall closer to the sand.
+turn = LineString([(23.5, 0), (23.5, 8), (100, 8)])
+assert shapely.union_all(list(promenade.sand_spits(water, turn, tip))).equals(tip)
+# Another wall is nearer than the one that made the cut on its last four metres.
+# The thin strip still ends at x=40. Stopping at x=36 leaves high sand with a vertical end.
+corner = LineString([(0, 8), (42, 8), (42, 0)])
+tail = Polygon([(30, 0), (36, 0), (40, 0), (40, -.2)])
+bay = box(0, -20, 100, 8).difference(tail.union(box(40, -5, 100, 8)))
+assert shapely.union_all(list(promenade.sand_spits(bay, corner, tail))).equals(tail), "the cut stopped at a nearer wall"
+assert not list(promenade.sand_spits(bay, LineString([(42, 8), (42, 0)]), tail)), "no wall across the cut"
+bank = Polygon([(30, 0), (36, 0), (40, 0), (40, -3)])
+assert not list(promenade.sand_spits(bay.difference(bank), corner, bank)), "cut into a wide bank near a second wall"
+assert not list(promenade.sand_spits(water, back, empty)), "removed a bank without sand"
+assert not list(promenade.sand_spits(water, mapped, tip)), "removed a bank away from the cut"
+assert not list(promenade.sand_spits(box(0, 0, 100, 8), back, box(0, -25, 100, 0))), "cut into a wide beach"
 assert shore.outside(sea, [mapped], read(3.8)).is_empty and shore.outside(sea, [mapped], read(np.nan)).is_empty, "level ground in front of a wall, or ground that the scan doesn't see, stays as the map draws it"
+
+# Sand across the cut and its return to the wall. Leave room under the path, but no step in the beach.
+def sand_join():
+    tip = box(10, 6, 20, 16); beach = tip.union(box(10, 16, 40, 40)); sea = box(0, 0, 40, 40).difference(beach)
+    wall = LineString([(28, 16), (28, 0)]); path = box(27, 17, 30, 19)
+    high = np.full((11, 11), 2200, np.uint16); h = np.full((41, 41), shore.SAND | 300, np.uint16)
+    h[16:] |= shore.UNDER; h[15, 16] = 0; h[16, 13] = 300; h[16, 14] = shore.SAND | 200
+    final = dict(sand=beach, path=path, road=empty, sidewalk=empty, bike=empty, plaza=empty)
+    g = dict(sea=sea, final=final, paving=SimpleNamespace(b=empty), pier=empty, road_deck=empty)
+    layer, scan = promenade.layer, shore.scan
+    try:
+        promenade.layer = lambda name: [{"class": "wall", "geometry": wall}]
+        shore.scan = lambda x, y, bare=False: np.full(len(x), 2.)
+        promenade.offshore(g, [(np.array(wall.coords),)], np.zeros_like(h, bool), h, (0, 0), high, {})
+    finally:
+        promenade.layer, shore.scan = layer, scan
+    assert (h[15:18, 16] == shore.SAND | 315).all(), "a step or bare stone between two pieces of beach"
+    assert h[16, 24] == shore.SAND | 315, "the step continues along the return to the wall"
+    assert 300 < (h[14, 16] & 1023) < 315 and h[13, 16] == shore.SAND | 300, "the bank runs too far into the beach"
+    assert h[17, 28] == shore.SAND | shore.UNDER | 300 and h[16, 13] == 300 and h[16, 14] == shore.SAND | 200
+    # A wall profile takes precedence over the grid. It is encoded in twentieths of a metre.
+    ways = dict(wayn=np.array([2]), wayk=np.array([0]), way0=np.array([560, 0]), wayd=np.array([0, 0, 0, 640]),
+                wayz=np.array([2210, 2210]), wayf=np.array([63, 63]))
+    promenade.sand_end(tip, sea, beach, wall, [], h, (0, 0), high, ways)
+    assert h[16, 27] == shore.SAND | 325 and h[16, 16] == shore.SAND | 315
+    before = h.copy()
+    promenade.sand_end(tip, sea, tip, wall, [], h, (0, 0), high + 10, {})
+    assert np.array_equal(h, before), "sand ends on one side of the cut"
+
+    # At a walk use the finished shore, after two passes that can fill missing sand.
+    import above_sea
+    h[:] = shore.SAND | shore.UNDER | 310
+    h[16, 28] = 310
+    h[18, 28] = shore.SAND | 180
+    cap = LineString([(28, 15), (28, 17)])
+    beyond = LineString([(28, 18), (28, 24)])
+    saved = shore.SPEC
+    try:
+        shore.SPEC = dict(sandJoins=[[[28, 12], [28, 20]]])
+        promenade.sand_walk(h, (0, 0), dict(w=11, h=11), dict(ways, ground=above_sea.packed(high)))
+        assert (h[15, 27:30] == shore.SAND | shore.LEVEL | 324).all(), "15 cm step at the walk"
+        assert h[15, 30] == shore.SAND | shore.UNDER | 310 and h[16, 28] == 310 and h[18, 28] == shore.SAND | 180
+        walls = promenade.behind([cap, beyond], [(np.array([(0., 1.), (0., 7.)]),)])
+        assert len(walls) == 2 and walls[0] == beyond, "lost a wall end or left an isolated cap in open sand"
+    finally:
+        shore.SPEC = saved
+
+sand_join()
+
+# Where the cut crosses dry sand, both sides of its turn need the walk height.
+# Use the Vancouver joins and a flat bank, so a missing arm shows up as a step.
+def beach_turns():
+    import above_sea
+    saved = shore.SPEC
+    try:
+        shore.SPEC = json.loads((pathlib.Path(__file__).resolve().parents[1] / "cities/vancouver/seawall.json").read_text())
+        ground = above_sea.packed(np.full((21, 21), 2200, np.uint16))
+        for name, x, y, posts in [
+            ("Third Beach", -2640, 1932, [(-2601, 1974), (-2598, 1973), (-2599, 1968)]),
+            ("south tip", -2604, 2280, [(-2563, 2322), (-2563, 2323)]),
+            ("pool exit", -2196, 1124, [(-2157, 1163), (-2155, 1161)]),
+        ]:
+            h = np.full((81, 81), shore.SAND | shore.UNDER | 280, np.uint16)
+            promenade.sand_walk(h, (x, y), dict(w=21, h=21), dict(ground=ground))
+            for i, j in posts:
+                assert h[j - y, i - x] == shore.SAND | shore.LEVEL | 314, (name, i, j)
+            if name == "Third Beach":
+                assert h[1973 - y, -2596 - x] == shore.SAND | shore.UNDER | 280, "sand rose under the path"
+    finally:
+        shore.SPEC = saved
+
+beach_turns()
 
 # a level crossing through a lower beach stays, however long the beach is, and so does nothing else of the land there
 cross = lambda x, y: np.where((np.asarray(y) > 6) | (np.abs(np.asarray(x) - 50) < 10), 4., 2.); wide = box(-10, -50, 110, 0); front = shore.outside(wide, [mapped], cross)
@@ -41,6 +153,10 @@ for c in cases:
 # a flight that runs on over the beach needs room there: no rock, no second path and no water. One that is long enough stays as the map has it
 short, whole = cases[1], cases[0]; rock, over, on = box(50.8, 1.5, 52, 2.2), LineString([(40, 1.6), (60, 1.6)]), LineString([(50, 3), (50, -9)])
 assert built(short, ways=[on]) and not built(short, things=[rock]) and not built(short, ways=[over]) and built(whole, things=[rock], ways=[over]), "a flight runs on over a rock or a path"
+# A paved continuation runs from the mapped foot towards the beach. The stair may
+# borrow its first metre, but must leave the way beyond the last riser intact.
+landing, = shore.descents([row((50, 5), (50, 3))], sea, near, box(-10, 5, 110, 20), flat(4), flat(2.2), ways=[on])
+assert landing[5].contains(Point(50, 2.1)) and not landing[5].contains(Point(50, 1.9)), "the stair cut took the onward path"
 assert not built(dict(short, top=1.95, foot=.15)) and not built(short, ways=[LineString([(40, 1.2), (60, 1.2)])]), "a flight runs on into the water"
 # a path that begins at their foot may only go straight on: one that turns across them, or comes back over them, keeps the wall closed
 turns, back, aside = LineString([(50, 3), (50, 2.5), (60, 2.5)]), LineString([(50, 3), (56, 3), (56, 1.5), (45, 1.5)]), LineString([(50, 3), (58, 3)])
@@ -189,6 +305,20 @@ promenade.footing(fore, wet, [run], (0, -2), box(49, -3, 53, 3))
 assert not wet[2, 37] and not wet[2, 50] and (fore[3, 37] & shore.UNDER) and wet[2, 51] and not (fore[3, 51] & shore.UNDER), "a fall behind the wall or a dry patch at sea"
 assert (fore & 1023 == 150).all() and wet[:2].all(), "the wall moved the rocks or the water below it"
 
+# At a flight down to sand, a triangle can climb to the paving before it reaches the granite.
+# Carry the low beach to the wall, keeping the higher bank, the stair cut and the rock as they are.
+hidden = shore.SAND | shore.UNDER
+beach = np.full((7, 17), 400 | hidden, np.uint16); beach[:3] = 280 | shore.SAND
+beach[3, 4] = 400 | shore.UNDER; beach[3, 5] = 305 | hidden
+expected = beach.copy(); expected[3, 3] = expected[3, 6] = 280 | hidden
+walls = [(np.array([[x, 0], [y, 0]]),) for x, y in ((0, 6), (10, 16))]
+read = shore.scan
+try:
+    shore.scan = lambda x, y, bare=False: np.where((x < 8) & bare, 1.6, 2.1)
+    promenade.sand_at_steps(beach, walls, (0, -3), [[0, 1.8, 3, 3., 1.64, 8., 0., 8., -2.]])
+finally: shore.scan = read
+assert np.array_equal(beach, expected), "the sand climbs the granite, or a bank away from the low side of the steps moved"
+
 # A block pointing into the wall crosses it with its end. A parallel one and a rail stay.
 props = np.array([[20, 5., 1.25, 0], [20, 5., 1.25, np.pi / 2], [16, 5., 0., 0]])
 assert np.array_equal(promenade.clear_blocks(props, [run]), props[1:]), "rough blocks through the granite, or an unrelated piece lost"
@@ -215,3 +345,20 @@ for i in range(6, len(P)):
 assert shore.trodden([Point(422, 25), Point(425.4, 25), Point(404, 4)], [tile]) == {0, 2}, "a plant on a path stays"
 assert shore.trodden([Point(400, 4), Point(404, 0), Point(399.9, 4)], [tile]) == {0, 1}, "a plant on the border of two tiles"
 print("no boulder and no plant on a way")
+
+# The path turns square at a planting bed. The fitted granite must follow
+# that return without moving its end or tracing kinks on dry ground.
+corner = LineString([(-201.8, 1462.88), (-199.01, 1462.23), (-199.5, 1460.1)])
+course = np.array([[-204.14, 1463.42], [-201.72, 1462.83], [-200.02, 1462.01], [-199.53, 1460.83], [-199.57, 1460.09]])
+original = course.copy()
+promenade.returns(course, corner, Polygon())
+assert np.array_equal(course, original)
+promenade.returns(course, corner, Polygon(corner.coords))
+original[2] = corner.coords[1]
+assert np.array_equal(course, original), "a pocket of water remains behind a rounded return"
+
+# A short segment before a long one still leaves the latter on the steep
+# bank by the end slab. Both need intermediate heights in the game.
+rest, fitted = promenade.behind([LineString([(-5, 0), (-2.9, 0), (-.3, 0), (3, 0)])], [(np.array([[0., 0.], [3., 0.]]),)], 0)
+assert np.allclose([rest.length, fitted.length], [5, 3])
+assert np.diff(np.asarray(rest.coords)[:, 0]).max() <= .251, "wall spans a sharp rise in the bank"
