@@ -40,7 +40,7 @@ function aside(F, { h, leap, person }, dt, ground, c, n) {
     const far = back.on ? hypot(back.x - F.x, back.y - F.y) / h : 0, loaded = 1 - clamp((far - .25) / .25, 0, 1);
     const stride = max(dt, (1 - .4 * clamp((far - .4) / .1, 0, 1)) * min((light ? .135 : .17) * scale, (jump ? .38 : .31) * h / max(1, speed)));
     // If the outside foot is still swinging, finish that step before pushing off.
-    const gather = !back.on && legs[lead].on && (!jump || dt < stride * .55) ? min(.065, stride * .55) : 0;
+    const gather = !back.on && legs[lead].on && (!jump || dt < stride * .55) ? min(.1, stride * .8) : 0;
     const push = gather + max(dt, min(.09 * scale, stride * .65) * loaded), air = jump ? (light ? .135 : .15) * scale : 0;
     const free = !person.holds && !person.cart && person.role !== 'dog' && /^(stand|walk|easy|neat|broad|slow|brisk|jog|trot)$/.test(person.clip);
     const balance = free ? SIDE[lead] * (jump ? .32 : .14) * (person.role === 'jog' ? .55 : 1) : 0;
@@ -66,7 +66,7 @@ function aside(F, { h, leap, person }, dt, ground, c, n) {
   const down = legs[a.next];
   if (t >= a.land && (down.on || down.t + dt / down.long >= 1 - 1e-8)) {
     a.next = 1 - a.next;
-    a.land += stride;
+    a.land = max(a.land, was) + stride;
     if (leap && legs[a.next].on) swing(a.next, a.land);
   }
   for (let i = 0; i < 2; i++) {
@@ -80,9 +80,9 @@ function aside(F, { h, leap, person }, dt, ground, c, n) {
     // Aim halfway through the next stance. The lateral velocity ends at the edge of the dodge.
     const ahead = left + stride * (i === lead ? .52 : .25), along = (person.v || 0) * ahead;
     const by = leap ? min(ahead, max(0, leap.long - leap.t - dt)) : 0;
-    const directed = leap && (leap.vx || leap.vy);
-    const dx = directed ? cos(person.a) * along + leap.vx * by : F.vx * ahead;
-    const dy = directed ? sin(person.a) * along + leap.vy * by : F.vy * ahead;
+    const directed = a.directed ||= !!(leap && (leap.vx || leap.vy));
+    const dx = directed ? cos(person.a) * along + (by && leap.vx * by) : F.vx * ahead;
+    const dy = directed ? sin(person.a) * along + (by && leap.vy * by) : F.vy * ahead;
     let x = F.x + dx + n * SIDE[i] * .11 * h, y = F.y + dy - c * SIDE[i] * .11 * h;
     // The closing shoe comes up beside the one that carries the weight.
     const other = legs[1 - i];
@@ -127,13 +127,15 @@ export function plan(F, o, dt, ground) {
   const dx = gait ? F.vx - c * go : 0, dy = gait ? F.vy - n * go : 0;
   F.legs.forEach((g, i) => {
     // a foot that has just come down stays there, also when a walk turns into a run and the movement would now have it land a moment later
-    const s = soles[i], x = s.x * (gait ? k : 1); g.px = g.wx; g.py = g.wy; g.wx = X + h * (c * x + n * s.z); g.wy = Y + h * (n * x - c * s.z); g.wyaw = a + s.yaw; g.cp = s.p; g.cup = max(0, s.up); if (s.stand) g.wait = false; else g.early = false; g.stand = (s.stand || path && F.gait && g.on && (g.wait || landing(i))) && !g.early; g.since += dt;
+    const s = soles[i], x = s.x * (gait ? k : 1); g.px = g.wx; g.py = g.wy; g.wx = X + h * (c * x + n * s.z); g.wy = Y + h * (n * x - c * s.z); g.wyaw = a + s.yaw; const roll = abs(s.p - (g.cp ?? s.p)); g.cp = s.p; g.cup = max(0, s.up); if (s.stand) g.wait = false; else g.early = false; g.stand = (s.stand || path && F.gait && g.on && (g.wait || landing(i))) && !g.early; g.since += dt;
     if (g.long && g.on && landing(i)) g.stand = true;
     // strides that get longer or shorter while a foot is on its way don't draw it over the ground
     if (path && gait && F.gait) { const by = h * (k - F.k) * s.x; g.px += c * by; g.py += n * by; if (!g.on && !g.long) { g.ox -= c * by; g.oy -= n * by; } }
     // a foot on the ground rolls as the movement has it. However it stood when that began, it gets there softly, unless it is the one that sets off
     if (!leap && !F.aside && path && gait && g.on && (g.stand || F.gait)) {
-      if (!F.gait || !(g.since > dt)) { g.hp = g.p - g.cp; g.hu = g.up - g.cup; } const q = max(Math.exp(-dt * 12), 1 - TURN * dt / (abs(g.hp) + 1e-9)); g.p = g.cp + (g.hp *= q); g.up = max(0, g.cup + (g.hu *= q));
+      // While it has to wait, the movement already swings it. It takes nothing of that but a raised heel.
+      const held = g.stand && !s.stand, cp = held ? clamp(g.cp, -.5, 0) : g.cp, cup = held ? 0 : g.cup;
+      if (!F.gait || !(g.since > dt) || held !== g.held) { g.hp = g.p - cp; g.hu = g.up - cup; } g.held = held; const q = max(Math.exp(-dt * 12), 1 - TURN * dt * (g.hop ? clamp(2 - roll / (TURN * dt + 1e-9), .5, 1) : 1) / (abs(g.hp) + 1e-9)); g.p = cp + (g.hp *= q); g.up = max(0, cup + (g.hu *= q));
       // and its heel comes up early, but no higher, when it has been left farther behind than a steady walk has it at this moment
       const on = ((g.x - X) * c + (g.y - Y) * n) / h, back = down[i].off + go * (((down[i].left - t) % 1 + 1) % 1) * period / h - on, tip = F.gait && g.stand && on < 0 ? clamp((back - .09) * 2, 0, .5) : 0; g.tip = F.gait ? g.tip + clamp(tip - g.tip, -TURN * dt, TURN * dt) : 0; g.p = min(g.p, max(0, g.p) - g.tip);
       // After a flat landing the heel can rise, but the foot cannot rock back onto it for a second heel strike.
@@ -172,7 +174,7 @@ export function plan(F, o, dt, ground) {
     }
   });
   // after a dodge the clock can call the foot in front. The one behind goes first then, with a short step, and the other holds the body meanwhile
-  if (path && gait && went && l.on && r.on) F.legs.forEach((g, i) => {
+  if (path && gait && share > .5 && went && l.on && r.on) F.legs.forEach((g, i) => {
     const o = F.legs[1 - i], x = (o.x - X) * c + (o.y - Y) * n; if (g.stand || !o.stand || x > -.25 * h || x > (g.x - X) * c + (g.y - Y) * n - .15 * h) return;
     lift(o, .16 * min(1, Math.sqrt(h))); g.wait = g.stand = true;
   });
@@ -225,7 +227,7 @@ export function plan(F, o, dt, ground) {
       if (share > .5 && other.on) { const by = beyond(g.x, g.y, other, .03 * h); g.x -= c * by; g.y -= n * by; }
       g.dp ??= g.p - g.cp; g.du ??= g.up - g.cup; const f = 1 - ease(min(1, u / (.18 + .27 * min(1, abs(g.dp) * 2)))); g.p = g.cp + g.dp * f; g.up = max(0, g.cup + g.du * f); }
     else if ((gait || spot) && !g.long) { g.x = g.x0 + (X1 - g.x0) * e; g.y = g.y0 + (Y1 - g.y0) * e; g.p = g.cp; g.up = g.cup; }
-    else { g.x = g.x0 + (X1 - g.x0) * e; g.y = g.y0 + (Y1 - g.y0) * e; const far = hypot(X1 - g.x0, Y1 - g.y0); g.up = sin(u * PI) * (.035 + .07 * min(1, far / .5)); g.p = -.42 * sin(min(1, u * 1.5) * PI) * min(1, far / .3) * (1 - u) * (1 - min(1, abs(g.p0))) + (gait && !g.hop && u > .8 ? g.cp * (u - .8) * 5 : 0) + g.p0 * (1 - e); g.up = max(g.up, g.up0 * (1 - u) * (1 + u)); }
+    else { g.x = g.x0 + (X1 - g.x0) * e; g.y = g.y0 + (Y1 - g.y0) * e; const tilt = g.p, far = hypot(X1 - g.x0, Y1 - g.y0); g.up = sin(u * PI) * (.035 + .07 * min(1, far / .5)); g.p = -.42 * sin(min(1, u * 1.5) * PI) * min(1, far / .3) * (1 - u) * (1 - min(1, abs(g.p0))) + (gait && !g.hop && u > .8 ? g.cp * (u - .8) * 5 : 0) + g.p0 * (1 - e); g.p = tilt + clamp(g.p - tilt, -2 * TURN * dt, 2 * TURN * dt); g.up = max(g.up, g.up0 * (1 - u) * (1 + u)); }
     // Settle the direction with the landing point. A late change of
     // heading would otherwise swivel the heel about a stationary ankle.
     const yaw = g.wyaw + F.turn * (gait ? share * period / 2 : .12);

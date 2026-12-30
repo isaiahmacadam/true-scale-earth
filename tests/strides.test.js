@@ -12,8 +12,8 @@ import { catalog, go, motions, runner, street } from './person-way.js';
 const { sin, cos, max, min, abs, hypot, atan2, PI } = Math, wrap = (a) => atan2(sin(a), cos(a)), clamp = (v, a, b) => min(b, max(a, v));
 const who = (name) => catalog.find((c) => c.name === name), WALKERS = ['harbour', 'female-adult-01', 'male-adult-15', 'business-male-02'],
   CROWD = ['female-adult-06', 'male-adult-03', 'male-adult-06', 'male-adult-10', 'female-child-01', 'female-adult-11'];
-// how far apart the ankles are, and how high the hips, in lengths of the leg, and how each foot is tilted, in degrees
-function step(R, out) { const leg = R.long[0][0] + R.long[0][1], [l, r] = LEGS.map((g) => place(out, 0, g + 2, R.joint[g + 2])); return { tilt: LEGS.map((g) => { const [x, y, z] = R.joint[g + 2]; return Math.asin(clamp((place(out, 0, g + 2, [x, y, z + .1])[2] - place(out, 0, g + 2, [x, y, z])[2]) / .1, -1, 1)) * 180 / PI; }), wide: hypot(l[0] - r[0], l[1] - r[1]) / leg, hips: place(out, 0, 0, R.joint[0])[2] / leg }; }
+// how far apart the ankles are, and how high the hips, in lengths of the leg, how each foot is tilted, in degrees, and how high its heel or ball is, in centimetres
+function step(R, out) { const leg = R.long[0][0] + R.long[0][1], [l, r] = LEGS.map((g) => place(out, 0, g + 2, R.joint[g + 2])); return { tilt: LEGS.map((g) => { const [x, y, z] = R.joint[g + 2]; return Math.asin(clamp((place(out, 0, g + 2, [x, y, z + .1])[2] - place(out, 0, g + 2, [x, y, z])[2]) / .1, -1, 1)) * 180 / PI; }), low: LEGS.map((g) => { const [x, , z] = R.joint[g + 2], [u, , v] = R.joint[g + 3]; return min(place(out, 0, g + 2, [x, 0, z - .05])[2], place(out, 0, g + 3, [u, 0, v + .03])[2]) * 100; }), wide: hypot(l[0] - r[0], l[1] - r[1]) / leg, hips: place(out, 0, 0, R.joint[0])[2] / leg }; }
 
 // A long straight way on level ground, and somebody who runs about within a few metres of the walker, stops and starts again
 function chase(name, seed, hz, see) {
@@ -37,22 +37,25 @@ function chase(name, seed, hz, see) {
 }
 
 test('with somebody running about close by, nobody lunges', () => {
-  let all = 0, lunges = 0, worst = [0]; const snap = { 30: [0], 60: [0] }; const met = { leap: 0, jolt: 0, act: 0 };
-  const runs = CROWD.flatMap((name, k) => Array.from({ length: 10 }, (_, n) => [name, 400 + k * 10 + n, 30])).concat(WALKERS.flatMap((name, k) => [0, 1, 2, 3, 4].map((n) => [name, k * 5 + n, 60])), [['female-adult-13', 101, 60], ['female-adult-13', 105, 60]]);
+  let all = 0, lunges = 0, worst = [0]; const snap = { 30: [0], 60: [0] }, fall = { 30: [0], 60: [0] }; let hang = [0]; const met = { leap: 0, jolt: 0, act: 0 };
+  const runs = CROWD.flatMap((name, k) => Array.from({ length: 10 }, (_, n) => [name, 400 + k * 10 + n, 30])).concat(WALKERS.flatMap((name, k) => [0, 1, 2, 3, 4].map((n) => [name, k * 5 + n, 60])), [['female-adult-13', 101, 60], ['female-adult-13', 105, 60], ['male-adult-03', 1, 60], ['delivery-male-01', 900, 60]]);
   for (const [name, seed, hz] of runs) {
     let now = {}, was = [];
-    chase(name, seed, hz, ({ wide, tilt }, p, t, F) => {
+    chase(name, seed, hz, ({ wide, tilt, low }, p, t, F) => {
       for (const [k, on] of [['leap', p.leap], ['jolt', p.jolt], ['act', p.mind?.act]]) { if (on && !now[k]) met[k]++; now[k] = on; }
       const lost = max(...F.legs.map((g) => hypot(g.x - F.x, g.y - F.y))); assert.ok(lost < 1.1, `${name}, ${seed}, ${hz}: a foot is ${lost.toFixed(2)} m away at ${t.toFixed(2)} s`);
-      F.legs.forEach((g, i) => { const o = was[i], by = o?.on && g.on && hypot(g.x - o.x, g.y - o.y) < .01 ? abs(tilt[i] - o.tilt) : 0; if (by > snap[hz][0]) snap[hz] = [by, name, seed, t.toFixed(2)]; was[i] = { on: g.on, x: g.x, y: g.y, tilt: tilt[i] }; });
+      F.legs.forEach((g, i) => { const o = was[i], by = o?.on && g.on && hypot(g.x - o.x, g.y - o.y) < .01 ? abs(tilt[i] - o.tilt) : 0; if (by > snap[hz][0]) snap[hz] = [by, name, seed, t.toFixed(2)];
+        if (o && o.low - low[i] > fall[hz][0]) fall[hz] = [o.low - low[i], name, seed, t.toFixed(2)]; if (g.on && low[i] > hang[0]) hang = [low[i], name, seed, hz, t.toFixed(2)]; was[i] = { on: g.on, x: g.x, y: g.y, tilt: tilt[i], low: low[i] }; });
       if (/^jog/.test(p.clip)) return; all++; if (wide > 1.1) lunges++; if (wide > worst[0]) worst = [wide, name, seed, hz, t.toFixed(2), p.mind?.act];
     });
   }
-  const say = `${lunges} of ${all}, worst ${worst[0].toFixed(2)} legs: ${worst.slice(1).join(', ')}. They dodged ${met.leap} times, were bumped ${met.jolt} times and reacted ${met.act} times. A foot on the ground tilted by up to ${[30, 60].map((h) => `${snap[h][0].toFixed(1)} degrees at ${h} pictures a second (${snap[h].slice(1).join(', ')})`).join(' and ')}`; if (process.env.SHOW) console.log(say);
+  const say = `${lunges} of ${all}, worst ${worst[0].toFixed(2)} legs: ${worst.slice(1).join(', ')}. They dodged ${met.leap} times, were bumped ${met.jolt} times and reacted ${met.act} times. A foot on the ground tilted by up to ${[30, 60].map((h) => `${snap[h][0].toFixed(1)} degrees at ${h} pictures a second (${snap[h].slice(1).join(', ')})`).join(' and ')}. A shoe came down by up to ${[30, 60].map((h) => `${fall[h][0].toFixed(1)} cm (${fall[h].slice(1).join(', ')})`).join(' and ')}, and one that stood was ${hang[0].toFixed(1)} cm up (${hang.slice(1).join(', ')})`; if (process.env.SHOW) console.log(say);
   // without anybody to make room for, all of this would prove nothing
   assert.ok(met.leap > 150 && met.jolt > 12 && met.act > 120, say);
   // the captured run rolls a foot by up to 24 and 12 degrees from one picture to the next. More than a little on top of that is a snap
   assert.ok(snap[30][0] < 31 && snap[60][0] < 18, say);
+  // nor does a shoe hang in the air while it should stand, and fall from there. The raised one of a runner who has to dodge comes down fast
+  assert.ok(hang[0] < 10 && fall[30][0] < 20 && fall[60][0] < 10, say);
   assert.ok(worst[0] < 1.25, say); assert.ok(lunges / all < .001, say);
 });
 

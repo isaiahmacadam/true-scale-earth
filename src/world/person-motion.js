@@ -196,10 +196,9 @@ function stand(R, F, s, h, c, n, dt, hop, sink, goes) {
   let need = 0;
   F.legs.forEach((g, i) => {
     const t = T[i], dx = g.x - F.x, dy = g.y - F.y, hip = P[LEGS[i]], [U, L] = R.long[i], j = LEGS[i] + 2, o = sole(R, i, P[j], Q, j * 4, t.was); t.x = (c * dx + n * dy) / h; t.z = (n * dx - c * dy) / h; t.y = (g.z - F.z) / h + g.up; t.d = atan2(sin(g.yaw - F.a), cos(g.yaw - F.a)); t.p = g.p; t.yaw = o.yaw; t.tilt = o.p;
-    // A side step lands flat. The captured walk can already be rolling that shoe onto its edge.
-    t.sideStep = !!F.aside || g.hop;
-    if (t.sideStep) { t.q[0] = t.q[1] = t.q[2] = t.tilt = 0; t.q[3] = 1; }
-    else times(about(0, 1, 0, -o.yaw, E), 0, Q, j * 4, t.q);
+    // A side step lands flat. The captured walk can already be rolling that shoe onto its edge. It takes a tenth of a second to get from one to the other
+    const flat = g.flat = clamp((g.flat ?? 0) + (F.aside || g.hop ? 1 : -1) * dt * 10, 0, 1); t.sideStep = flat === 1; times(about(0, 1, 0, -o.yaw, E), 0, Q, j * 4, t.q);
+    if (flat) { const q = t.q, to = (1 - flat) * (q[3] < 0 ? -1 : 1), w = to * q[3] + flat, l = hypot(to * q[0], to * q[1], to * q[2], w); q[0] *= to / l; q[1] *= to / l; q[2] *= to / l; q[3] = w / l; t.tilt *= 1 - flat; }
     // how high the ankle would be, and whether the leg reaches down to it
     const roll = g.on && goes ? clamp((-.05 - t.p) * 2, 0, .3) : 0;      // the foot behind rolls farther over its ball before the hips have to come down
     over(R, i, t.x, t.z, t.y, t.p - roll, t.d, set(t, t.p - roll), A); const r = hypot(A[0] - hip[0], A[2] - hip[2]), most = (U + L) * .985; need = max(need, (hip[1] + hop - sink - A[1] - sqrt(max(.05, most * most - r * r))) * (g.on ? 1 : 1 - ease(clamp(g.up / .07, 0, 1))));
@@ -208,7 +207,7 @@ function stand(R, F, s, h, c, n, dt, hop, sink, goes) {
   F.legs.forEach((g, i) => {
     const t = T[i], j = LEGS[i], hip = P[j], [U, L] = R.long[i], most = (U + L) * .996; let tilt = t.p; const dist = () => { over(R, i, t.x, t.z, t.y, tilt, t.d, set(t, tilt), A); return hypot(A[0] - hip[0], A[1] - hip[1], A[2] - hip[2]); }; let D = dist();
     // too far for the leg: the heel comes up, and if that is not enough, the foot has to go, or the other one if this one has only just come down. In a walk it goes a little earlier than usual, with the swing it would have had anyway
-    if (g.on && !(goes && t.p > -.05)) { if (D > most) { let a = -1.05, b = tilt; for (let k = 0; k < 7; k++) { tilt = (a + b) / 2; if (dist() > most) b = tilt; else a = tilt; } tilt = max(min(a, t.p), min(t.p, (g.tilt ?? t.p) - 9 * dt)); D = dist(); } if (dt && (D - most > .05 || D - most > .012 && F.legs[1 - i].on)) { g.p = tilt; const rest = ((down[i].left - s.phase) % 1 + 1) % 1; const o = F.legs[1 - i]; if (goes && rest < .3) { lift(g, 0, s.phase); g.early = true; } else if (!goes && g.since < .12 && o.on) lift(o, .18 * min(1, sqrt(h)), 0); else lift(g, .18, s.phase); } if (!goes) g.p = tilt; } g.tilt = tilt;
+    if (g.on && !(goes && t.p > -.05)) { if (D > most) { let a = -1.05, b = tilt; for (let k = 0; k < 7; k++) { tilt = (a + b) / 2; if (dist() > most) b = tilt; else a = tilt; } tilt = max(min(a, t.p), min(t.p, (g.tilt ?? t.p) - 9 * dt)); D = dist(); } if (dt && (D - most > .05 || D - most > .012 && F.legs[1 - i].on)) { g.p = tilt; const rest = ((down[i].left - s.phase) % 1 + 1) % 1; const o = F.legs[1 - i]; if (goes && rest < min(.3, (((down[i].left - land[i]) % 1 + 1) % 1) / 2)) { lift(g, 0, s.phase); g.early = true; } else if (!goes && g.since < .12 && o.on) lift(o, .18 * min(1, sqrt(h)), 0); else lift(g, .18, s.phase); } if (!goes) g.p = tilt; } g.tilt = tilt;
     // a leg in the air doesn't snap straight: it comes to its full length softly, and stands on it from where it was
     const soft = most * .97, give = D > soft ? D - soft - (most - soft) * (1 - Math.exp((soft - D) / (most - soft))) : 0, ends = g.on && goes && !g.long ? 1 - (((down[i].left - s.phase) % 1 + 1) % 1) / s.often / .06 : 0; g.soft = max(ends, clamp((g.soft || 0) * (g.on ? max(0, 1 - dt * 14) : 1) + (g.on ? 0 : dt * 24), 0, 1)); bend(R, j, U, L, clamp(D - give * g.soft, .3, most), D, clamp(t.d - t.yaw, -.9, .9) * .5);
     // the foot, flat or on its ball or heel, as the step has it; the toes stay on the ground while the heel lifts
