@@ -106,10 +106,11 @@ function beside(s) {
   // every sidewalk stands a kerb higher than the scanned land, so the lowest of the eight steps, from 13.14 m, lies in it: drawn from there, the foot stood in a pit with open sides
   const slabs = { ...sidewalk, run: Math.atan2(k[1], k[0]) }; s.ground([f(A, -1.6), f(B, -1.6), f(B, 0), f(A, 0)], slabs);
   // The map has no ground where a stair hangs less than 2.2 m above it, so that piece is laid here. The paving on top hides its edges, the corner of lawn below the second flight and a darker strip
-  // along the wall. From the first landing on its edge runs to the corner of the path of the map, and it ends below that path. It lies 24 mm higher, because the mapped sidewalk
-  // rises up to 18 mm above the land, and only 10 mm where it goes under the path
+  // along the wall. From the first landing on its edge runs to the corner of the path of the map, and it ends below that path. It lies 24 mm higher, because the mapped sidewalk rises up to 18 mm
+  // above the land, only 4 to 6 mm before the foot, where people walk on to it, and 10 mm where it goes under the path. In front it begins 25 cm before the piece below, or one sees the sea
+  // through the joint
   s.ground([f(A, .3), f(B, .3), f(B, 3.45), f(A, 3.45)], slabs); s.ground([f(A, 3.45), f(B, 3.45), f(B, 6.95)], slabs);
-  const edge = along([[3.45, -.04], [5.78, .885], [5.86, .95]]), lift = along([[5.1, .024], [5.78, .01]]), lay = (d, i) => { const w = mix(edge(d), 3.5, i / 3), x = A[0] + k[0] * d - k[1] * w, y = A[1] + k[1] * d + k[0] * w; return [x, y, s.height([x, y]) + lift(d)]; }, ds = [...steps(-1.64, 3.45, .72), ...steps(3.45, 5.78, .72).slice(1), 5.86];
+  const edge = along([[3.45, -.04], [5.78, .885], [5.86, .95]]), lift = along([[-1.85, .004], [-1.2, .006], [0, .006], [2, .024], [5.1, .024], [5.78, .01]]), lay = (d, i) => { const w = mix(edge(d), 3.5, i / 3), x = A[0] + k[0] * d - k[1] * w, y = A[1] + k[1] * d + k[0] * w; return [x, y, s.height([x, y]) + lift(d)]; }, ds = [...steps(-1.85, 3.45, .72), ...steps(3.45, 5.78, .72).slice(1), 5.86];
   for (let n = 1; n < ds.length; n++) for (let i = 0; i < 3; i++) s.panel(lay(ds[n - 1], i), lay(ds[n], i), lay(ds[n], i + 1), lay(ds[n - 1], i + 1), slabs);
   for (let i = 1; i < rows.length; i++) { const [[a, za], [b, zb]] = [rows[i - 1], rows[i]]; if (zb > za) s.steps(at(A, a, za), at(B, a, za), at(A, b, zb), at(B, b, zb), tread, { rise: .164, under: THICK }); else s.ground([at(A, a, za), at(B, a, za), at(B, b, zb), at(A, b, zb)], paving, { under: THICK }); }
   // a plate of .3 m with a kerb and a railing on both sides, open below
