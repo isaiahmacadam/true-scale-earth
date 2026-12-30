@@ -17,7 +17,7 @@ export const seated = (p) => low(p.clip) || (p.blend > .05 && low(p.was)) || low
 
 export class Manners {
   constructor(people) {
-    this.people = people; this.seats = new Map();
+    this.people = people; this.seats = new Map(); this.footing = this.clear.bind(this);
     // A dodge needs a way past the whole group. Don't let a queue form
     // against people talking while the street's other modules load.
     people.around ??= new Around(people);
@@ -89,7 +89,7 @@ export class Manners {
       p.aside = true; if (p.asked !== 'bumped') p.asked = speed < 6 && D < 5; M.calm = .35 + M.late * 1.6;
       // sideways to your way, as fast as it takes to be out of it in time
       const need = room + .14 - M.way * e, left = max(.12, t - .22), go = need / left; p.halt = M.act === 'wait' || (M.act === 'let' && M.way * now > room - .15); if (M.act === 'on') p.hurry = max(p.hurry || 1, this.haste(p, need, left, abs(drift))); else p.hurry = 1;
-      if (M.act !== 'wait' || t < .7) { const v = (go > (own > .3 ? 1.25 : 1.5) || need > .5 && t < .42) && !lost && !(M.land > 0) ? this.hop(p, need, left, mild) : clamp(go, own > .3 ? .45 : .7, own > .3 ? 1.1 : 1.4); ax = -uy * M.way * v; ay = ux * M.way * v; if (p.leap && !p.leap.vx && !p.leap.vy) { p.leap.vx = ax; p.leap.vy = ay; } }
+      if (M.act !== 'wait' || t < .7) { const v = (go > (own > .3 ? 1.25 : 1.5) || need > .5 && t < .42) && !lost && !(M.land > 0) ? this.hop(p, need, left, mild, t, speed) : clamp(go, own > .3 ? .45 : .7, own > .3 ? 1.1 : 1.4); ax = -uy * M.way * v; ay = ux * M.way * v; if (p.leap && !p.leap.vx && !p.leap.vy) { p.leap.vx = ax; p.leap.vy = ay; } }
     } else {
       // you are past, or were never coming: wait a moment, then back to where they were going
       if (M.act && (!soon || abs(e) > room + .1)) M.calm -= dt; if (M.calm <= 0 || !M.act) { M.act = null; M.turned = p.halt = false; p.hurry = 1; const l = hypot(p.ox, p.oy); if (l > .015) { const v = min(own > .3 ? .42 : .62, l * 2.2), nx = x - p.ox / l * .3, ny = y - p.oy / l * .3, back = dx * -p.ox + dy * -p.oy < 0; if (!here || !back || hypot(nx - me.x, ny - me.y) > 1.35 + speed * .5) { ax = -p.ox / l * v; ay = -p.oy / l * v; } } else if (l) { p.ox = p.oy = M.vx = M.vy = 0; } }
@@ -122,7 +122,7 @@ export class Manners {
     // Steering and turning toward a side step share one turn rate.
     const v = own > .3 ? clamp(wrap(atan2(sin(p.a) * own + M.vy, cos(p.a) * own + M.vx) - p.a), -.75, .75) * .85 : 0; const was = wrap(p.draw[0][3] - p.a); p.veer = was + clamp(v - was, -dt * 3.4, dt * 3.4);
     // whoever has to move looks first, and some others look up as you pass
-    const turn = wrap(atan2(me.y - y, me.x - x) - p.a - p.veer), far = p.aside || M.act ? 14 + speed * 1.7 : 6.5, back = abs(turn) > 2.5; p.lookTo = here && (p.notice || p.aside || M.act) && D < far && (speed < 9 || p.aside) && (abs(turn) < 1.7 || p.aside && (!back || p.n % 4)) && p.still !== 'floor' ? (back ? p.n % 2 ? .95 : -.95 : clamp(turn, -1.05, 1.05)) : 0;      // with their back to you: a glance over the shoulder
+    const turn = wrap(atan2(me.y - y, me.x - x) - p.a - p.veer), far = p.aside || M.act ? 14 + speed * 1.7 : 6.5, back = abs(turn) > 2.5; p.lookTo = here && (p.notice || p.aside || M.act) && D < far && (speed < 9 || p.aside) && (abs(turn) < 1.7 || p.aside && (p.leap || !back || p.n % 4)) && p.still !== 'floor' ? (back ? p.n % 2 ? .95 : -.95 : clamp(turn, -1.05, 1.05)) : 0;      // with their back to you: a glance over the shoulder
   }
   // A second bump can undo the space you just gave somebody else.
   // Check the combined displacement once, after all the walkers have moved.
@@ -180,14 +180,15 @@ export class Manners {
   // How much quicker somebody goes to be across in time: as much as it takes, so that one walks a little faster and another jogs a few steps.
   // Nobody runs with a cup in their hand, a phone at their nose, a shopping bag or a dog on a leash.
   haste(p, need, left, drift) { const pace = max(.6, p.pace || 1.3), top = (/cup|phone/.test(p.holds) || p.wear & WEAR.tote || p.role === 'dog' ? 1.8 : 2.7) / pace; return clamp(1 + need / left / max(.5, drift) * .6, 1.12, max(1.12, min(2, top))); }
-  // A hop lasts one step. Its sideways speed ends on landing.
-  hop(p, need, left, mild) {
+  // Keep the same clearance deadline for quick steps and a jump. A pair shares the path.
+  hop(p, need, left, mild, t, speed) {
     if (p.leap) return hypot(p.leap.vx, p.leap.vy);
     // Keep the safety margin before a rider arrives when there is time.
     // Otherwise a short hop at the speed limit can land in the rider's way.
     const far = clamp(need + .05, .3, 1.7), time = mild ? max(left, far / HOP) : left;
     const long = clamp(min(time, .30 + far * .10), .20, .44);
-    p.leap = { t: 0, long, vx: 0, vy: 0 };
+    const loaded = p.role === 'dog' || p.wear & WEAR.tote || this.people.companions?.has(p);
+    p.leap = { t: 0, long, vx: 0, vy: 0, jump: t < (speed < 2 ? .35 : loaded ? .48 : .70), clear: this.footing };
     return min(HOP, far / long);
   }
   // Both members need room. Do not move either of them closer to a body

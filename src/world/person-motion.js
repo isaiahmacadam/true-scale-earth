@@ -39,19 +39,32 @@ const frame = (t, s) => (s.round % t.rounds + s.phase + t.start) * t.n;
 function hang(R, list) { for (const j of list) { const k = PARENT[j], J = R.joint[j], K = R.joint[k], p = P[k]; turn(Q, k * 4, [J[0] - K[0], J[1] - K[1], J[2] - K[2]], v_); const o = P[j]; o[0] = p[0] + v_[0]; o[1] = p[1] + v_[1]; o[2] = p[2] + v_[2]; } }
 function hips(R) { for (let n = 0; n < 3; n++) { P[PELVIS][n] = at[n]; P[SPINE][n] = at[n] + at[n + 3]; } }
 
+// After a turn, a stop or a step aside the foot that stands can be closer to the body, or farther behind it, than the walk has it. Waiting for its
+// usual moment to leave would drag it a long way behind, and the hips down with it. So the next step comes sooner, until both agree again.
+function hurry(s, F, v, often, h, dt) {
+  if (!F.legs || !F.gait || !s.off) return 1; const c = cos(F.a), n = sin(F.a); let q = 1;
+  F.legs.forEach((g, i) => {
+    const { x, left } = s.off[i], rest = ((left - s.phase) % 1 + 1) % 1; if (!g.on || !g.stand || rest > .8) return;
+    const on = ((g.x - F.x) * c + (g.y - F.y) * n) / h, by = max(0, abs((g.x - F.x) * n - (g.y - F.y) * c) / h - .1), room = (on < 0 ? -hypot(on, by) : on) - x, way = v * max(0, rest / often - dt) / h, late = clamp((way - room - .09) / .08, 0, 1);
+    q = max(q, 1 + late * (1 - s.run) * (clamp(min(way / max(.02, room), rest / often / max(dt, .001)), 1, max(1, mix(1.22, 1.5, clamp((v - 1.6) / .8, 0, 1)) / often)) - 1));
+  });
+  return q;
+}
+
 // The clock of the feet and what they do now. state: what is remembered of somebody.
 export function advance(state, p, now, R) {
   const [x, z, y_, a] = p.draw[0], y = -y_, dt = clamp(now - (state.last ?? now), 0, .25), s = state; let F = s.feet;
-  if (F && (now - s.last > .6 || hypot(x - F.x, y - F.y) > .5 + 9 * dt)) F = null; s.last = now;
+  // whoever was out of sight for a moment has walked on meanwhile, and so have their feet
+  if (F && (now - s.last > .25 || hypot(x - F.x, y - F.y) > .5 + 9 * dt)) F = null; s.last = now;
   if (!F) { F = s.feet = body(x, y, z, a, cos(a) * p.v, sin(a) * p.v); F.last = p.n % 2; } else if (dt) follow(F, x, y, z, a, dt);
   // Whoever is pushed or steps aside faster than they walk takes side steps, one foot after the other, and no long strides that carry them along
-  const spot = p.clip.startsWith('jogSpot'), go = F.vx * cos(a) + F.vy * sin(a), aside = abs(F.vx * sin(a) - F.vy * cos(a)), goes = !spot && !p.clip.startsWith('stand') && (go > .12 || p.v > .12) && !(aside > (s.goes ? .45 : .3) && aside > max(0, go) * (s.goes ? 1.2 : .9)), active = spot || goes, wants = +(!!R.run && /^(jog|trot|chase)/.test(p.clip)), h = p.height;
+  const spot = p.clip.startsWith('jogSpot'), go = F.vx * cos(a) + F.vy * sin(a), aside = abs(F.vx * sin(a) - F.vy * cos(a)), goes = !spot && !p.clip.startsWith('stand') && (go > .12 || p.v > .12) && !(aside > (s.goes ? .45 : .3) && aside > max(0, go) * (s.goes ? 1.2 : .9)), active = spot || goes, wants = +(!!R.run && (/^(jog|trot|chase)/.test(p.clip) || goes && s.run > .5 && go > 1.9)), h = p.height;
   s.round ??= p.n % 5; s.phase ??= p.phase % 1; const fresh = s.run === undefined;      // whoever sat or lay since you first saw them hasn't walked yet either
   // off from standing: with the foot that is farther behind, seen along the way they go, while the other one stands. A run begins there too, and not in the air between two steps, and if one foot is on its way already, it is that one
   if (goes && !s.goes && F.legs) { const v = hypot(F.vx, F.vy), [dx, dy] = v > .1 ? [F.vx / v, F.vy / v] : [cos(a), sin(a)], [l, r] = F.legs.map((g) => (g.x - x) * dx + (g.y - y) * dy), i = wants && F.legs[0].on !== F.legs[1].on ? +F.legs[0].on : abs(l - r) > .06 ? +(r < l) : 1 - F.last, first = wants ? R.run : R.walk; if (s.mix < .3) { s.run = wants; s.phase = (wants ? first.land[1 - i] : first.land[i] + first.down[i].share) % 1; } } s.goes = goes;
   s.mix = fresh ? +active : clamp(s.mix + (active ? 4 : -5) * dt, 0, 1); s.run = fresh ? wants : clamp(s.run + (wants > s.run ? 4 : -4) * dt, min(s.run, wants), max(s.run, wants));
   // how often they step goes by the whole way the feet have to make, how long the strides are by the way ahead
-  const v = max(.3, hypot(go, aside * 1.6)), { often: calm, k } = spot ? { often: 1 / .74, k: 0 } : pace(R, v, h, ease(s.run)), often = calm * clamp(k / 1.35, 1, 2.2); s.often = often; s.k = spot ? 0 : max(0, go) / v * k * calm / often;      // thrown forward faster than anybody walks: quicker steps, and none longer than legs are
+  const v = max(.3, hypot(go, aside * 1.6)), { often: calm, k } = spot ? { often: 1 / .74, k: 0 } : pace(R, v, h, ease(s.run)), short = spot ? 1 : clamp(k / 1.35, 1, 2.2) / (1 - .3 * clamp((abs(F.turn) - 1) / 2, 0, 1)), often = calm * short * (goes ? hurry(s, F, v, calm * short, h, dt) : 1); s.often = often; s.k = spot ? 0 : max(0, go) / v * k / short;      // in a sharp turn, or thrown forward faster than anybody walks: quicker steps, and none longer than legs are
   if (active || s.mix > 0) { s.phase += (active ? 1 : .5) * often * dt; if (s.phase >= 1) { s.phase -= 1; s.round++; } }
   return { F, dt, goes, spot, active, go, aside };
 }
@@ -71,25 +84,32 @@ function reel(p, c, n) {
 
 // out: the table of person-batch.js. help: { ground(x, y, z), lend(rig) gives whoever has no run of their own that of a runner }
 function own(R, state, p, now, help) {
-  if (!R.run) help?.lend?.(R); const { F, dt, goes, spot, active, aside } = advance(state, p, now, R), s = state, h = p.height, c = cos(F.a), n = sin(F.a), run = ease(s.run), holds = !(p.d > HOLD), { walk } = R, r = R.run;
+  if (!R.run) help?.lend?.(R); const { F, dt, goes, spot, active, aside } = advance(state, p, now, R), s = state, h = p.height, c = cos(F.a), n = sin(F.a), run = ease(s.run), holds = !(p.d > HOLD) || !!p.leap || !!F.aside || !!F.recover, { walk } = R, r = R.run;
   // the movement itself. Longer strides move the arms and the shoulders more, too
   const far = clamp(s.k, .35, 1.4), wide = 1 + (far - 1) * .85; at.fill(0); if (run < 1) sample(walk, frame(walk, s), 1, wide, !holds); if (run > 0) sample(r, frame(r, s), run === 1 ? 1 : run, spot ? .9 : clamp(1 + (far - 1) * .6, .7, 1.25), !holds);
   if (holds) {
     hips(R); hang(R, REST); const K = run > .5 && r ? r : walk, share = r ? mix(walk.share, r.share, run) : walk.share;
-    LEGS.forEach((g, i) => { land[i] = r ? mix(walk.land[i], r.land[i], run) : walk.land[i]; down[i].x = r ? mix(walk.down[i].x, r.down[i].x, run) : K.down[i].x; down[i].z = r ? mix(walk.down[i].z, r.down[i].z, run) : K.down[i].z; const o = SOLES[i], on = r ? mix(walk.down[i].share, r.down[i].share, run) : walk.down[i].share, less = on * (1 - (run > .5 ? clamp(1 / s.k, .62, 1) : clamp(1.22 - .22 * s.k, .88, 1))) / 2; land[i] += less; down[i].x -= less * K.far; sole(R, i, P[g + 2], Q, (g + 2) * 4, o); const u = (((s.phase - land[i]) % 1 + 1) % 1 - on + 2 * less) / (1 - on + 2 * less); o.stand = u < 0; o.up = max(0, o.up) + (u < 0 ? 0 : .012 * sin(PI * u) + LIFT * min(1, less / .04) * ease(min(1, min(u, 1 - u) / .14))); down[i].left = land[i] + on - 2 * less; if (!active) Object.assign(o, R.idle.stand[i], still); });
+    LEGS.forEach((g, i) => { land[i] = r ? mix(walk.land[i], r.land[i], run) : walk.land[i]; down[i].x = r ? mix(walk.down[i].x, r.down[i].x, run) : K.down[i].x; down[i].z = r ? mix(walk.down[i].z, r.down[i].z, run) : K.down[i].z; const o = SOLES[i], on = r ? mix(walk.down[i].share, r.down[i].share, run) : walk.down[i].share, less = on * (1 - (run > .5 ? clamp(1 / s.k, .62, 1) : clamp(1.22 - .22 * s.k, .88, 1))) / 2; land[i] += less; down[i].x -= less * K.far; sole(R, i, P[g + 2], Q, (g + 2) * 4, o); const u = (((s.phase - land[i]) % 1 + 1) % 1 - on + 2 * less) / (1 - on + 2 * less); o.stand = u < 0; o.up = max(0, o.up) + (u < 0 ? 0 : .012 * sin(PI * u) + LIFT * min(1, less / .04) * ease(min(1, min(u, 1 - u) / .14))); down[i].left = land[i] + on - 2 * less; const off = (s.off ||= [{}, {}])[i]; off.left = down[i].left; down[i].off = off.x = (down[i].x - (on - 2 * less) * (r ? mix(walk.far, r.far, run) : walk.far)) * s.k; if (!active) Object.assign(o, R.idle.stand[i], still); });
     if (dt || !F.legs) {
       if (!active && F.legs) for (const g of F.legs) if (!g.on && !g.long) lift(g, (aside > .3 ? .16 : .22) * min(1, sqrt(h)), 0);
-      plan(F, { h, t: s.phase, gait: goes, period: 1 / s.often, k: s.k, leap: p.leap, soles: SOLES, land, down, share, secs: active ? undefined : 1, spot, quiet: true, path: true }, dt, help?.ground || ((x, y, z) => z));
+      plan(F, { h, t: s.phase, gait: goes, period: 1 / s.often, k: s.k, step: (r ? mix(walk.far, r.far, run) : walk.far) * s.k / 2, leap: p.leap, person: p, distant: p.d > HOLD, soles: SOLES, land, down, share, secs: active ? undefined : 1, spot, quiet: true, path: true }, dt, help?.ground || ((x, y, z) => z));
     }
-  } else F.legs = null;
+  } else { F.legs = null; F.rise = 0; }
   if (s.mix < 1) sample(R.idle, (now + p.n * .31) * R.idle.frames / R.idle.secs, 1 - ease(s.mix));
   // what the body adds: it leans into going faster and into a turn, the shoulders turn towards what they look at, the head all the way
   const look = clamp(p.draw[5]?.[0] ?? p.look ?? 0, -1.1, 1.1), quick = goes ? clamp((far - 1) * .16 * (1 - run * .5), -.02, .07) : 0, f = clamp((F.ax * c + F.ay * n) * .030, -.11, .13) + quick + (p.elder ? .07 : 0), e = clamp((F.ay * c - F.ax * n) * .034, -.13, .13); let sink = 0;
   if (abs(f) + abs(e) > .004) { about(f, 0, -e, hypot(f, e), w_); for (const j of TRUNK) spin(w_, j); about(f, 0, -e, hypot(f, e) * .5, w_); spin(w_, PELVIS); }
   if (abs(look) > .01) { const wake = 1 - s.mix * .3; about(0, 1, 0, look * .22 * wake, w_); for (const j of TRUNK) if (j > SPINE) spin(w_, j); about(0, 1, 0, look * .25, w_); spin(w_, NECK); about(0, 1, 0, look * .6, w_); spin(w_, HEAD); spin(w_, HEAD + 1); }
   if (p.jolt) sink = reel(p, c, n);
-  hips(R); const hop = p.leap ? sin(clamp(p.leap.t / p.leap.long, 0, 1) * PI) * .13 : 0; hang(R, REST);
-  if (holds) stand(R, F, s, h, c, n, dt, hop, sink, goes); else { P[PELVIS][1] += hop - sink; P[SPINE][1] += hop - sink; hang(R, REST); }
+  else if (F.balance) for (const g of ARMS) {
+    const side = g === ARMS[0] ? 1 : -1, lift = abs(F.balance) + side * F.balance * .25;
+    about(-1, 0, 0, .85 * lift, w_);
+    for (let j = g + 2; j < g + 10; j++) spin(w_, j);
+    about(-.25, 0, side, lift, w_);
+    for (let j = g + 1; j < g + 10; j++) spin(w_, j);
+  }
+  hips(R); const hop = F.rise || 0; hang(R, REST);
+  if (holds) stand(R, F, s, h, c, n, dt, hop, sink, goes && !F.aside); else { P[PELVIS][1] += hop - sink; P[SPINE][1] += hop - sink; hang(R, REST); }
 }
 // whose skin is the same on a seat: the same shape (near by it is another than from afar), the same body, as broad to 5 in 100 (so that this list has an end), on as deep and as high a seat for their height
 const front = (s) => s.perch?.front ?? .22, like = (R, s, p) => `${s.skin} ${built(R, s, p) ? [p.build, ...[p.body?.[1], p.body?.[3]].map((v) => Math.round((v || 1) * 20)), p.child] : ''} ${s.perch?.leans ? 'leans' : p.clip === 'sitForward' ? 'forward' : ''} ${[front(s), s.perch?.floor || 0, s.perch?.fall || 0, s.perch?.top || 0].map((v) => Math.round(v / p.height * 50))}`;
@@ -175,7 +195,10 @@ function bend(R, j, U, L, reach, D, twist) {
 function stand(R, F, s, h, c, n, dt, hop, sink, goes) {
   let need = 0;
   F.legs.forEach((g, i) => {
-    const t = T[i], dx = g.x - F.x, dy = g.y - F.y, hip = P[LEGS[i]], [U, L] = R.long[i], j = LEGS[i] + 2, o = sole(R, i, P[j], Q, j * 4, t.was); t.x = (c * dx + n * dy) / h; t.z = (n * dx - c * dy) / h; t.y = (g.z - F.z) / h + g.up + hop * .5; t.d = atan2(sin(g.yaw - F.a), cos(g.yaw - F.a)); t.p = g.p; t.yaw = o.yaw; t.tilt = o.p; times(about(0, 1, 0, -o.yaw, E), 0, Q, j * 4, t.q);
+    const t = T[i], dx = g.x - F.x, dy = g.y - F.y, hip = P[LEGS[i]], [U, L] = R.long[i], j = LEGS[i] + 2, o = sole(R, i, P[j], Q, j * 4, t.was); t.x = (c * dx + n * dy) / h; t.z = (n * dx - c * dy) / h; t.y = (g.z - F.z) / h + g.up; t.d = atan2(sin(g.yaw - F.a), cos(g.yaw - F.a)); t.p = g.p; t.yaw = o.yaw; t.tilt = o.p;
+    // A side step lands flat. The captured walk can already be rolling that shoe onto its edge. It takes a tenth of a second to get from one to the other
+    const flat = g.flat = clamp((g.flat ?? 0) + (F.aside || g.hop ? 1 : -1) * dt * 10, 0, 1); t.sideStep = flat === 1; times(about(0, 1, 0, -o.yaw, E), 0, Q, j * 4, t.q);
+    if (flat) { const q = t.q, to = (1 - flat) * (q[3] < 0 ? -1 : 1), w = to * q[3] + flat, l = hypot(to * q[0], to * q[1], to * q[2], w); q[0] *= to / l; q[1] *= to / l; q[2] *= to / l; q[3] = w / l; t.tilt *= 1 - flat; }
     // how high the ankle would be, and whether the leg reaches down to it
     const roll = g.on && goes ? clamp((-.05 - t.p) * 2, 0, .3) : 0;      // the foot behind rolls farther over its ball before the hips have to come down
     over(R, i, t.x, t.z, t.y, t.p - roll, t.d, set(t, t.p - roll), A); const r = hypot(A[0] - hip[0], A[2] - hip[2]), most = (U + L) * .985; need = max(need, (hip[1] + hop - sink - A[1] - sqrt(max(.05, most * most - r * r))) * (g.on ? 1 : 1 - ease(clamp(g.up / .07, 0, 1))));
@@ -184,11 +207,14 @@ function stand(R, F, s, h, c, n, dt, hop, sink, goes) {
   F.legs.forEach((g, i) => {
     const t = T[i], j = LEGS[i], hip = P[j], [U, L] = R.long[i], most = (U + L) * .996; let tilt = t.p; const dist = () => { over(R, i, t.x, t.z, t.y, tilt, t.d, set(t, tilt), A); return hypot(A[0] - hip[0], A[1] - hip[1], A[2] - hip[2]); }; let D = dist();
     // too far for the leg: the heel comes up, and if that is not enough, the foot has to go, or the other one if this one has only just come down. In a walk it goes a little earlier than usual, with the swing it would have had anyway
-    if (g.on && !(goes && t.p > -.05)) { if (D > most) { let a = -1.05, b = tilt; for (let k = 0; k < 7; k++) { tilt = (a + b) / 2; if (dist() > most) b = tilt; else a = tilt; } tilt = max(min(a, t.p), min(t.p, (g.tilt ?? t.p) - 9 * dt)); D = dist(); } if (dt && (D - most > .05 || D - most > .012 && F.legs[1 - i].on)) { g.p = tilt; const rest = ((down[i].left - s.phase) % 1 + 1) % 1; const o = F.legs[1 - i]; if (goes && rest < .3) { lift(g, 0, s.phase); g.early = true; } else if (!goes && g.since < .12 && o.on) lift(o, .18 * min(1, sqrt(h)), 0); else lift(g, .18, s.phase); } if (!goes) g.p = tilt; } g.tilt = tilt;
+    if (g.on && !(goes && t.p > -.05)) { if (D > most) { let a = -1.05, b = tilt; for (let k = 0; k < 7; k++) { tilt = (a + b) / 2; if (dist() > most) b = tilt; else a = tilt; } tilt = max(min(a, t.p), min(t.p, (g.tilt ?? t.p) - 9 * dt)); D = dist(); } if (dt && (D - most > .05 || D - most > .012 && F.legs[1 - i].on)) { g.p = tilt; const rest = ((down[i].left - s.phase) % 1 + 1) % 1; const o = F.legs[1 - i]; if (goes && rest < min(.3, (((down[i].left - land[i]) % 1 + 1) % 1) / 2)) { lift(g, 0, s.phase); g.early = true; } else if (!goes && g.since < .12 && o.on) lift(o, .18 * min(1, sqrt(h)), 0); else lift(g, .18, s.phase); } if (!goes) g.p = tilt; } g.tilt = tilt;
     // a leg in the air doesn't snap straight: it comes to its full length softly, and stands on it from where it was
     const soft = most * .97, give = D > soft ? D - soft - (most - soft) * (1 - Math.exp((soft - D) / (most - soft))) : 0, ends = g.on && goes && !g.long ? 1 - (((down[i].left - s.phase) % 1 + 1) % 1) / s.often / .06 : 0; g.soft = max(ends, clamp((g.soft || 0) * (g.on ? max(0, 1 - dt * 14) : 1) + (g.on ? 0 : dt * 24), 0, 1)); bend(R, j, U, L, clamp(D - give * g.soft, .3, most), D, clamp(t.d - t.yaw, -.9, .9) * .5);
-    // the foot, flat or on its ball or heel, as the step has it; the toes stay on the ground while the heel lifts
-    for (let k = 0; k < 4; k++) Q[(j + 2) * 4 + k] = G[k]; spin(about(0, 1, 0, -t.yaw), j + 3); if (g.on && tilt < 0 && !goes) { turn(Q, (j + 3) * 4, [0, 0, 1], v_); spin(about(1, 0, 0, atan2(v_[1], v_[2])), j + 3); } else spin(about(1, 0, 0, t.tilt - tilt), j + 3); spin(about(0, 1, 0, t.d), j + 3); hang(R, BELOW[i]);
+    // the foot, flat or on its ball or heel, as the step has it; the toes stay on the ground while the heel lifts. In the air they start from how the movement holds them, also while the foot turns flat
+    for (let k = 0; k < 4; k++) Q[(j + 2) * 4 + k] = G[k];
+    if (t.sideStep) Q.set(g.on && tilt < 0 ? about(0, 1, 0, t.d) : G, (j + 3) * 4);
+    else { spin(about(0, 1, 0, -t.yaw), j + 3); if (g.on && tilt < 0 && !goes) { turn(Q, (j + 3) * 4, [0, 0, 1], v_); spin(about(1, 0, 0, atan2(v_[1], v_[2])), j + 3); } else spin(about(1, 0, 0, t.was.p - tilt), j + 3); spin(about(0, 1, 0, t.d), j + 3); }
+    hang(R, BELOW[i]);
     // and however far the heel is up, they lie on the ground and not in it
     const o = (j + 3) * 4, ball = P[j + 3][1] - R.joint[j + 3][1] - (g.z - F.z) / h; turn(Q, o, TOE, v_); const dips = asin(clamp(-v_[1] / TOE[2], -1, 1)), may = asin(clamp(ball / TOE[2], 0, 1)); if (dips > may) spin(about(v_[2], 0, -v_[0], may - dips), j + 3);
   });
