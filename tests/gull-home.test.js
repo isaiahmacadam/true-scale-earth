@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The gull of English Bay always goes back to its place (play/homeward.js): seen, it flies there without a jump, and unseen it is there at once.
-// With the real garage, the real rider and the real beach.
+// With the real garage, the real rider and the real ground.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import * as THREE from 'three';
 import { around } from './world.js'; import { Gulls } from '../src/life/gulls.js'; import { Garage } from '../src/play/garage.js'; import { capture, resume } from '../src/play/resume.js'; import { Rider } from '../src/play/rider.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { middle } from '../src/world/gullview.js';
 
@@ -23,15 +23,19 @@ function visit(resumed) {
     watch(most = 60) { let jump = 0, t = 0; const how = new Set(); for (; t < most && (s.way.on || !t); t += DT) { const a = [g.x, g.y, middle(g)]; look(g.x, g.y); v.step(); jump = max(jump, hypot(g.x - a[0], g.y - a[1], middle(g) - a[2])); how.add(g.state); } return { t, jump, how: [...how] }; } };
   return v;
 }
-const there = (v, why) => { assert.ok(!v.s.way.on && !v.s.on, why); assert.ok(v.home() < place.reach + 5, `${why}: ${v.home().toFixed(0)} m from its place`); assert.ok(Math.abs(v.g.z - T.surface(v.g.x, v.g.y, v.g.z + 1)) < .1, `${why}: not on the sand`); };
-const SPOT = [-1603.8, 141], NEAR = [-1616, 112];
+const there = (v, why) => { assert.ok(!v.s.way.on && !v.s.on, why); assert.ok(v.home() < 13.5, `${why}: ${v.home().toFixed(0)} m from its place`); assert.ok(Math.abs(v.g.z - T.surface(v.g.x, v.g.y, v.g.z + 1)) < .1, `${why}: not on the sand`); };
+const SPOT = [-1603.8, 141], NEAR = [-1646, 112];
 
 test('it starts in its place', () => { const v = visit(); there(v, 'at the start'); assert.ok(v.home() < 1); });
 test('in view, it takes off, flies home and lands there, without a jump', () => {
   for (const [x, y] of [SPOT, NEAR]) { const v = visit(); v.be(x, y); assert.equal(v.garage.use('walk'), 'walk'); assert.ok(v.s.way.on && hypot(v.g.x - x, v.g.y - y) < 1, 'it goes from where it was'); assert.ok(!v.s.near(v.rider), 'not while it flies'); const w = v.watch(); there(v, `from ${x}, ${y}, after ${w.t.toFixed(0)} s`); assert.ok(w.t < 30, `${w.t.toFixed(0)} s`); assert.ok(w.jump < .5, `${w.jump.toFixed(2)} m in one step`); for (const h of ['walk', 'glide']) assert.ok(w.how.includes(h), w.how.join()); assert.ok(v.s.near(Object.assign(v.rider, { x: v.g.x + 1, y: v.g.y, z: v.g.z })), 'as before'); }
 });
 test('it is there as soon as it is too far behind you to be noticed', () => { const v = visit(); v.be(...SPOT); v.garage.use('walk'); for (let i = 0; i < 35; i++) { v.rider.place(SPOT[0] + 1 + i * 1.5, SPOT[1]); v.look(...SPOT, true); v.step(); } there(v, 'behind you'); });
-test('from its own stretch of sand it doesn\'t fly off, it stays with you', () => { const v = visit(); v.be(); v.garage.use('walk'); assert.ok(!v.s.way.on); assert.ok(v.home() < place.reach); });
+test('from its own place it doesn\'t fly off, it stays with you', () => { const v = visit(); v.be(); v.garage.use('walk'); assert.ok(!v.s.way.on); assert.ok(v.home() < place.reach); });
+test('left a few steps away it doesn\'t fly either: it walks home', () => {
+  for (const [x, y] of [[HX, HY + 10], [HX, HY - 8], [HX - 3, HY + 7]]) { const v = visit(); v.be(x, y); v.garage.use('walk'); assert.ok(!v.s.way.on, `${x}, ${y}: it flies off`); v.rider.place(HX + 25, HY); let t = 0; for (; t < 90 && v.home() > place.reach; t += DT) { v.look(v.g.x, v.g.y); v.step(); assert.ok(!v.s.way.on); } assert.ok(v.home() <= place.reach, `${x}, ${y}: still ${v.home().toFixed(1)} m from its place after ${t.toFixed(0)} s`); }
+  const v = visit(); v.be(HX + 10, HY - 2); v.garage.use('walk'); assert.ok(v.s.way.on, 'across the path it does');
+});
 test('it goes the same way when you take the bike', () => { const v = visit(); v.be(...SPOT); assert.equal(v.garage.use('bike'), 'bike'); assert.ok(v.s.way.on); v.watch(); there(v, 'by bike'); });
 test('a trip across the map, from the ground, the air or the water: there before you look', () => {
   for (const [x, y, z] of [[...SPOT], [HX + 30, HY - 20, 25], [HX - 60, HY - 20]]) for (const to of [[HX + 20, HY + 72], [900, -300]]) { const v = visit(); v.be(x, y); if (z) { v.rider.z = z; v.rider.fl.up = true; v.step(); } v.look(v.g.x, v.g.y); v.garage.quit(); assert.ok(!v.s.on); v.rider.walk = true; Object.assign(v.rider, { x: to[0], y: to[1], z: 5 }); v.look(HX, HY); v.step(); there(v, `trip from ${x}, ${y} to ${to}`); }

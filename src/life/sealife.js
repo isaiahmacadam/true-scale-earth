@@ -10,7 +10,7 @@ import { Waters } from './waters.js';
 
 export class SeaLife {
   constructor(parts, place) {
-    const w = this.waters = new Waters(parts); this.seals = place.seals && new Seals(w, place.seals); this.birds = place.birds && new Waterbirds(w, place.birds.filter((b) => b.where !== 'path')); this.herons = place.herons && new Herons(w, place.herons); this.orcas = place.orcas && new Orcas(w, place.orcas); this.all = [this.seals, this.birds, this.herons, this.orcas].filter(Boolean); this.watch = place.orcas?.watch;
+    const w = this.waters = new Waters(parts, place.keep); this.seals = place.seals && new Seals(w, place.seals); this.birds = place.birds && new Waterbirds(w, place.birds.filter((b) => b.where !== 'path')); this.herons = place.herons && new Herons(w, place.herons); this.orcas = place.orcas && new Orcas(w, place.orcas); this.all = [this.seals, this.birds, this.herons, this.orcas].filter(Boolean); this.watch = place.orcas?.watch;
     const path = (place.birds || []).filter((b) => b.where === 'path'); this.geese = path.length ? new Geese(w, path, this.birds) : null;          // moved by life/people.js, because they are about people
   }
   // Brings a family of orcas past the rider now; false where no water that they use is near

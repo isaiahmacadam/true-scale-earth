@@ -34,7 +34,7 @@ export class Geese {
   }
   // a flock on this walk, s metres along it, if it can stand there and leave a way past
   put(P, w, s, p = this.places[0]) {
-    const W = this.w; this.P = P; w.line.at(s, 0, Q); const { x, y } = Q, z = P.height(w, s); if (abs(W.terrain.ground(x, y) - z) > .4 || !this.shore(x, y)) return null;
+    const W = this.w; this.P = P; w.line.at(s, 0, Q); const { x, y } = Q, z = P.height(w, s); if (abs(W.terrain.ground(x, y) - z) > .4 || !this.shore(x, y) || W.kept(x, y, 2)) return null;
     for (const side of W.rnd() < .5 ? [1, -1] : [-1, 1]) {      // the side that stays free
       const room = min(...[-5, -2.5, 0, 2.5, 5].map((k) => abs(P.within(w, clamp(s + k, 0, w.line.L), side * 9))), 1.4); if (room < 1 || ![-6, -4, -2, 0, 2, 4, 6].every((k) => { const u = clamp(s + k, 0, w.line.L); return [.6, 1].every((q) => { w.line.at(u, side * room * q, Q); return this.ground(P, Q.x, Q.y, P.height(w, u), .22); }); })) continue;
       const n = min(this.max, round(W.rnd(p.flock[0], p.flock[1]))), f = { p, kind: 'goose', K: KIND.goose, w, s, side, lane: room, long: .8 + n * .38, x, y, z, on: 'land', birds: [], rest: 0, goal: null }; for (let i = 0; i < n; i++) { const q = this.slot(f, i < 2); if (q) f.birds.push(this.goose(f, q)); } if (f.birds.length < 2) return null; this.flocks.push(f); return f;
