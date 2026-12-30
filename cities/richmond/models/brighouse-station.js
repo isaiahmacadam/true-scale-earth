@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Richmond-Brighouse Station on No. 3 Road, the last stop of the Canada Line, with its track to the north edge of the map and
-// the trains on it. 3D made with: Claude Opus 5.6
+// the trains on it. 3D made with: Claude Opus 5.6, GPT Astra 6.3
 // Measured in the federal laser scan of 2016, the same within 10 cm in the provincial scan of 2024: the outline and the wave of the
 // roof, the hanging beam above the platform edge, the platform's height and south end, the canopy at the entrance, the glass lift
 // box behind the east wall, the low roof beside it, the handrail along the track. Track line, platform and outlines: OpenStreetMap
@@ -20,7 +20,8 @@ import { RailCars, layTrack } from '../../../src/world/railcar.js';
 import { M, every, mix } from '../../../src/world/station.js';
 import { letters, textWidth } from '../../../src/world/oldfront.js';
 
-export const at = { x: 166, y: 252, radius: 60 };
+// Include the full guideway (y 187 to 998) when a phone loads only nearby models.
+export const at = { x: 160, y: 593, radius: 410 };
 
 const { concrete, dark, glass, glow, steel, yellow } = M;
 const white = { c: '#e4e7e7', r: .45, m: .1 }, wood = { c: '#675139', r: .6, finish: FINISH.strips, run: Math.PI / 2 }, tile = { c: '#b9b1a6', r: .6, finish: FINISH.tiles }, metal = { c: '#c3c8c9', r: .5, m: .3 };
@@ -44,9 +45,10 @@ function roof(s) {
   for (const y of every(S0 + 2.9, S1 - 2.9, 2.93)) for (let i = 0; i < WAVE.length - 1; i++) { const [a, h] = WAVE[i], [b, k] = WAVE[i + 1]; s.rod([a, y, z(h, y) - T - .02], [b, y, z(k, y) - T - .02], .035, white, 4); }
   for (const y of every(S0 + 1.4, S1 - 1.4, 2.93)) for (const x of [168.9, 170.7]) { const h = z(wave(x), y) - T; s.rod([x, y, h - .2], [x, y, h], .1, metal, 6); s.rod([x, y, h - .215], [x, y, h - .2], .085, glow, 6); }
   // the skylight: glass on white ribs from the wood to the top of the east wall
-  const A = 171.4; s.panel([A, S0, z(13.99, S0)], [EAST, S0, z(LIP, S0)], [EAST, S1, z(LIP, S1)], [A, S1, z(13.99, S1)], frost, s.glass);
-  for (const y of every(S0 + .06, S1 - .06, 2.93)) { s.slab([[A, y - .06, z(13.93, y)], [EAST, y - .06, z(LIP - .06, y)], [EAST, y + .06, z(LIP - .06, y)], [A, y + .06, z(13.93, y)]], .3, { top: white }); }
-  for (const x of [172.6, 173.8]) s.rod([x, S0, z(wave(x) - .1, S0)], [x, S1, z(wave(x) - .1, S1)], .035, white, 4);
+  const [A, start] = WAVE.at(-1), skylight = (x) => mix(start, LIP, (x - A) / (EAST - A));
+  s.panel([A, S0, z(start, S0)], [EAST, S0, z(LIP, S0)], [EAST, S1, z(LIP, S1)], [A, S1, z(start, S1)], frost, s.glass);
+  for (const y of every(S0 + .06, S1 - .06, 2.93)) { s.slab([[A, y - .06, z(start - .06, y)], [EAST, y - .06, z(LIP - .06, y)], [EAST, y + .06, z(LIP - .06, y)], [A, y + .06, z(start - .06, y)]], .3, { top: white }); }
+  for (const x of [172.6, 173.8]) s.rod([x, S0, z(skylight(x) - .1, S0)], [x, S1, z(skylight(x) - .1, S1)], .035, white, 4);
   s.slab([[EAST - .16, S0, z(LIP + .02, S0)], [EAST + .06, S0, z(LIP + .02, S0)], [EAST + .06, S1, z(LIP + .02, S1)], [EAST - .16, S1, z(LIP + .02, S1)]], .32, { top: white });
   // one row of round columns below the lowest line of the wave, and the beam with lights that hangs above the edge
   for (const y of every(S0 + 1, S1 - 2, 5.86)) { s.rod([166.1, y, floorAt(y)], [166.1, y, z(13.35, y)], .17, white, 12); s.rod([163.45, y, 12.1 + up(y)], [163.45, y, z(13.74, y)], .03, metal, 5); }

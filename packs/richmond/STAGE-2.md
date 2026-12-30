@@ -1,6 +1,6 @@
 # Stage 2 for Richmond: the recognisable core
 
-**Finished on 2026-12-30: eight spots are built, and [the progress below](#progress) says what is true, what is a guess and what is still open.** The rest was written as a handoff and stays for whoever builds the next spots. The goal is in [Build a city](../../docs/BUILD_A_CITY.md): about ten spots that a local would know, and somebody who knows Richmond names them from pictures without being told.
+**Eight spots were built by 2026-12-30. Stage 2 is open until a second person familiar with Richmond recognises the core.** See [progress](#progress) for the evidence and remaining gaps. The rest was written as a handoff and stays for whoever builds the next spots. The goal is in [Build a city](../../docs/BUILD_A_CITY.md): about ten spots that a local would know, and somebody who knows Richmond names them from pictures without being told.
 
 Stage 1 is finished: the map has true ground, streets, water, trees and building shapes. Away from the eight spots every front is still a guess of the pipeline.
 
@@ -29,11 +29,11 @@ Without `CITY=richmond` that last tool shows Vancouver at the same coordinates a
 git worktree add --detach ../with-repairs HEAD
 cd ../with-repairs
 for b in changed-since-the-scan ditches-in-land-check faint-echoes no-home-records shared-edges canals-as-water stairs-in-the-air walls-in-one-plane ground-check-water-and-courtyards lawn-check-clock; do
-  git fetch origin $b && git merge --no-edit FETCH_HEAD
+  git fetch https://github.com/peterfan727/true-scale-earth.git "$b" && git merge --no-edit FETCH_HEAD || break
 done
 ```
 
-These are ten names for eleven repairs, because `changed-since-the-scan` contains `low-ground`. On 2026-12-30 they merged without a conflict. Building map data for Richmond also works only there. Copy the files that it writes to `public/data/richmond/` back to your branch, and never the repairs.
+Before rebuilding the terrain, run `python tests/low_ground_test.py` in the combined checkout. The [changed-since-the-scan branch](https://github.com/peterfan727/true-scale-earth/tree/changed-since-the-scan) includes `low-ground`. Without it, step 03 can fill real low land below 0.95 m and ignore the pits listed in the city configuration. If Git stops at the two additions under `Next` in `CHANGELOG.md`, keep both entries, finish the merge and resume with the remaining branches. Building map data for Richmond also works only there. Copy the files that it writes to `public/data/richmond/` back to your branch, and never the repairs.
 
 ## The spots
 
@@ -122,6 +122,8 @@ The start at (127, 234) looks across No. 3 Road towards the station at (164, 254
 Every model says at its top what was measured, what is from photos and what is a guess. The photos are in `cities/richmond/landmarks.json`.
 
 **The test by a person, 2026-12-30:** the contributor behind this work named all eight pictures without names correctly: spots 1 to 4 and 6 to 8, and City Hall's terrace. The lakes came with a question mark, as "Minoru Park". They knew the list of spots beforehand. Spot 5 was built later and wasn't among the pictures.
+
+**Independent recognition check still needed.** Show a second Richmond resident one unlabelled eye-level view per place in shuffled order. Include the Minoru Centre for Active Living and count City Hall and its terrace once. Keep the map and list out of sight. Record the date, the names they give and any uncertain answers before revealing the list. Recheck missed locations after revisions.
 
 **Still open:**
 
