@@ -1,0 +1,17 @@
+{
+ "_help": "Upright surfaces of a model that rightly show both sides, in m2, with the reason. tools/check-walls.mjs explains it. A model that is not listed may have 25 m2.",
+ "models": {
+  "brighouse-station": {
+   "area": 1150,
+   "why": "the low sides of the track bed, seen from below: the bed lies on the deck of the guideway, which belongs to the map and which this check doesn't see"
+  },
+  "city-hall": {
+   "area": 95,
+   "why": "the parapet of frosted glass around the planted roof of the council chamber is a free standing screen"
+  },
+  "mall-entrance": {
+   "area": 125,
+   "why": "a front that stands against the building from the map, which closes it behind"
+  }
+ }
+}

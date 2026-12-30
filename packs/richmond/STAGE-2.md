@@ -111,12 +111,12 @@ The start at (127, 234) looks across No. 3 Road towards the station at (164, 254
 | # | Spot | State | Model in `cities/richmond/models/` |
 |---|---|---|---|
 | 1 | Richmond–Brighouse Station | Built. Two running trains of two cars, no operator's marks | `brighouse-station.js` |
-| 2 | City Hall forecourt | Built, with tower, round council chamber, pool and cascade | `city-hall.js` |
+| 2 | City Hall forecourt | Built, with tower, round council chamber, pool and cascade. West of the pool the planted terrace 5 m up and its wide stair, from the scan only: no photo of that side was found | `city-hall.js`, `city-hall-terrace.js` |
 | 3 | Minoru Chapel | Built, with its flower beds. Its hedges are in `greenery.json` | `minoru-chapel.js` |
 | 4 | Cultural Centre and Library entrance | Built, with the whole building and the pool in the plaza | `cultural-centre.js` |
 | 5 | Minoru Centre for Active Living | **Not built.** No photo that a program may open was found on Wikimedia Commons on 2026-12-30. The map shows its plain shape from the 2024 scan | |
 | 6 | Minoru Arenas entrance | Built, both rinks and the two gateways. The only photo of the front is from 2006 | `minoru-arenas.js` |
-| 7 | Mall entrance | Built: the arch on No. 3 Road across from the station, at (119, 238), without any name | `mall-entrance.js` |
+| 7 | Mall entrance | Built from one photo: the arch on No. 3 Road across from the station, at (119, 238), without any name | `mall-entrance.js` |
 | 8 | Minoru Lakes | Four boardwalks and the boulders of the east shore. The willows are still ordinary trees | `minoru-lakes.js` |
 
 Every model says at its top what was measured, what is from photos and what is a guess. The photos are in `cities/richmond/landmarks.json`.
@@ -125,7 +125,8 @@ Every model says at its top what was measured, what is from photos and what is a
 
 - Spot 5 needs two dated photos of its front by different people.
 - A newer photo of the front of the Arenas, and a second photo of the lakes since they were rebuilt.
+- A photo of the terrace west of City Hall. Its walls, paving and rails are guesses.
 - The mall has a second arch at (71, 130) and a long blue glass roof behind it, and a new entrance to the west that opened in 2026. None of them is built.
 - **The test by a person who knows Richmond:** show them pictures of the spots without names. No AI can do this part.
 
-**For whoever changes a model with ground of its own** (`s.clear`, `s.ground`): the hole in the mapped ground is part of the tiles, so run `node tools/built.mjs richmond`, then steps 05 to 09, `21_slabs.py` and `23_inside.py`. It needs the shared repairs that [PR 43](https://github.com/isaiahmacadam/true-scale-earth/pull/43) waits for.
+**For whoever changes a model with ground of its own** (`s.clear`, `s.ground`): the hole in the mapped ground is part of the tiles, so run `node tools/built.mjs richmond`, then step 05, `21_stairs.py`, steps 06 to 09, `21_slabs.py` and `23_inside.py`. It needs the shared repairs that [PR 43](https://github.com/isaiahmacadam/true-scale-earth/pull/43) waits for.

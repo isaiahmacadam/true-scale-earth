@@ -1,5 +1,5 @@
 {
-  "_models": {"files": ["outdoor-stairs", "brighouse-station", "city-hall", "minoru-chapel", "cultural-centre", "minoru-arenas", "mall-entrance", "minoru-lakes"]},
+  "_models": {"files": ["outdoor-stairs", "brighouse-station", "city-hall", "city-hall-terrace", "minoru-chapel", "cultural-centre", "minoru-arenas", "mall-entrance", "minoru-lakes"], "no_decks": [[[-9, -326], [40, -326], [40, -284], [-9, -284]]]},
   "da06a4a1-57f5-4bfc-9da8-10f25398d918": {"_help": "Richmond-Brighouse Station, No. 3 Road, 2009, with its own model", "model": "brighouse-station", "photos": [
     {"link": "https://commons.wikimedia.org/wiki/File:Richmond%E2%80%93Brighouse_station_entrance,_May_2019.jpg", "by": "Northwest", "date": "2019-05-19", "seen": "2026-12-30", "learned": "Waved roof with a wooden ceiling, white ribs and round lamps; skylight and tall glass wall on white posts to the east; platform end with a glass balustrade on a concrete beam and round column; blue band above the entrance; pale paving with dark bands"},
     {"link": "https://commons.wikimedia.org/wiki/File:Canada_Line_002.jpg", "by": "Gerdel", "date": "2009-08-18", "seen": "2026-12-30", "learned": "Entrance from the south: stair between two moving stairs, ticket machines at the east glass wall, glass balustrade on the blue band"},

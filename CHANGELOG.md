@@ -4,7 +4,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
-- Richmond has its first places that you will know: Brighouse Station with its trains, City Hall and its cascade, Minoru Chapel, the library entrance with the painted band, Minoru Arenas, the arched mall entrance, and the boardwalks at Minoru Lakes.
+- Richmond has its first places that you will know: Brighouse Station with its trains, City Hall with its cascade and wide stair, Minoru Chapel, the library entrance with the painted band, Minoru Arenas, the arched mall entrance, and the boardwalks at Minoru Lakes.
 - Birds that fly over the water no longer leave flickering flecks in it.
 - The small map stays in its corner while you fly the drone, and shows where the drone is and which way it looks.
 - G no longer starts the drone by itself: press F to see the ways to get around, then G while they show.
