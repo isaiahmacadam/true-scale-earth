@@ -10,3 +10,36 @@ test('a boat that rocks, or a list that is put together anew, is seen on the nex
   p.begin(); p.put(50, 0, 0, 0); p.end(); v.update(camera); assert.equal(m.count, 1); p.begin(); p.end(); v.update(camera); assert.equal(m.visible, false); Pool.all.length = 0;
 });
 test('a short list stays as it is, and one that only throws shadows shows nothing', () => { const { p, camera, v } = setup(3, 8); v.update(camera); assert.equal(p.m.count, 3); assert.equal(v.views.size, 0); const b = setup(100); b.v.update(b.camera); b.p.shadow = () => {}; b.v.update(b.camera); assert.equal(b.v.views.get(b.p).m.visible, false); Pool.all.length = 0; });
+
+test('a lone boat outside the picture still casts into a shadow map that sees it', async (t) => {
+  const { Fleet } = await import('../src/world/fleet.js');
+  const boats = [-40, 0, 0, 28, 6.5, 2, 40, 0, 0, 28, 6.5, 2];
+  const scene = new THREE.Scene(), views = new Views(scene), fleet = new Fleet(scene, { seaLevel: 0, boats });
+  await fleet.ready;
+  t.after(() => { views.end(); Pool.all.length = 0; });
+  const eye = new THREE.PerspectiveCamera(45, 2, .06, 500), light = new THREE.OrthographicCamera(-30, 30, 30, -30, .1, 200);
+  eye.lookAt(40, 0, 0); light.position.set(-40, 60, 1); light.lookAt(-40, 0, 0);
+  const cone = (c) => { c.updateMatrixWorld(); return new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); };
+  const picture = cone(eye), shade = cone(light), sees = (m, f) => m.visible && (!m.frustumCulled || m.intersectsFrustum(f));
+  const shown = (p) => { const m = views.views.get(p)?.m || p.m; return m.count > 0 && sees(m, picture); };
+  for (const p of fleet.near) { p.begin(); p.put(-40, 0, 0, .4); p.end(); }
+  views.update(eye);
+  for (const p of fleet.near) {
+    const { m } = p;
+    assert.ok(!shown(p), 'behind the viewer');
+    assert.ok(sees(m, shade));
+    m.onBeforeShadow(null, m, eye, light); assert.equal(m.count, 1); m.onAfterShadow();
+    m.instanceMatrix.array[12] = 40; m.instanceMatrix.needsUpdate = true;
+  }
+  views.update(eye);
+  for (const p of fleet.near) assert.ok(shown(p), 'the boat moved into view');
+
+  // With two yachts Views makes a separate list for the picture. The original
+  // list has a count of zero until the shadow pass asks for both boats.
+  fleet.update(0, 0);
+  views.update(eye);
+  const pair = fleet.near[fleet.model[0]], { m } = pair;
+  assert.ok(shown(pair) && sees(m, shade));
+  m.onBeforeShadow(null, m, eye, light); assert.equal(m.count, 2); m.onAfterShadow();
+  assert.equal(m.count, 0);
+});

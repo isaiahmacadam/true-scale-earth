@@ -32,7 +32,7 @@ export class LandBirds {
   light(month) { if (this.sun.month !== month) { const s = this.where ? daylight(2026, dayOfYear(2026, month, 15), this.where) : {}; this.sun = { month, rise: s.rise ?? 6, set: s.set ?? 19 }; } return this.sun; }
 
   clear(x, y) { const S = this.w.sky; return S.top(x, y) - this.w.terrain.ground(x, y) < .5 && this.w.surface(x, y) === null; }
-  lawn(x, y) { return !!this.w.city.soft?.(x, y) && !this.w.city.sand?.(x, y) && this.clear(x, y) && !this.w.sky.deck(x, y); }
+  lawn(x, y) { return !!this.w.city.soft?.(x, y) && !this.w.city.sand?.(x, y) && !this.w.kept(x, y) && this.clear(x, y) && !this.w.sky.deck(x, y); }
   hard(x, y) { const c = this.w.city; return c.step(x, y) > 0 && !c.soft?.(x, y) && !c.wood?.(x, y) && this.clear(x, y); }
   fits(f, x, y) { return f.on === 'lawn' ? this.lawn(x, y) : this.hard(x, y); }
   room(test, x, y, r) { if (!test.call(this, x, y)) return false; for (let k = 0; k < 6; k++) if (!test.call(this, x + cos(k * PI / 3) * r, y + sin(k * PI / 3) * r)) return false; return true; }

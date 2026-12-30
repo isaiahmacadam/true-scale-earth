@@ -1,5 +1,7 @@
 {
   "_help": "Which animals live along the water of this city, read by src/life/sealife.js. months: how many there are in each month, January first, 1 is the usual number. Everything called a guess is one. Real counts exist only where a source is named. Sources were read on 2026-12-23.",
+  "keep_note": "Places that flocks leave free, [east, north, metres around it], see people.json.",
+  "keep": [[-1608, 110, 12]],
   "seals": {
     "often": 3, "resting": 3, "months": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "length": [1.35, 1.8],
     "source": "Harbour seals live in False Creek, English Bay and Burrard Inlet all year and rest on rocks, log booms and docks: https://seavancouver.com/harbour-seals/. Length up to 1.68 to 1.89 m: https://vanaqua.org/explore/animals/harbour-seal",

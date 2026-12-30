@@ -4,6 +4,7 @@
 // work when the program doesn't, because the browser is too old for it or because a new version has just taken the place of the files this page asks for.
 (function () {
   var SAY = 20, OFFER = 45, SLOW = 40, AGAIN = 3 * 60000;      // seconds without a beat until it speaks, and until it offers a way on; seconds until a computer without a graphics card is told so; ms in which the page opens itself afresh only once
+  var STUCK = 120, stuck = 0;      // seconds with files on the way but no advance of the loading bar, even if bytes keep coming
   var idle = 0, total = 0, open = 0, over = false, last = false, alive = false, soft = false, offered = false, final = false, card = null, text, row, kept = {};
   // Apps such as Instagram put scripts of their own into every page they show. The page refuses them, and that says nothing about the game: only files that come from where this one comes from count.
   var HOME = (document.currentScript && document.currentScript.src || '').replace(/[?#].*/, '').replace(/[^\/]*$/, '');
@@ -29,7 +30,7 @@
   var me = window.loading = {
     light: get('light') === '1',
     tell: null,                                              // opens the sheet for a report, from src/start.js
-    beat: function () { idle = 0; if (!offered) hide(); },
+    beat: function (progress) { idle = 0; if (progress === true) stuck = 0; if (!offered) hide(); },
     open: function (n) { open += n; },                       // how many files are on their way
     awake: function () { alive = true; me.beat(); },         // the program runs
     slow: function () { soft = true; },                      // it draws without a graphics card
@@ -60,6 +61,7 @@
   }
   setInterval(function () {
     if (held || !over && !last && !document.hidden) hold(); if (over || last || document.hidden) return; idle++; total++;
-    if (idle === OFFER || soft && total === SLOW) { offered = true; say(why(), 2); } else if (idle === SAY && !offered) say(why());
+    stuck = open > 0 ? stuck + 1 : 0;
+    if (idle === OFFER || soft && total === SLOW || stuck === STUCK && !offered) { offered = true; say(why(), 2); } else if (idle === SAY && !offered) say(why());
   }, 1000);
 })();

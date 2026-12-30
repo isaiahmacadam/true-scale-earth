@@ -18,6 +18,16 @@ test('it speaks after a while without a sign of life, then offers a way on, and 
   p.press(1); assert.equal(p.reloads, 1); assert.equal(p.kept['tsc.light'], '1'); p.w.loading.done(); assert.equal(p.says, undefined); p.wait(100); assert.equal(p.says, undefined);
 });
 
+test('bytes alone cannot hide a stalled start, and the download may still finish', () => {
+  const p = page(), loading = p.w.loading; loading.awake(); loading.open(1);
+  const bytes = (n) => { while (n--) { p.wait(1); loading.beat(); } };
+  bytes(100); loading.beat(true);      // the progress bar moved
+  p.w.document.hidden = true; p.wait(200); p.w.document.hidden = false;
+  bytes(119); assert.equal(p.says, undefined);
+  bytes(1); assert.deepEqual(p.ways, ['Try again', 'Load a lighter city']); assert.equal(p.reloads, 0);
+  loading.open(-1); loading.done(); assert.equal(p.says, undefined);
+});
+
 test('a page in the background does not count the time, and a page without a connection says so', () => { const p = page({ online: false }); p.w.document.hidden = true; p.wait(99); assert.equal(p.says, undefined); p.w.document.hidden = false; p.wait(20); assert.match(p.says, /offline/); });
 
 test('files that a new version has replaced: the page opens itself afresh once, then it says so', () => {
@@ -43,4 +53,9 @@ test('a browser that is too old is told so, and the tools are left alone', () =>
 test('a request that nothing answers is given up and sent again, and a file that is not there is not asked for twice', async () => {
   let n = 0, none = 0; const s = createServer((q, r) => { if (q.url === '/none') { none++; r.writeHead(404).end(); return; } if (++n === 1) return; if (n === 2) { r.writeHead(200, { 'content-length': 20 }); r.write('{"a"'); return; } r.end('{"a":1}'); }).listen(0); await new Promise((go) => s.once('listening', go)); const at = `http://localhost:${s.address().port}`;
   await assert.rejects(get(`${at}/a`, null, {}, 60), /no answer/); await assert.rejects(get(`${at}/a`, null, {}, 60).then((r) => r.json()), /no answer/); assert.deepEqual(await json(`${at}/a`), { a: 1 }); await assert.rejects(json(`${at}/none`), (e) => e.missing); assert.equal(none, 1); s.closeAllConnections(); s.close();
+});
+
+test('a trickle that moves the bar by less than a hundredth is no way forward', async () => {
+  const before = globalThis.loading, told = []; globalThis.loading = { beat: (on) => told.push(on) };
+  try { const { way } = await import('../src/intro/way.js'); for (let i = 1; i <= 100; i++) way.set('map', i / 1e4); assert.equal(told.length, 100); assert.ok(told.every((on) => !on)); for (let i = 1; i <= 100; i++) way.set('map', .01 + i / 1e3); assert.equal(told.filter(Boolean).length, Math.floor(way.p * 100)); } finally { globalThis.loading = before; }
 });

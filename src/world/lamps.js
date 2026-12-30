@@ -33,7 +33,15 @@ export class Lamps {
 
   addTile(t) {
     const list = []; for (let i = 0, o = t.objs; i < o.length; i += 5) { const l = LIGHTS[o[i + 4]]; if (l) list.push({ x: o[i] + Math.cos(o[i + 3]) * l[0], y: o[i + 1] + Math.sin(o[i + 3]) * l[0], z: o[i + 2] + l[1], h: l[1], reach: l[2], power: 1, glow: true }); }
-    this.shops(t, list); this.add(list, t.group, this.tall(t));
+    const { group, ref } = t;
+    this.shops(t, list); this.add(list, group, this.tall(t), ref);
+    // City.drop disposes the geometry. Release its lists too, including work waiting for dusk.
+    group.addEventListener('removed', () => {
+      this.bulbs = this.bulbs.filter(([g]) => g !== group);
+      this.list = this.list.filter(m => m.parent !== group);
+      this.halos = this.halos.filter(m => m.parent !== group); this.gathered = null;
+      this.waits = this.waits.filter(w => w.ref !== ref);
+    });
   }
   // where the red lamps for aircraft stand: at two corners of the highest part of every tall building, see tipsOf() in box.js
   tall({ boxes, at: [X, Y] }) {
@@ -42,12 +50,13 @@ export class Lamps {
       .flatMap(([a, b, c, d, z]) => [X + a, z + 1.8, -Y - b, X + c, z + 1.8, -Y - d]);
   }
   // lights of a tile or a landmark: { x, y, z: height of the light, h: that height above its ground, reach, power, glow: seen from afar }
-  add(list, group, red = []) {
+  add(list, group, red = [], ref) {
     if (!list.length && !red.length) return; const seen = list.filter((l) => l.glow), at = (l) => l.flatMap(({ x, y, z }) => [x, z, -y]), shore = seen.filter((l) => this.byWater(l.x, l.y));
-    if (list.length) this.waits.push(new Float32Array(list.flatMap((l) => [l.x, l.y, l.reach, l.h, l.z, l.power])));
+    // The city-wide light map survives a tile leaving and coming back. Only the visible bulbs and reflections need rebuilding.
+    if (list.length && !ref?.lit) this.waits.push({ ref, points: new Float32Array(list.flatMap((l) => [l.x, l.y, l.reach, l.h, l.z, l.power])) });
     if (seen.length) this.bulbs.push([group, at(seen)]);
     if (seen.length || red.length) { const h = new THREE.BufferGeometry(), p = [...at(seen), ...red]; h.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); h.setAttribute('red', new THREE.Float32BufferAttribute(Array.from({ length: p.length / 3 }, (_, i) => +(i >= seen.length)), 1)); this.halos.push(this.show(group, new THREE.Points(h, this.glow))); }
-    if (shore.length) this.paths.then((p) => p.add(shore, group));
+    if (shore.length) this.paths.then((p) => { if (!ref || group.parent) p.add(shore, group); });
   }
   // Before each picture. By day nothing reads the map of light, and it takes 54 MB of the graphics card: nearly every visit begins by day. So the lamps wait in a list until dusk
   // and then go onto it all at once, later ones as they come.
@@ -57,7 +66,11 @@ export class Lamps {
       this.rt = new THREE.WebGLRenderTarget(...this.map, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); U.uLamps.value = this.rt.texture;
       const was = r.getClearColor(new THREE.Color()), al = r.getClearAlpha(); r.setClearColor(0, 0); r.setRenderTarget(this.rt); r.clear(); r.setClearColor(was, al);
     }
-    const all = this.waits.splice(0), n = all.reduce((a, l) => a + l.length, 0) / 6, at = new Float32Array(n * 3), lamp = new Float32Array(n * 4); let k = 0; for (const l of all) for (let i = 0; i < l.length; i += 6, k++) { at.set([l[i], l[i + 1]], k * 3); lamp.set(l.subarray(i + 2, i + 6), k * 4); }
+    const all = this.waits.splice(0), n = all.reduce((a, l) => a + l.points.length, 0) / 6, at = new Float32Array(n * 3), lamp = new Float32Array(n * 4); let k = 0;
+    for (const { ref, points: l } of all) {
+      if (ref) ref.lit = true;
+      for (let i = 0; i < l.length; i += 6, k++) { at.set([l[i], l[i + 1]], k * 3); lamp.set(l.subarray(i + 2, i + 6), k * 4); }
+    }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(at, 3)); g.setAttribute('lamp', new THREE.BufferAttribute(lamp, 4)); this.sc.clear(); const p = new THREE.Points(g, this.pool); p.frustumCulled = false; this.sc.add(p);
     r.autoClear = false; r.setRenderTarget(this.rt); r.render(this.sc, this.cam); r.setRenderTarget(old); r.autoClear = ac; this.sc.clear(); g.dispose();
   }
