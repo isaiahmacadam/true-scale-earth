@@ -269,31 +269,48 @@ export class Site {
   bed(x, y) { let low = null; for (const [p, z] of this.beds) { let odd = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) odd = !odd; if (odd) low = Math.min(low ?? z, z); } return low; }
   // Closes the built ground: where a piece ends above its neighbour, a wall goes down to it. `foot` is how far walls reach where nothing is below.
   // Where the mapped land was cleared down to a bed within a step of the edge, the wall goes down to that bed: the land measured there is no longer drawn.
-  ledges(style, foot = -2) {
-    const seen = new Map(), key = (p) => p.map((v) => Math.round(v * 50)).join(); for (const [a, b, c, u] of this.tiles) for (const [p, q] of [[a, b], [b, c], [c, a]]) { const k = [key(p), key(q)].sort().join('|'), o = seen.get(k); if (o) o.n++; else seen.set(k, { p, q, u, n: 1 }); }
+  // `beside`: the height of ground at a place that this site doesn't know yet, because another model lays it or because it comes later; -Infinity where nothing has to rise to it, null for the mapped land.
+  ledges(style, foot = -2, beside = () => null) {
+    const seen = new Map(), key = (p) => `${Math.round(p[0] * 50)},${Math.round(p[1] * 50)},${Math.round(p[2] * 50)}`; for (const [a, b, c, u] of this.tiles) for (const [p, q] of [[a, b], [b, c], [c, a]]) { const i = key(p), j = key(q), k = i < j ? i + '|' + j : j + '|' + i, o = seen.get(k); if (o) o.n++; else seen.set(k, { p, q, u, n: 1 }); }
     for (const { p, q, u, n } of seen.values()) {
-      if (n > 1) continue; const L = Math.hypot(q[0] - p[0], q[1] - p[1]), m = Math.max(1, Math.round(L / 2)), nx = (q[1] - p[1]) / L * .06, ny = -(q[0] - p[0]) / L * .06; let from = null;
-      for (let i = 0; i <= m; i++) {
-        const t = (i + .5) / m, z = mix(p[2], q[2], t), x = mix(p[0], q[0], t) + nx, y = mix(p[1], q[1], t) + ny, open = i < m, near = open ? this.land.at(x, y, z + .02, .02) : null, out = open && near === null ? this.terrain.ground(x, y) + KERB : 0, dug = open && near === null ? this.bed(x + nx * 9, y + ny * 9) : null, low = !open ? 1e9 : near ?? Math.min(dug ?? 99, out < 1.6 ? foot : out), wall = open && low < z - .012, base = u !== null && wall ? z - u : Math.max((out && low === out ? Math.min(...[0, 1, 2.5, 4].map((d) => this.terrain.ground(x + nx / .06 * d, y + ny / .06 * d) + KERB)) : low) - .25, foot);      // beside a drop the land's own height, known every 4 m, lies too high right at the wall: its foot follows the ground a little further out
-        const up = open && near === null && dug === null && !wall ? [0, 1].map((e) => (this.terrain.level ?? this.terrain.ground).call(this.terrain, mix(p[0], q[0], (i + e) / m), mix(p[1], q[1], (i + e) / m)) + KERB) : null;
-        if (up && Math.min(...up) > 1.6) { const [a, b] = up.map((h, e) => [0, 1, 2].map((d) => mix(p[d], q[d], (i + e) / m))), [ha, hb] = up.map((h, e) => Math.min(Math.max(h, (e ? b : a)[2]), (e ? b : a)[2] + .6)); if (Math.max(ha - a[2], hb - b[2]) > .03) this.panel(b, a, [a[0], a[1], ha], [b[0], b[1], hb], style); }      // the mapped ground beside it stands higher: its side is closed, or one looks in under the lawn
-        if (!wall) continue; const a = [0, 1, 2].map((d) => mix(p[d], q[d], i / m)), b = [0, 1, 2].map((d) => mix(p[d], q[d], (i + 1) / m)); this.panel([a[0], a[1], Math.min(base, a[2])], [b[0], b[1], Math.min(base, b[2])], b, a, style); if (z - low > .35 && u === null) this.walls.push(a[0], a[1], b[0], b[1], Math.min(a[2], b[2]) - .05);
+      if (n > 1) continue; const L = Math.hypot(q[0] - p[0], q[1] - p[1]), m = Math.max(1, Math.round(L / 2)), nx = (q[1] - p[1]) / L * .06, ny = -(q[0] - p[0]) / L * .06, on = (t) => [0, 1, 2].map((d) => mix(p[d], q[d], t));
+      for (const [e, f] of this.pieces(p, q, m, (near, z) => near === null ? 0 : near < z - .012 ? 1 : 2, .04)) {
+        const [x0, y0, z] = on((e + f) / 2), x = x0 + nx, y = y0 + ny, a = on(e), b = on(f), near = this.land.at(x, y, z + .02, .02), out = near === null ? this.terrain.ground(x, y) + KERB : 0, dug = near === null ? this.bed(x + nx * 9, y + ny * 9) : null, low = near ?? Math.min(dug ?? 99, out < 1.6 ? foot : out);
+        if (low < z - .012) {
+          const base = u !== null ? z - u : Math.max((out && low === out ? Math.min(...[0, 1, 2.5, 4].map((d) => this.terrain.ground(x + nx / .06 * d, y + ny / .06 * d) + KERB)) : low) - .25, foot);      // beside a drop the land's own height, known every 4 m, lies too high right at the wall: its foot follows the ground a little further out
+          this.panel([a[0], a[1], Math.min(base, a[2])], [b[0], b[1], Math.min(base, b[2])], b, a, style); if (z - low > .35 && u === null) this.walls.push(a[0], a[1], b[0], b[1], Math.min(a[2], b[2]) - .05);
+        } else if (near === null && dug === null) {      // the mapped ground beside it stands higher: its side is closed, or one looks in under the lawn
+          const high = (t) => { const s = on(t), h = beside(s[0] + nx, s[1] + ny) ?? (this.terrain.level ?? this.terrain.ground).call(this.terrain, s[0], s[1]) + KERB; return h > 1.6 ? [...s, Math.min(Math.max(h, s[2]), s[2] + .6)] : null; }, l = [e, (e + f) / 2, f].map(high); if (l.includes(null)) continue;
+          const bent = Math.abs(l[0][3] - l[0][2] + l[2][3] - l[2][2] - 2 * (l[1][3] - l[1][2])) > .03, n = bent ? Math.ceil((f - e) * L / .5) : 1;      // its top follows that ground where it isn't even
+          for (let i = 0, A = l[0]; i < n; i++) { const B = high(mix(e, f, (i + 1) / n)); if (B && A && Math.max(A[3] - A[2], B[3] - B[2]) > .03) this.panel(B.slice(0, 3), A.slice(0, 3), [A[0], A[1], A[3]], [B[0], B[1], B[3]], style); A = B; }
+        }
       }
     }
     return this;
+  }
+  // An edge from p to q in m equal pieces, each of them cut once more where the built ground beside it begins, ends or changes sides: `kind` says what that ground is, from its height or null
+  // and the height of the edge. Judged by its middle alone, a piece ran on past the end of its neighbour and stood in the open as a thin board.
+  pieces(p, q, m, kind, reach) {
+    const L = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = (q[1] - p[1]) / L * .02, ny = -(q[0] - p[0]) / L * .02, beside = this.land.along(p[0] + nx, p[1] + ny, q[0] + nx, q[1] + ny); if (!beside.length) return Array.from({ length: m }, (_, i) => [i / m, (i + 1) / m]);
+    const near = (t) => { const z = mix(p[2], q[2], t); let best = null, any = null; for (const o of beside) if (t >= o.from && t <= o.to) { const h = o.h + o.d * t; if (h <= z + reach && (best === null || h > best)) best = h; if (!o.over && (any === null || h > any)) any = h; } return kind(best ?? any, z); }, n = Math.max(1, Math.ceil(L / m / .25)) * m, cuts = [0];
+    for (let i = 1, was = near(.5 / n); i <= n; i++) {
+      if (i % (n / m) === 0) cuts.push(i / n); if (i === n) break; const is = near((i + .5) / n); if (is === was) continue;
+      let a = (i - .5) / n, b = (i + .5) / n; while ((b - a) * L > .002) { const t = (a + b) / 2; if (near(t) === was) a = t; else b = t; } cuts.push(b); was = is;
+    }
+    cuts.sort((a, b) => a - b); const own = cuts.filter((t, i) => !i || t === 1 || (t - cuts[i - 1]) * L > .02 && (1 - t) * L > .02); return own.slice(1).map((t, i) => [own[i], t]);
   }
   // Where built ground meets the mapped ground: the mapped ground was cut out along the same outline, but its edge never fits to the centimetre, and through the slit one sees the sea.
   // Every free edge gets a strip of its own surface that runs on `wide` metres below its neighbour, and a face up or down to it where the two differ by a step.
   // Edges over water, and those `step` or more above or below the land, stay as they are: they need a real wall (`ledges`, `coping`). Not for floors beside a pond or a quay: the land there is not known to the decimetre.
   hem({ wide = .5, step = .7 } = {}) {
-    const seen = new Map(), key = (p) => p.map((v) => Math.round(v * 50)).join(), T = this.terrain, low = .05; for (const [a, b, c, , style] of this.tiles) for (const [p, q] of [[a, b], [b, c], [c, a]]) { const k = [key(p), key(q)].sort().join('|'), o = seen.get(k); if (o) o.n++; else seen.set(k, { p, q, style, n: 1 }); }
+    const seen = new Map(), key = (p) => `${Math.round(p[0] * 50)},${Math.round(p[1] * 50)},${Math.round(p[2] * 50)}`, T = this.terrain, low = .05; for (const [a, b, c, , style] of this.tiles) for (const [p, q] of [[a, b], [b, c], [c, a]]) { const i = key(p), j = key(q), k = i < j ? i + '|' + j : j + '|' + i, o = seen.get(k); if (o) o.n++; else seen.set(k, { p, q, style, n: 1 }); }
     for (const { p, q, style, n } of seen.values()) {
-      const L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (n > 1 || !style || L < .05) continue; const m = Math.ceil(L / 2.5), nx = (q[1] - p[1]) / L, ny = -(q[0] - p[0]) / L, at = (t, d, z) => [mix(p[0], q[0], t) + nx * d, mix(p[1], q[1], t) + ny * d, z], skin = { ...style, tall: 0 };
-      for (let i = 0; i < m; i++) {
-        const ends = [i / m, (i + 1) / m].map((t) => { const [x, y] = at(t, .06), z = mix(p[2], q[2], t); return { t, z, h: T.level(x, y) + KERB, wet: T.ground(x, y) < T.level(x, y) - .01 }; }), [x, y] = at((i + .5) / m, .06), z = (ends[0].z + ends[1].z) / 2, near = this.land.at(x, y, z + step, 0);
+      const L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (n > 1 || !style || L < .05) continue; const nx = (q[1] - p[1]) / L, ny = -(q[0] - p[0]) / L, at = (t, d, z) => [mix(p[0], q[0], t) + nx * d, mix(p[1], q[1], t) + ny * d, z], skin = { ...style, tall: 0 };
+      for (const [e, f] of this.pieces(p, q, Math.ceil(L / 2.5), (near, z) => near === null || near <= z - step ? 0 : near < z - .02 ? 1 : 2, step)) {
+        const ends = [e, f].map((t) => { const [x, y] = at(t, .06), z = mix(p[2], q[2], t); return { t, z, h: T.level(x, y) + KERB, wet: T.ground(x, y) < T.level(x, y) - .01 }; }), [x, y] = at((e + f) / 2, .06), z = (ends[0].z + ends[1].z) / 2, near = this.land.at(x, y, z + step, 0);
         if (near !== null && near > z - step) { if (near < z - .02) this.panel(at(ends[0].t, 0, near - .1), at(ends[1].t, 0, near - .1), at(ends[1].t, 0, ends[1].z), at(ends[0].t, 0, ends[0].z), skin); continue; }      // another piece of built ground, lower down
         if (ends.some((e) => e.wet || Math.abs(e.h - e.z) > step)) continue;
-        const free = (d) => [0, .5, 1].every((t) => { const [u, v] = at((i + t) / m, d); return T.ground(u, v) > T.level(u, v) - .01 && this.land.at(u, v) === null; }), reach = [1, .7, .4, .2].map((k) => k * wide).find((d) => free(d + .1) && free(d / 2)) || 0;      // over water, or where a stair goes down beside it, the strip would stand in the open
+        const free = (d) => [0, .5, 1].every((t) => { const [u, v] = at(e + (f - e) * t, d); return T.ground(u, v) > T.level(u, v) - .01 && this.land.at(u, v) === null; }), reach = [1, .7, .4, .2].map((k) => k * wide).find((d) => free(d + .1) && free(d / 2)) || 0;      // over water, or where a stair goes down beside it, the strip would stand in the open
         const [a, b] = ends.map(({ t, z, h }) => { const top = h - low; return [at(t, 0, z), at(t, 0, top), at(t, Math.min(reach, wide * .4), top - KERB), at(t, reach, top - KERB)]; });      // it falls by a kerb at once, so that it stays below a street too
         if (ends.some((e) => Math.abs(e.z - e.h) > .02)) { if (z > ends[0].h - low) this.panel(a[1], b[1], b[0], a[0], skin); else this.panel(b[0], a[0], a[1], b[1], skin); }
         for (const k of [1, 2]) if (reach > (k - 1) * wide * .4) this.panel(a[k], a[k + 1], b[k + 1], b[k], skin);
