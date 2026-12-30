@@ -2,7 +2,7 @@
   "_help": "Where the motorboat that anyone can take out may lie. berths: [east, north, heading, name], a point on the edge of a dock in metres and the way the bow points, with the dock on the left, a name if it has one, and 1 if it is marked on the map from the start. A boat lies at every one of them. tools/find-berths.mjs --write chooses the places, one at least for every dock that people can walk onto; run it after a new map. The docks are real, that a boat for everybody lies there is our own idea.",
   "berths": [
     [-1042.6, -1261.8, 3.13, "Granville Island", 1],
-    [-323.8, -1559.2, 5.49, "David Lam Park"],
+    [-321.5, -1561.7, 5.49, "David Lam Park"],
     [-383.6, 740.9, 0.77, "Coal Harbour", 1],
     [154, -1288, 3.14, "Yaletown"],
     [1142.2, -1348, 3.12, "Olympic Village"],

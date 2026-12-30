@@ -56,7 +56,7 @@ test('a gull and a plane that end on a small lake put you on its shore, and wait
   let n = 0; for (let i = 0; i < 40; i++) {
     const x = POND[0] + (rnd() * 2 - 1) * HALF, y = POND[1] + (rnd() * 2 - 1) * HALF, z = T.surface(x, y, T.ground(x, y) + 1); if (sky.pond(x, y, z) === null) continue; n++;
     for (const kind of ['gull', 'plane']) {
-      const r = new Rider(city, T); r.sky = sky; r.walk = false; r.spec = VEHICLES.seaplane; float(r, x, y, 1); r.z = kind === 'gull' ? z : z + KEEL; Object.assign(r.fl, { ground: true, up: false, wet: null, perch: null }); const stall = { left: {} };
+      const r = new Rider(city, T); r.sky = sky; r.walk = false; r.spec = VEHICLES.seaplane; float(r, x, y, 1); r.z = kind === 'gull' ? z : z + KEEL; Object.assign(r.fl, { ground: true, up: false, wet: null, perch: null }); const stall = { left: null };
       assert.ok(kind === 'gull' ? Seagull.prototype.leave.call({ game: { ui: { cut() {} } }, stall, done() {} }, r) : ashore(r), `${kind} at ${x}, ${y}`); assert.equal(kind === 'gull' ? stall.left : r.moored, null);
       for (let k = 0; k < 30; k++) r.update(1 / 30, KEYS); assert.ok(r.walk && !r.lost && sky.pond(r.x, r.y, r.z) === null && hypot(r.x - x, r.y - y) < 160, `${kind} at ${x.toFixed()}, ${y.toFixed()}: out at ${r.x.toFixed()}, ${r.y.toFixed()}`);
     }
