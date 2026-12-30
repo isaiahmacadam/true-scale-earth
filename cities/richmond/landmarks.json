@@ -1,5 +1,5 @@
 {
-  "_models": {"files": ["outdoor-stairs", "brighouse-station", "city-hall", "city-hall-terrace", "minoru-chapel", "cultural-centre", "minoru-arenas", "mall-entrance", "minoru-lakes"], "no_decks": [[[-9, -326], [40, -326], [40, -284], [-9, -284]]]},
+  "_models": {"files": ["outdoor-stairs", "brighouse-station", "city-hall", "city-hall-terrace", "minoru-chapel", "cultural-centre", "minoru-arenas", "mall-entrance", "minoru-lakes", "active-living"], "no_decks": [[[-9, -326], [40, -326], [40, -284], [-9, -284]]]},
   "da06a4a1-57f5-4bfc-9da8-10f25398d918": {"_help": "Richmond-Brighouse Station, No. 3 Road, 2009, with its own model", "model": "brighouse-station", "photos": [
     {"link": "https://commons.wikimedia.org/wiki/File:Richmond%E2%80%93Brighouse_station_entrance,_May_2019.jpg", "by": "Northwest", "date": "2019-05-19", "seen": "2026-12-30", "learned": "Waved roof with a wooden ceiling, white ribs and round lamps; skylight and tall glass wall on white posts to the east; platform end with a glass balustrade on a concrete beam and round column; blue band above the entrance; pale paving with dark bands"},
     {"link": "https://commons.wikimedia.org/wiki/File:Canada_Line_002.jpg", "by": "Gerdel", "date": "2009-08-18", "seen": "2026-12-30", "learned": "Entrance from the south: stair between two moving stairs, ticket machines at the east glass wall, glass balustrade on the blue band"},
@@ -26,5 +26,9 @@
     {"link": "https://commons.wikimedia.org/wiki/File:Minoru-arenas.jpg", "by": "Arnold C", "date": "2006-05-01", "seen": "2026-12-30", "learned": "From the parking lot: blue gable with its lattice, tan walls with fins, covered walk with a blue edge, two green gateways with glass roofs and letters, pale split stone beside blue framed windows"},
     {"link": "https://commons.wikimedia.org/wiki/File:Minoru_Park_aerial.jpg", "by": "Canuckle", "date": "2014-04-09", "seen": "2026-12-30", "learned": "From the air: dark brown roofs on both rinks, the stepped front between them, pale end walls"}
   ]},
+  "fcf31721-07f7-4f0f-b438-ae681a153189": {"_help": "Minoru Centre for Active Living, 7191 Granville Avenue, with its own model", "model": "active-living", "photos": [
+    {"link": "https://hcma.ca/project/minoru-centre-for-active-living/", "by": "HCMA Architecture + Design", "date": "undated, on the architects' page in 2023", "seen": "2026-12-30", "learned": "The whole side towards the park: four roofs one after the other on slender white posts, tall windows between pale panels, the house number beside the entrance, the wall with the name, the balcony on a long white deck, blocks below it"}
+  ]},
+  "c16b7112-baf1-4612-b09a-bcceb9face9b": {"_help": "Round enclosure beside the drive of Minoru Centre for Active Living, inside its model", "model": "active-living"},
   "de0e8f66-0a2f-4d0b-a732-68a4fc8fa19a": {"_help": "Roof of the covered walk at Minoru Arenas, inside its model", "model": "minoru-arenas"}
 }
