@@ -87,7 +87,11 @@ function skating(s, F, cu, cv) {
 // The grass mound beside the sunken plaza, held by low curved walls
 function mound(s, g) {
   const N = 48, c = [-18, -117], rings = [[15.6, null], [15.5, 31.55], [15.1, 31.55], [12.9, 32.6], [12.8, 33.15], [12.4, 33.15], [9.6, 34.9], [6, 36.3], [2.5, 37], [.05, 37.1]];
-  s.run(Array.from({ length: N + 1 }, (_, i) => { const a = i / N * Math.PI * 2; return rings.map(([r, z]) => { const w = r > 3 ? 1 + .04 * Math.sin(a * 3 + 1) : 1; return pt(c[0] + Math.cos(a) * r * w, c[1] + Math.sin(a) * r * w, z); }); }), [cap, cap, grass, cap, cap, grass, grass, grass, grass], { step: 9 });
+  const spot = (a, r) => { const w = r > 3 ? 1 + .04 * Math.sin(a * 3 + 1) : 1; return [c[0] + Math.cos(a) * r * w, c[1] + Math.sin(a) * r * w]; }, below = ([u, v]) => u < -20.5 && v < -128.5;
+  // its outer edge follows the land, but where it runs in under the terrace it stays below that floor: it stood out of it by up to 45 cm. One more cut right where it comes out
+  let a0 = Math.PI * 1.3, a1 = Math.PI * 1.5; while (a1 - a0 > 1e-5) { const a = (a0 + a1) / 2; if (below(spot(a, 15.6))) a0 = a; else a1 = a; }
+  const turns = [...Array.from({ length: N + 1 }, (_, i) => i / N * Math.PI * 2), a0, a1].sort((a, b) => a - b);
+  s.run(turns.map((a) => rings.map(([r, z]) => { const q = spot(a, r); return pt(...q, z ?? (below(q) ? Math.min(DECK - .03, s.height(pt(...q))) : null)); })), [cap, cap, grass, cap, cap, grass, grass, grass, grass], { step: 9 });
 }
 
 // Around the street-level court south of the sunken plaza: the stepped slope with its ramps, and the lowest pool

@@ -46,6 +46,20 @@ test('where two pieces of paving meet at different heights, the step is closed',
 test('level ground gets nothing added, and a curb is no fault', () => {
   const g = ground(0), n = g.I.n; seams(g.P, g.N, g.A, g.I, new Set([2, 8, 9, 10])); assert.equal(g.I.n, n); assert.equal(open(ground(.15, 12, 0)), 0);
 });
+test('the side of a step is one piece where the step changes evenly, and stays open where it has to', () => {
+  const side = (low) => {      // the lower piece as strips of a metre each; null: the ground there is level with the upper one
+    const g = ground(.15); g.I.n -= 6; g.P.n -= 12; g.N.n -= 16; g.A.n -= 16;
+    for (let i = 0; i < 10; i++) { const k = g.P.n / 3, [a, b] = low(i); for (const [x, y, z] of [[20, a, -10 - i], [30, a, -10 - i], [30, b, -11 - i], [20, b, -11 - i]]) { g.P.push(x, y, z); g.N.push(0, 127, 0, 0); g.A.push(11, 0, 0, 0); } g.I.push(k, k + 1, k + 2, k, k + 2, k + 3); }
+    const n = g.I.n; seams(g.P, g.N, g.A, g.I, new Set([2, 8, 9, 10])); const t = []; for (let q = n; q < g.I.n; q += 3) { const v = [0, 1, 2].map((e) => g.I.a[q + e] * 3); if (v.every((k) => Math.abs(g.P.a[k] - 20) < 1e-6)) t.push(v.map((k) => [-g.P.a[k + 2], g.P.a[k + 1]])); }
+    const at = (w) => { let lo = null, hi = null; for (const p of t) for (let e = 0; e < 3; e++) { const [a, b] = [p[e], p[(e + 1) % 3]]; if (a[0] === b[0] || (w - a[0]) * (w - b[0]) > 0) continue; const y = a[1] + (b[1] - a[1]) * (w - a[0]) / (b[0] - a[0]); lo = Math.min(lo ?? y, y); hi = Math.max(hi ?? y, y); } return lo === null ? null : [lo, hi]; };
+    return { n: t.length, at };
+  };
+  const all = (s, low, name) => { for (let w = 10.05; w < 20; w += .1) { const y = s.at(w), i = Math.floor(w - 10), [a, b] = low(i), z = a + (b - a) * (w - 10 - i); assert.ok(y && Math.abs(y[1] - 5) < 1e-3 && y[0] < z - .01 && y[0] > z - .03, `${name}: ${y} above ${z.toFixed(3)} at ${w.toFixed(2)}`); } };
+  const level = () => [4.85, 4.85], slope = (i) => [4.9 - i * .03, 4.87 - i * .03], bent = (i) => (i < 5 ? [4.9 - i * .06, 4.84 - i * .06] : [4.6 + (i - 5) * .06, 4.66 + (i - 5) * .06]);
+  for (const [name, low] of Object.entries({ level, slope })) { const s = side(low); all(s, low, name); assert.equal(s.n, 2, name); }
+  const v = side(bent); assert.ok(v.n > 2 && v.n < 24, `${v.n} triangles`); assert.ok(v.at(15)[0] < 4.63, 'the side is too short in the dip');
+  const gap = side((i) => (i > 3 && i < 7 ? [5, 5] : [4.85, 4.85])); assert.equal(gap.n, 8, 'on each side of the gap one straight piece and one that runs out'); for (const w of [15, 15.5, 16]) assert.equal(gap.at(w), null, `closed at ${w}`); for (const w of [10.5, 13.5, 17.5, 19.5]) assert.ok(gap.at(w), `open at ${w}`);
+});
 // the edge of the path is one long piece, and the lawn's corners lie somewhere along it, a little higher or lower
 test('a lawn that ends a finger below or above the path beside it leaves no slit to look through', () => {
   for (const [drop, strip] of [[.014, true], [-.014, true], [.004, false], [.09, false], [-.09, false]]) {      // nine centimetres are a curb: grass would hang over the road in front of it. No wider than the slit needs, or two surfaces lie in one place there

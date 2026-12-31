@@ -15,7 +15,7 @@ import { FINE } from './tuck.js';
 const HEM = .05, SLIM = .012, TUCKED = .008, STEPS = .15, CRACK = .0015, LIP = .01;      // m: how wide the strip is, and where only a low step is to be closed, how far below the neighbour it ends, over which step it goes, and from which width and which height on a crack counts
 export { depths, edges } from './bridge.js';
 export { bends, dip, fold, ramps } from './ramps.js'; export { tops } from './tops.js';      // come along, so that the worker itself stays a small file
-const RISE = [.045, 1.5], CAP = .3, ASIDE = .02, CURB = 12, GRANITE = 13, EARTH = 9, SLAB = 24, BARE = new Set([CURB, 16, 31, 32]);      // m: from which step on and up to which one a riser is drawn, how far down a face closes the gap below the cap of a seawall, always by that much, because boulders are uneven, and how far beside the edge the neighbour is looked for; materials as in tile.worker.js: curbs, rails and rocks have sides of their own
+const RISE = [.045, 1.5], CAP = .3, ASIDE = .02, HAIR = .003, CURB = 12, GRANITE = 13, EARTH = 9, SLAB = 24, BARE = new Set([CURB, 16, 31, 32]);      // m: from which step on and up to which one a riser is drawn, how far down a face closes the gap below the cap of a seawall, always by that much, because boulders are uneven, how far beside the edge the neighbour is looked for, and below which width a triangle gets none; materials as in tile.worker.js: curbs, rails and rocks have sides of their own
 export function seams(P, N, A, I, lawns) {
   const end = I.n, pos = P.a, own = new Map(), rest = new Map(), faces = new Map(), flat = new Uint8Array(end / 3), grid = new Int32Array(160000), inTile = (v) => Math.min(399.999, Math.max(0, v));
   const at = (v) => Math.round(pos[v * 3] * 200) * 131072 + Math.round(-pos[v * 3 + 2] * 200), name = (a, b) => { const p = at(a), q = at(b); return (Math.min(p, q) % 67108859) * 134217689 + Math.max(p, q) % 134217689; };
@@ -26,8 +26,10 @@ export function seams(P, N, A, I, lawns) {
   }
   // the edges of everything else, and how far up the curbs and walls reach that stand already
   const cell = (x, y) => (y * 4 | 0) * 1601 + (x * 4 | 0);
+  // a splinter of ground too narrow to be seen: with a riser on each side it would stand there as a thin board. Its wide neighbour gets the riser
+  const hair = (t) => { const [a, b, c] = t.map((v) => v * 3), ux = pos[b] - pos[a], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vz = pos[c + 2] - pos[a + 2]; return Math.abs(ux * vz - vx * uz) < HAIR * Math.max(Math.hypot(ux, uz), Math.hypot(vx, vz), Math.hypot(vx - ux, vz - uz)); };
   for (let q = 0; q < end; q += 3) {
-    const t = [I.a[q], I.a[q + 1], I.a[q + 2]], up = N.a[t[0] * 4 + 1]; if (up > 40) { if (!BARE.has(A.a[t[0] * 4])) for (let e = 0; e < 3; e++) { const a = t[e], b = t[(e + 1) % 3], k = name(a, b) + Math.round((pos[a * 3 + 1] + pos[b * 3 + 1]) * 12) * 65537; rest.set(k, rest.has(k) ? null : [a, b]); } continue; }
+    const t = [I.a[q], I.a[q + 1], I.a[q + 2]], up = N.a[t[0] * 4 + 1]; if (up > 40) { if (!BARE.has(A.a[t[0] * 4]) && (lawns.has(A.a[t[0] * 4]) || !hair(t))) for (let e = 0; e < 3; e++) { const a = t[e], b = t[(e + 1) % 3], k = name(a, b) + Math.round((pos[a * 3 + 1] + pos[b * 3 + 1]) * 12) * 65537; rest.set(k, rest.has(k) ? null : [a, b]); } continue; }
     if (up < -40) continue; const [a, b, c] = t.map((v) => v * 3), lo = Math.min(pos[a + 1], pos[b + 1], pos[c + 1]), hi = Math.max(pos[a + 1], pos[b + 1], pos[c + 1]);
     for (const [u, v] of [[a, b], [b, c], [c, a]]) { const dx = pos[v] - pos[u], dz = pos[v + 2] - pos[u + 2], n = Math.ceil(Math.hypot(dx, dz) * 5); for (let i = 0; i <= n; i++) { const k = cell(pos[u] + dx * i / (n || 1), -pos[u + 2] - dz * i / (n || 1)), f = faces.get(k); if (!f) faces.set(k, [lo, hi]); else { if (lo < f[0]) f[0] = lo; if (hi > f[1]) f[1] = hi; } } }
   }
@@ -51,8 +53,9 @@ export function seams(P, N, A, I, lawns) {
     const spot = (t, off) => ({ x: inTile(ax + dx * t - dz / l * off), y: ay + dy * t, z: -inTile(-az - dz * t - dx / l * off), d: null }), row = (off) => Array.from({ length: n + 1 }, (_, i) => spot(off === CRACK ? (i + .5) / (n + 1) : i / n, off)); hems.push({ h, row, beside: row(CRACK) });
   }
   look(hems.flatMap((o) => o.beside)); const low = (l) => l.every((s) => Math.abs(s.d) < RISE[0]); hems = hems.filter((o) => (o.open = o.beside.some((s) => s.d === null)) || (o.beside.some((s) => Math.abs(s.d) > LIP) && low(o.beside))); for (const o of hems) o.all = o.row(o.open ? HEM : SLIM); look(hems.flatMap((o) => o.all)); hems = hems.filter((o) => o.open || low(o.all));
+  const even = (l) => { const n = l.length - 1, p = l[0].d, r = l[n].d; return l.every((s, i) => s.d !== null && Math.abs(s.d - p - (r - p) * i / n) < TUCKED); };      // the step changes evenly along these spots
   for (const { h: [a, b], all } of hems) {      // the strip bends every 90 cm where the neighbour doesn't run as straight as the lawn
-    const n = all.length - 1, p = all[0].d, r = all[n].d, step = all.every((s, i) => s.d !== null && Math.abs(s.d - p - (r - p) * i / n) < .008) ? n : 2; let last = 0;
+    const n = all.length - 1, step = even(all) ? n : 2; let last = 0;
     for (let i = 0; i < n; i += step) {
       const three = [all[i], all[i + step / 2], all[i + step]], near = three.find((s) => s.d !== null), bent = last; last = 0; if (!near || three.some((s) => Math.abs(s.d) > STEPS)) continue; last = P.n / 3 + (bent ? 0 : 1);
       for (const [v, s] of bent ? [[b, three[2]]] : [[a, three[0]], [b, three[2]]]) { P.push(s.x, s.y + (s.d ?? near.d) - TUCKED, s.z); N.push(N.a[v * 4], N.a[v * 4 + 1], N.a[v * 4 + 2], 0); A.push(A.a[v * 4], A.a[v * 4 + 1], 0, 0); } I.push(a, bent || last - 1, last);
@@ -66,12 +69,21 @@ export function seams(P, N, A, I, lawns) {
   }
   look(steps.flatMap((o) => o.at));
   const shut = (s) => { let lo = 99, hi = -99; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const f = faces.get(cell(s.x + i * .25, -s.z + j * .25)); if (f) { lo = Math.min(lo, f[0]); hi = Math.max(hi, f[1]); } } return Math.min(hi, s.y) - Math.max(lo, s.y + s.d) > -s.d * .6; };
-  for (const { e: [a, b], at, nx, nz } of steps) for (let i = 1; i < at.length; i++) {
-    const two = [at[i - 1], at[i]], cap = I.shoreCaps?.get(a) === b; if (!two.some((s) => s.d !== null && s.d < -RISE[0] && s.d > -RISE[1] && !shut(s))) continue; if (two.some((s) => s.d === null ? cap : s.d < -(cap ? CAP : RISE[1]))) continue;      // where the drop below a cap is deeper, the wall behind it closes it
-    // A tall riser from paving to the foreshore continues the wall down to
-    // the water. A bright strip of curb here would cut across the rockweed.
-    const masonry = A.a[a * 4] === 3 && two.some((s) => s.shore && s.d < -CAP);
-    const k = P.n / 3, m = cap || masonry ? GRANITE : lawns.has(A.a[a * 4]) && A.a[a * 4] !== SLAB ? EARTH : CURB, low = Math.min(...two.map((s) => s.d ?? 0)); for (const up of [0, 1]) for (const s of two) { P.push(pos[a * 3] + (pos[b * 3] - pos[a * 3]) * s.t, s.y + (up ? 0 : (cap ? -CAP : s.d ?? low) - ASIDE), pos[a * 3 + 2] + (pos[b * 3 + 2] - pos[a * 3 + 2]) * s.t); N.push(nx * 127, 0, nz * 127, 0); A.push(m, 0, 0, 0); } I.push(k, k + 1, k + 3, k, k + 3, k + 2);
+  for (const { e: [a, b], at, nx, nz } of steps) {
+    const cap = I.shoreCaps?.get(a) === b, low = (l) => Math.min(...l.map((s) => s.d ?? 0));
+    // what the side between two spots is made of, 0 where there is none
+    const made = at.map((s, i) => {
+      const two = [at[i - 1], s]; if (!i || !two.some((s) => s.d !== null && s.d < -RISE[0] && s.d > -RISE[1] && !shut(s)) || two.some((s) => s.d === null ? cap : s.d < -(cap ? CAP : RISE[1]))) return 0;      // where the drop below a cap is deeper, the wall behind it closes it
+      // A tall riser from paving to the foreshore continues the wall down to
+      // the water. A bright strip of curb here would cut across the rockweed.
+      const masonry = A.a[a * 4] === 3 && two.some((s) => s.shore && s.d < -CAP);
+      return cap || masonry ? GRANITE : lawns.has(A.a[a * 4]) && A.a[a * 4] !== SLAB ? EARTH : CURB;
+    });
+    // one side goes on for as long as it is made of the same and its lower edge runs straight: that lies ASIDE in the ground, more than it can be off
+    for (let i = 1, j; i < at.length; i = j) {
+      const m = made[i]; j = i + 1; if (!m) continue; while (made[j] === m && (cap || even(at.slice(i - 1, j + 1)))) j++;
+      const k = P.n / 3, two = [at[i - 1], at[j - 1]]; for (const up of [0, 1]) for (const s of two) { P.push(pos[a * 3] + (pos[b * 3] - pos[a * 3]) * s.t, s.y + (up ? 0 : (cap ? -CAP : s.d ?? low(two)) - ASIDE), pos[a * 3 + 2] + (pos[b * 3 + 2] - pos[a * 3 + 2]) * s.t); N.push(nx * 127, 0, nz * 127, 0); A.push(m, 0, 0, 0); } I.push(k, k + 1, k + 3, k, k + 3, k + 2);
+    }
   }
 }
 
