@@ -72,8 +72,13 @@ const style = `
 .trial-results .go { width:100%;margin:8px 0;min-height:44px;font-size:20px }
 `;
 
-export function choices(ui, { el, esc }, { title, picked, all, board, last, version, reason, pad, race }) {
+// Whoever starts at the line on the path never sees the start screen, so the clock brings the styles too.
+function dress() {
   if (!document.getElementById('trial-style')) document.head.append(Object.assign(document.createElement('style'), { id: 'trial-style', textContent: style }));
+}
+
+export function choices(ui, { el, esc }, { title, picked, all, board, last, version, reason, pad, race }) {
+  dress();
   const p = ui.p, h = p.querySelector('h2'), list = el('<div class="trial-results"></div>');
   p.querySelector('.lines').replaceWith(list);
   const add = html => list.appendChild(el(html));
@@ -133,6 +138,7 @@ export function choices(ui, { el, esc }, { title, picked, all, board, last, vers
 }
 
 export function clock(ui) {
+  dress();
   const root = ui.root, box = document.createElement('div'), count = document.createElement('div');
   box.className = 'trial-clock'; count.className = 'trial-count';
   box.innerHTML = '<b></b><span></span><div hidden><i><u></u></i><strong></strong><span class="long"></span><span class="short"></span></div><strong></strong><em></em><div></div>';

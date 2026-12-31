@@ -543,6 +543,14 @@ test('ending a race leaves you where you are, on the same ride, and the city aro
   assert.ok(Math.hypot(rider.x - q.x, rider.y - q.y) < .01); assert.equal(rider.v, 0); over();
 });
 
+test('a race started at its line has its styles, though nobody opened the start screen', async t => {
+  const { g, ui } = await phone(t), { menu } = await import('../src/play/time-trial.js'), styles = [];
+  Object.assign(document, { getElementById: id => styles.find(e => e.id === id) ?? null, head: { append: e => styles.push(e) } });
+  menu(g, [source], { at: list[1].key, store: { get: none, set: none }, start: () => true, hold: none, cursor: none, takes: none });
+  assert.equal(ui.trial.trial.course.key, list[1].key); assert.equal(styles.length, 1); assert.ok(styles[0].textContent.includes('.trial-clock'));
+  ui.trial.pause(); ui.halted.trial[2][1](); assert.equal(ui.trial, null);
+});
+
 // Under the deck at the start of the first race the ground alone gave the deck, 9 m up, and nobody came down from there.
 // tools/check-trial-line.mjs looks at the whole way.
 test('whoever is put back below a deck or on a bridge lands on the path', async t => {
