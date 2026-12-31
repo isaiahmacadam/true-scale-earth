@@ -31,9 +31,7 @@ const style = `
 .is-touch .trial-clock strong {font-size:24px}
 #ui.racing:has(.paused) :is(.hud,.trial-clock,.trial-count) {display:none!important}
 .trial-actions {position:sticky;bottom:0;z-index:1;background:var(--paper);padding-top:4px}
-.trial-picks {display:flex;flex-wrap:wrap;column-gap:28px}
-.trial-picks .one {flex:1 1 auto}
-.panel:has(.trial-actions) {scroll-padding-bottom:176px}
+.panel:has(.trial-actions) {scroll-padding-bottom:124px}
 .trial-clock .short {display:none}
 .trial-clock strong:has(+ em) {display:inline}
 #ui.racing .paused {background:rgba(12,24,31,.86);overflow-y:auto;z-index:3}
@@ -74,20 +72,19 @@ const style = `
 .trial-results .go { width:100%;margin:8px 0;min-height:44px;font-size:20px }
 `;
 
-export function choices(ui, { el, esc }, { title, picked, all, board, last, mode, version, reason, pad, race }) {
+export function choices(ui, { el, esc }, { title, picked, all, board, last, version, reason, pad, race }) {
   if (!document.getElementById('trial-style')) document.head.append(Object.assign(document.createElement('style'), { id: 'trial-style', textContent: style }));
   const p = ui.p, h = p.querySelector('h2'), list = el('<div class="trial-results"></div>');
   p.querySelector('.lines').replaceWith(list);
   const add = html => list.appendChild(el(html));
   const button = (label, click) => { const b = add('<button class="go">' + label + '</button>'); b.onclick = click; return b; };
   const icon = k => typeof k === 'string' && Object.hasOwn(paths, k) ? `<svg role="img" aria-label="${k}" viewBox="0 0 24 24"><title>${k}</title><path d="${paths[k]}"/></svg>` : '';
-  const details = r => `<small>${[r.device, ...Array.isArray(r.inputs) ? r.inputs : []].map(icon).join('')}${r.vehicle === 'scooter' ? 'Scooter' : 'E-bike'} · Mode ${r.mode} · ${esc(r.version)}</small>`;
+  const details = r => `<small>${[r.device, ...Array.isArray(r.inputs) ? r.inputs : []].map(icon).join('')}${r.vehicle === 'scooter' ? 'Scooter' : 'E-bike'} · ${esc(r.version)}</small>`;
   let chosen = last?.course ?? all.find(c => c.key === picked) ?? all[0], vehicle = last?.vehicle ?? 'bike';
-  mode = last?.mode ?? mode;
   function pick() {
     list.replaceChildren(); h.textContent = title;
     const line = c => {
-      const best = board.best(c, vehicle, mode);
+      const best = board.best(c, vehicle);
       return `<span>${esc(c.title)}${best ? details(best) : '<small>No time yet</small>'}</span><span>${distance(c.metres)}${best ? '<br>' + time(best.ms) : ''}</span>`;
     };
     const rows = all.map(c => {
@@ -95,14 +92,14 @@ export function choices(ui, { el, esc }, { title, picked, all, board, last, mode
       b.onclick = () => { chosen = c; mark(); }; return b;
     });
     const seg = (name, words) => add(`<div class="one"><span>${name}</span><div class="seg" role="radiogroup" aria-label="${name}">${words.map(w => `<button>${w}</button>`).join('')}</div></div>`);
-    const ride = seg('Ride', ['E-bike', 'Scooter']), speed = seg('Mode', [30, 45]);
+    const ride = seg('Ride', ['E-bike', 'Scooter']);
     const choose = (row, values, now, set) => values.forEach((v, i) => {
       const b = row.lastElementChild.children[i]; b.setAttribute('aria-checked', now === v); b.setAttribute('role', 'radio');
       b.onclick = () => { set(v); all.forEach((c, j) => { rows[j].innerHTML = line(c); }); mark(); };
     });
     const mark = () => {
       rows.forEach((b, i) => b.setAttribute('aria-pressed', all[i] === chosen));
-      choose(ride, ['bike', 'scooter'], vehicle, v => { vehicle = v; }); choose(speed, [30, 45], mode, v => { mode = v; });
+      choose(ride, ['bike', 'scooter'], vehicle, v => { vehicle = v; });
     };
     mark();
     if (reason) add('<p>Stand outside or stop on your bike or scooter first.</p>');
@@ -113,8 +110,7 @@ export function choices(ui, { el, esc }, { title, picked, all, board, last, mode
     add(`<small>Clear sky, dry ground, nobody on the path. Best times stay on this device · ${esc(version)}</small>`);
     if (!reason) {
       const actions = add('<div class="trial-actions"></div>');
-      const picks = add('<div class="trial-picks"></div>'); picks.append(ride, speed);
-      actions.append(picks, button('Race', () => race(chosen, vehicle, mode)));
+      actions.append(ride, button('Race', () => race(chosen, vehicle)));
     }
     rows[all.indexOf(chosen)].focus(); p.scrollTop = 0;
   }
@@ -130,8 +126,8 @@ export function choices(ui, { el, esc }, { title, picked, all, board, last, mode
   if (run.penalty) add(`<p>Set back ${run.penalty / 5000} ${run.penalty === 5000 ? 'time' : 'times'}, +${run.penalty / 1000} s</p>`);
   if (run.splits.length > 1) for (const split of run.splits) add(`<div class="one"><span>${esc(split.name)}</span><span>${time(split.ms)}</span></div>`);
   const next = all[all.indexOf(chosen) + 1];
-  const again = button('Again', () => race(chosen, vehicle, mode));
-  if (next) button('Next race', () => race(next, vehicle, mode));
+  const again = button('Again', () => race(chosen, vehicle));
+  if (next) button('Next race', () => race(next, vehicle));
   add('<button class="one">All races</button>').onclick = pick;
   again.focus(); p.scrollTop = 0;
 }

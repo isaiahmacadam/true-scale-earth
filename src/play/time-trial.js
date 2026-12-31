@@ -7,17 +7,18 @@ import { clock, choices } from '../ui/trials.js';
 
 // Keep time of day, season and the player's input aids. These overrides live only in
 // memory. The regular settings and resume writers stay out of a timed attempt.
-const conditions = { weather: 'clear', cycle: false, wind: 'calm', windSpeed: null, traffic: 'none', people: 'none', planes: false, auto: false, fps: false };
-export function prepare(game, vehicle, mode) {
+// Every race is ridden in Mode 45, so all times compare.
+const conditions = { mode: 45, weather: 'clear', cycle: false, wind: 'calm', windSpeed: null, traffic: 'none', people: 'none', planes: false, auto: false, fps: false };
+export function prepare(game, vehicle) {
   const { rider: r, city, garage, state, sky, trees, U } = game;
   game.seats?.stand();
   const save = (obj, names) => {
     const before = new Map(names.map(k => [k, obj[k]])), own = new Set(Object.keys(obj));
     return () => { for (const [k, v] of before) { if (own.has(k)) obj[k] = v; else delete obj[k]; } };
   };
-  const settings = save(state, [...Object.keys(conditions), 'mode']), light = save(sky, ['rain', 'wet', 'fog', 'cloud']);
+  const settings = save(state, Object.keys(conditions)), light = save(sky, ['rain', 'wet', 'fog', 'cloud']);
   const parked = city.parked, { tailwind } = r;
-  Object.assign(state, conditions, { mode });
+  Object.assign(state, conditions);
   Object.assign(sky, { rain: 0, wet: 0, fog: 0, cloud: .3 }); sky.update(0, true);
   trees.litter.any = false; trees.fell = null; U.uLitterAt.value.w &= ~1;
   city.parked = 0; city.news();
@@ -43,8 +44,8 @@ function put({ rider: r, head, garage, ui, chase }, gate) {
 
 // Keep the pressure supplied by the controls, including the analogue brake.
 // Compute the thumb/trigger speed governor at the physics rate too.
-export function roll(r, dt, input, hold, mode) {
-  const go = input.go;
+export function roll(r, dt, input, hold) {
+  const go = input.go, { mode } = conditions;
   hold(input, r.v, mode);
   r.limit = input.fast && input.go > 0 ? BOOST[mode] : mode;
   r.tailwind = null; r.update(dt, input); input.go = go;
@@ -57,13 +58,13 @@ export function menu(game, data, { store, start, hold, tools, takes, cursor, at 
   const lastKey = 'lastTrial.' + ui.man.id;
   function open(last) {
     const reason = rider.spec.move || rider.swims || rider.lift || rider.air || game.rooms?.inside || game.rooms?.whole?.here || game.moments.on || game.drone;
-    choices(ui, tools, { title: data[0].title, picked: store.get(lastKey), all, board, last, mode: state.mode, version, reason, pad: !!input.pad.g, race });
+    choices(ui, tools, { title: data[0].title, picked: store.get(lastKey), all, board, last, version, reason, pad: !!input.pad.g, race });
   }
-  function race(course, vehicle, mode) {
+  function race(course, vehicle) {
     if (!start()) return;
     store.set(lastKey, course.key);
     const line = signs(game, course), hud = clock(ui);
-    const restore = prepare(game, vehicle, mode);
+    const restore = prepare(game, vehicle);
     ui.ways(game.garage, true);
     const used = new Set(), events = new AbortController(), on = (name, f) => addEventListener(name, f, { signal: events.signal });
     const device = matchMedia('(pointer: coarse)').matches ? Math.min(screen.width, screen.height) < 500 ? 'phone' : 'tablet' : 'laptop';
@@ -78,7 +79,7 @@ export function menu(game, data, { store, start, hold, tools, takes, cursor, at 
       if (state.sound && !document.hidden) sound.c?.resume();
       if (result) {
         ui.on.map(true); ui.panel('races');
-        ui.p.trialResult = now => { tools ??= now; open({ course, vehicle, mode, result }); };
+        ui.p.trialResult = now => { tools ??= now; open({ course, vehicle, result }); };
       }
     }
     function begin() {
@@ -108,7 +109,7 @@ export function menu(game, data, { store, start, hold, tools, takes, cursor, at 
       try { input.pad.g?.vibrationActuator?.playEffect?.('dual-rumble', { weakMagnitude, strongMagnitude, duration })?.catch?.(() => {}); } catch { /* no actuator */ }
     }
     const brake = { go: -1, turn: 0, brake: 1.1 };
-    const advance = dt => roll(rider, dt, input, hold, mode);
+    const advance = dt => roll(rider, dt, input, hold);
     function frame(now) {
       if (closePause) return;
       if (result) {
@@ -137,7 +138,7 @@ export function menu(game, data, { store, start, hold, tools, takes, cursor, at 
       trial.frame(now, rider, advance, reset);
       if (trial.done) {
         takes(); finish = now;
-        result = board.finish(trial, { version, device, vehicle, mode, inputs: [...used] });
+        result = board.finish(trial, { version, device, vehicle, inputs: [...used] });
         hud.finish(trial.ms); return;
       }
       if (trial.returning && trial.returning !== lastReturn) {
@@ -148,7 +149,7 @@ export function menu(game, data, { store, start, hold, tools, takes, cursor, at 
       ui.fade(trial.returning && game.state.motion !== 'off');
       line.update(trial); hud.update(trial, rider, tint(trial.danger), boardTime);
     }
-    const boardTime = board.best(course, vehicle, mode);
+    const boardTime = board.best(course, vehicle);
     ui.trial = {
       get trial() { return trial; }, get paused() { return !!closePause; },
       pause: toggle, hold: freeze, resume, frame, view: camera => line.view(camera, trial),
@@ -159,5 +160,5 @@ export function menu(game, data, { store, start, hold, tools, takes, cursor, at 
     };
     begin();
   }
-  if (at) race(all.find(c => c.key === at), game.garage.now, state.mode); else open();
+  if (at) race(all.find(c => c.key === at), game.garage.now); else open();
 }

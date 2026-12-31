@@ -219,25 +219,20 @@ export class Trial {
   }
 }
 
-// One board per course revision, vehicle and mode. A blocked or full store still permits a ride.
-// Races before the modes were all ridden in Mode 30, one best time for bike and scooter together.
+// One board per course revision and vehicle. A blocked or full store still permits a ride.
 export function records(store, city) {
-  const before = (course) => 'trial.' + city + '.' + course.key, key = (course, vehicle, mode) => before(course) + '.' + vehicle + '.' + mode;
-  const read = (k, vehicle, mode) => {
-    const r = store.get(k, null);
-    if (!Number.isSafeInteger(r?.ms) || r.ms <= 0 || typeof r.version !== 'string' || r.vehicle !== vehicle || (r.mode ?? 30) !== mode) return null;
+  const key = (course, vehicle) => 'trial.' + city + '.' + course.key + '.' + vehicle;
+  const best = (course, vehicle) => {
+    const r = store.get(key(course, vehicle), null);
+    if (!Number.isSafeInteger(r?.ms) || r.ms <= 0 || typeof r.version !== 'string' || r.vehicle !== vehicle) return null;
     if (!Array.isArray(r.inputs) || !Array.isArray(r.splits) || !r.splits.every(s => typeof s?.name === 'string' && Number.isSafeInteger(s.ms))) return null;
-    return { ...r, mode };
-  };
-  const best = (course, vehicle, mode) => {
-    const now = read(key(course, vehicle, mode), vehicle, mode), old = read(before(course), vehicle, mode);
-    return old && !(now?.ms <= old.ms) ? old : now;
+    return r;
   };
   return { best, finish(trial, details) {
     if (!trial.done) return null;
-    const { vehicle, mode } = details, old = best(trial.course, vehicle, mode), run = { ...details, ms: trial.ms, splits: trial.splits, penalty: trial.penalty };
+    const { vehicle } = details, old = best(trial.course, vehicle), run = { ...details, ms: trial.ms, splits: trial.splits, penalty: trial.penalty };
     if (old && old.ms <= run.ms) return { run, best: old, previous: old };
-    store.set(key(trial.course, vehicle, mode), run);
-    return { run, best: best(trial.course, vehicle, mode), previous: old };
+    store.set(key(trial.course, vehicle), run);
+    return { run, best: best(trial.course, vehicle), previous: old };
   } };
 }

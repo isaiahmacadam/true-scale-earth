@@ -26,13 +26,13 @@ function setup() {
 test('same bike and scooter physics and elapsed milliseconds with braking, boost, steering and a jump', t => {
   function replay(hz, vehicle) {
     const game = setup(), { rider } = game, trial = new Trial(straight);
-    const restore = prepare(game, vehicle, 30);
+    const restore = prepare(game, vehicle);
     assert.equal(game.garage.now, vehicle); assert.equal(rider.spec, VEHICLES.bike);
     for (let frame = 0; frame <= hz * 40 && !trial.done; frame++) {
       const tick = Math.floor((frame - 1) * 120 / hz) - 360;
       const input = { go: tick >= 480 && tick < 540 ? -1 : 1, brake: 1.1, turn: tick >= 120 && tick < 180 ? .2 : tick >= 180 && tick < 240 ? -.2 : 0, fast: tick >= 600, hop: tick >= 300 && tick < 324 };
       if (tick === 300) rider.jump();
-      trial.frame(frame * 1000 / hz, rider, dt => roll(rider, dt, input, none, 30), assert.fail);
+      trial.frame(frame * 1000 / hz, rider, dt => roll(rider, dt, input, none), assert.fail);
       if (frame <= hz * 3) assert.equal(rider.x, 0);
     }
     assert.ok(trial.done); assert.equal(trial.splits.at(-1).ms, trial.ms);
@@ -61,9 +61,9 @@ test('the emitted line is contiguous and all four stops count once on the full r
     assert.equal(t.done, true, course.title);
     assert.equal(t.splits.length, course === list.at(-1) ? 4 : 1);
     assert.deepEqual(t.splits.map(s => s.name), (course === full ? legs : [course]).map(c => c.finish.split));
-    assert.equal(board.best(course, 'bike', 30), null);
-    board.finish(t, { version: 'Test', vehicle: 'bike', mode: 30, inputs: ['keyboard'] });
-    assert.deepEqual(board.best(course, 'bike', 30).splits, t.splits);
+    assert.equal(board.best(course, 'bike'), null);
+    board.finish(t, { version: 'Test', vehicle: 'bike', inputs: ['keyboard'] });
+    assert.deepEqual(board.best(course, 'bike').splits, t.splits);
   }
 });
 
@@ -114,9 +114,9 @@ test('the warning aims at the end of the dashed lead, capped at the next gate', 
 });
 
 test('settings, weather and ground cover come back after a race, and you stay where you are on the ride you raced', () => {
-  const g = setup(), before = { ...g.state };
-  const restore = prepare(g, 'bike', 30);
-  assert.equal(g.state.mode, 30); assert.equal(g.state.hour, before.hour); assert.equal(g.state.day, before.day);
+  const g = setup(); g.state.mode = 30; const before = { ...g.state };
+  const restore = prepare(g, 'bike');
+  assert.equal(g.state.mode, 45); assert.equal(g.state.hour, before.hour); assert.equal(g.state.day, before.day);
   assert.equal(g.state.traffic, 'none'); assert.equal(g.city.parked, 0); assert.equal(g.state.people, 'none');
   assert.equal(g.state.weather, 'clear'); assert.equal(g.sky.wet, 0); assert.equal(g.trees.litter.any, false);
   g.rider.place(140, 300); restore();
@@ -129,11 +129,11 @@ test('unfinished rides do not count, records stay separate by city, course and r
   const board = records(store, 'here'), trial = new Trial(list[0]);
   assert.equal(board.finish(trial, {}), null); assert.equal(data.size, 0);
   trial.index = trial.course.gates.length; trial.ms = 100;
-  const ride = { vehicle: 'bike', mode: 30, device: 'laptop', inputs: ['controller'], version: 'Test' };
+  const ride = { vehicle: 'bike', device: 'laptop', inputs: ['controller'], version: 'Test' };
   board.finish(trial, ride); trial.ms = 150; board.finish(trial, ride);
-  assert.deepEqual(records(store, 'here').best(list[0], 'bike', 30), { ...ride, ms: 100, splits: [], penalty: 0 });
-  assert.equal(board.best(list[1], 'bike', 30), null); assert.equal(records(store, 'there').best(list[0], 'bike', 30), null);
-  assert.equal(board.best(courses({ ...source, version: 1 })[0], 'bike', 30), null);
+  assert.deepEqual(records(store, 'here').best(list[0], 'bike'), { ...ride, ms: 100, splits: [], penalty: 0 });
+  assert.equal(board.best(list[1], 'bike'), null); assert.equal(records(store, 'there').best(list[0], 'bike'), null);
+  assert.equal(board.best(courses({ ...source, version: 1 })[0], 'bike'), null);
 });
 
 test('resume holds position, speed and every tick for a fresh countdown, but a render stall costs time', () => {
@@ -440,14 +440,14 @@ test('a phone interruption, restart and page exit keep settings and remove every
   elements.findLast(e => e.html.endsWith('>Race</button>')).onclick();
   for (let frame = 0; frame <= 600 && ui.trial; frame++) ui.trial.frame(frame * 1000 / 60);
   assert.equal(ui.trial, null); assert.deepEqual(state, before);
-  const best = data.get('trial.here.short.1.1.bike.45');
-  assert.equal(best.device, 'phone'); assert.equal(best.vehicle, 'bike'); assert.equal(best.mode, 45); assert.equal(best.version, 'Test');
+  const best = data.get('trial.here.short.1.1.bike');
+  assert.equal(best.device, 'phone'); assert.equal(best.vehicle, 'bike'); assert.equal(best.version, 'Test');
   assert.deepEqual(best.inputs, ['controller', 'keyboard']); assert.equal(best.splits[0].ms, best.ms);
   ui.p.trialResult(); elements.findLast(e => e.html.endsWith('>Again</button>')).onclick();
   ui.trial.frame(10000); assert.equal(ui.trial.trial.count, 3);
   ui.trial.pause(); ui.halted.trial[2][1]();
   assert.equal(ui.trial, null); assert.deepEqual(g.state, before); assert.equal(g.scene.children.length, 0);
-  assert.equal(data.get('trial.here.short.1.1.bike.45'), best);
+  assert.equal(data.get('trial.here.short.1.1.bike'), best);
 });
 
 test('a race from a bench begins on the bike, and ending it leaves you on the bike at the race', async t => {
@@ -557,7 +557,7 @@ test('Next race keeps the scooter through four finishes and the full ride, then 
     for (let frame = 0; frame < 600 && ui.trial; frame++) ui.trial.frame(frame * 1000 / 30);
     assert.equal(ui.trial, null); assert.deepEqual(state, before); assert.equal(g.scene.children.length, 0);
     assert.equal(g.garage.now, 'scooter'); assert.ok(rider.x >= course.finish.x - .01, 'you stay at the finish');
-    const best = data.get('trial.here.' + course.key + '.scooter.45');
+    const best = data.get('trial.here.' + course.key + '.scooter');
     assert.equal(best.vehicle, 'scooter');
     assert.equal(best.splits.length, i === 4 ? 4 : 1);
     elements.length = 0;
@@ -568,53 +568,46 @@ test('Next race keeps the scooter through four finishes and the full ride, then 
   }
 });
 
-test('each mode tops out at its own speed in a race, on the bike and on the scooter, with and without boost', async () => {
+test('a race tops out at 45, and at 100 with boost, on the bike and on the scooter, whatever your own mode is', async () => {
   Object.assign(globalThis, { innerWidth: 735, innerHeight: 345, matchMedia: () => ({ matches: false }), addEventListener() {} });
   const { hold } = await import('../src/play/input.js');
-  for (const vehicle of ['bike', 'scooter']) for (const [mode, boost] of [[30, 60], [45, 100]]) for (const [fast, want] of [[false, null], [true, null], [false, 1]]) {
-    const game = setup(), { rider } = game, restore = prepare(game, vehicle, mode);
+  for (const vehicle of ['bike', 'scooter']) for (const own of [30, 45]) for (const [fast, want] of [[false, null], [true, null], [false, 1]]) {
+    const game = setup(), { rider } = game; game.state.mode = own; const restore = prepare(game, vehicle);
     let top = 0;
     // With a key, with boost, and with a thumb or trigger pushed all the way.
-    for (let i = 0; i < 120 * 90; i++) { roll(rider, 1 / 120, { go: 1, turn: 0, fast, want }, hold, mode); top = Math.max(top, rider.v * 3.6); }
-    const limit = fast ? boost : mode;
-    assert.ok(top > limit - 4 && top < limit + .5, `${vehicle}, Mode ${mode}${fast ? ' with boost' : ''}, ${want ? 'thumb' : 'key'}: ${top.toFixed(1)} km/h`);
-    restore(); assert.equal(game.state.mode, 45);
+    for (let i = 0; i < 120 * 90; i++) { roll(rider, 1 / 120, { go: 1, turn: 0, fast, want }, hold); top = Math.max(top, rider.v * 3.6); }
+    const limit = fast ? 100 : 45;
+    assert.ok(top > limit - 4 && top < limit + .5, `${vehicle}${fast ? ' with boost' : ''}, ${want ? 'thumb' : 'key'}: ${top.toFixed(1)} km/h`);
+    restore(); assert.equal(game.state.mode, own);
   }
 });
 
-test('a time in one mode or on one vehicle never lands in the list of another, and old times stay in Mode 30', () => {
+test('a time on one vehicle never lands in the list of the other', () => {
   const data = new Map(), store = { get: k => data.get(k), set: (k, v) => data.set(k, v) }, board = records(store, 'here'), course = list[0];
-  const kinds = ['bike', 'scooter'].flatMap(v => [30, 45].map(m => [v, m])), times = () => kinds.map(([v, m]) => board.best(course, v, m)?.ms ?? null);
-  const finish = (vehicle, mode, ms) => { const t = new Trial(course); t.index = course.gates.length; t.ms = ms; return board.finish(t, { vehicle, mode, device: 'laptop', inputs: ['keyboard'], version: 'Test' }); };
-  const old = { vehicle: 'scooter', device: 'phone', inputs: ['touch'], version: 'Test', ms: 500, splits: [], penalty: 0 };
-  data.set('trial.here.' + course.key, old);
-  assert.deepEqual(times(), [null, null, 500, null]);
-  assert.equal(board.best(course, 'scooter', 30).mode, 30);
-  finish('bike', 45, 100); assert.deepEqual(times(), [null, 100, 500, null]);
-  assert.equal(finish('bike', 30, 300).previous, null); assert.deepEqual(times(), [300, 100, 500, null]);
-  finish('scooter', 45, 200); assert.deepEqual(times(), [300, 100, 500, 200]);
-  assert.equal(finish('scooter', 30, 600).best.ms, 500); assert.equal(finish('scooter', 30, 400).previous.ms, 500);
-  assert.deepEqual(times(), [300, 100, 400, 200]); assert.equal(data.get('trial.here.' + course.key), old);
+  const times = () => ['bike', 'scooter'].map(v => board.best(course, v)?.ms ?? null);
+  const finish = (vehicle, ms) => { const t = new Trial(course); t.index = course.gates.length; t.ms = ms; return board.finish(t, { vehicle, device: 'laptop', inputs: ['keyboard'], version: 'Test' }); };
+  finish('bike', 100); assert.deepEqual(times(), [100, null]);
+  assert.equal(finish('scooter', 500).previous, null); assert.deepEqual(times(), [100, 500]);
+  assert.equal(finish('scooter', 600).best.ms, 500); assert.equal(finish('scooter', 400).previous.ms, 500);
+  assert.deepEqual(times(), [100, 400]);
 });
 
-test('the start screen begins with your own mode, and the picked one holds from the countdown to the result', async t => {
+test('every race is in Mode 45 from the countdown to the result, and your own mode comes back', async t => {
   const { g, ui, state, before, elements, show, data } = await phone(t);
   ui.on = { state, map: none }; ui.panel = none;
   const small = { ...source, id: 'short', version: 1, stops: [[0, 'Start', 4], [1, 'Finish', 4]], line: [[0, 0], [15, 0]], forks: [], guides: [] };
-  for (const [own, pick] of [[30, null], [45, null], [45, 0], [30, 1]]) {
+  for (const own of [30, 45]) {
     elements.length = 0; data.clear(); state.mode = own; show(small);
-    const seg = elements.find(e => e.html.includes('aria-label="Mode"')).lastElementChild.children;
-    if (pick != null) seg[pick].onclick();
-    const mode = pick == null ? own : [30, 45][pick];
+    assert.ok(!elements.some(e => /\bMode\b/.test(e.html)), 'no speed to choose');
     elements.find(e => e.html.endsWith('>Race</button>')).onclick();
-    assert.equal(state.mode, mode);
-    for (let frame = 0; frame < 600 && ui.trial; frame++) { if (frame === 100) state.mode = 75 - mode; ui.trial.frame(frame * 1000 / 30); }
+    assert.equal(state.mode, 45);
+    for (let frame = 0; frame < 600 && ui.trial; frame++) ui.trial.frame(frame * 1000 / 30);
     assert.equal(ui.trial, null); assert.equal(state.mode, own);
-    assert.deepEqual([...data.keys()].filter(k => k.startsWith('trial.')), ['trial.here.short.1.1.bike.' + mode]);
+    assert.deepEqual([...data.keys()].filter(k => k.startsWith('trial.')), ['trial.here.short.1.1.bike']);
     elements.length = 0; ui.p.trialResult();
-    assert.ok(elements.some(e => e.html.includes(`E-bike · Mode ${mode} · Test`)));
+    assert.ok(elements.some(e => e.html.includes('E-bike · Test')));
     elements.find(e => e.html.endsWith('>Again</button>')).onclick();
-    assert.equal(state.mode, mode); ui.trial.pause(); ui.halted.trial[2][1]();
+    assert.equal(state.mode, 45); ui.trial.pause(); ui.halted.trial[2][1]();
     assert.equal(state.mode, own);
   }
   Object.assign(state, before);
