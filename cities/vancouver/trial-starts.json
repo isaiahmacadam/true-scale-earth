@@ -1,0 +1,6 @@
+[
+  {"key":"seawall.1.2","to":"Stanley Park","km":"2.3","x":296.104,"y":300.324,"dx":0.722,"dy":0.692,"side":-1,"half":2.3},
+  {"key":"seawall.2.2","to":"English Bay","km":"8.9","x":-996.059,"y":1140.474,"dx":-0.985,"dy":0.173,"side":-1,"half":2.6},
+  {"key":"seawall.3.2","to":"Granville Island","km":"8.7","x":-1906.3,"y":709.95,"dx":0.749,"dy":-0.662,"side":1,"half":3.1},
+  {"key":"seawall.4.2","to":"Kits Beach","km":"2.6","x":-1093.716,"y":-1675.052,"dx":-0.663,"dy":0.749,"side":1,"half":3.1}
+]

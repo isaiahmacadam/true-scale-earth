@@ -50,7 +50,7 @@ export function roll(r, dt, input, hold, mode) {
   r.tailwind = null; r.update(dt, input); input.go = go;
 }
 
-export function menu(game, data, { store, start, hold, tools, takes, cursor }) {
+export function menu(game, data, { store, start, hold, tools, takes, cursor, at }) {
   const { ui, rider, input, city, sound, state } = game, board = records(store, ui.man.id);
   const all = data.flatMap(d => courses(d).slice(0, d.offered));
   const version = ui.q('.news')?.firstChild?.textContent?.trim() || 'Test';
@@ -78,7 +78,7 @@ export function menu(game, data, { store, start, hold, tools, takes, cursor }) {
       if (state.sound && !document.hidden) sound.c?.resume();
       if (result) {
         ui.on.map(true); ui.panel('races');
-        ui.p.trialResult = () => open({ course, vehicle, mode, result });
+        ui.p.trialResult = now => { tools ??= now; open({ course, vehicle, mode, result }); };
       }
     }
     function begin() {
@@ -159,5 +159,5 @@ export function menu(game, data, { store, start, hold, tools, takes, cursor }) {
     };
     begin();
   }
-  open();
+  if (at) race(all.find(c => c.key === at), game.garage.now, state.mode); else open();
 }

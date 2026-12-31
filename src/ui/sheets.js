@@ -38,7 +38,7 @@ export function sheet(p, ui, k, { el, esc, MONTH }, from) {
     if (on.pad) { const c = words(''); ui.status = () => { const t = `Controller: ${on.pad()}`; if (c.textContent !== t) c.textContent = t; }; ui.status(); }
   }
   if (k === 'sound') { volume(); for (const [key, label] of [['volRide', 'Your ride and steps'], ['volCity', 'City and people'], ['volNature', 'Water and weather']]) slide(label, key); turn('Music now and then', 'music'); turn('Show what people say', 'words'); if (apple()) words(MUTED); }
-  if (k === 'more') { if (touch) rate(); turn('Planes overhead', 'planes'); turn('Show every tree', 'trees'); if (s.drops !== undefined) turn('Water drops on the view', 'drops'); if (s.blur !== undefined) turn('Slight motion blur', 'blur'); for (const [name, label] of on.extras?.() || []) turn(esc(label), name, { at: s.away !== name, set: (v) => on.set('away', v ? '' : name) });
+  if (k === 'more') { if (touch) rate(); turn('Planes overhead', 'planes'); if (ui.man.own?.trial) turn('Race starts', 'starts'); turn('Show every tree', 'trees'); if (s.drops !== undefined) turn('Water drops on the view', 'drops'); if (s.blur !== undefined) turn('Slight motion blur', 'blur'); for (const [name, label] of on.extras?.() || []) turn(esc(label), name, { at: s.away !== name, set: (v) => on.set('away', v ? '' : name) });
     // the switch stays off until the question is answered, also while what it needs is on its way
     const load = () => on.experiments().catch(() => null); let waits = false, line = null; const tell = (t) => { (line ||= add('<p role="status"></p>')).textContent = t; lay(); }; load();
     const i = turn('Experimental settings', 'experimental', { set: async (v) => {
@@ -90,6 +90,6 @@ export function sheet(p, ui, k, { el, esc, MONTH }, from) {
     p.append(el('<h2 id="ask">Turn on experimental settings?</h2>'), a); p.scrollTop = 0; ui.steps.go(no); no.focus({ preventScroll: true });
   }
   p.append(el(from ? `<h2><button class="back" aria-label="Back to the settings"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M8 1.500 3.500 6 8 10.500"/></svg>${TITLE[k]}</button></h2>` : `<h2>${TITLE[k]}</h2>`), list); if (from) p.querySelector('.back').onclick = () => go(from);
-  if (p.trialResult) { p.trialResult(); delete p.trialResult; }
+  if (p.trialResult) { p.trialResult({ el, esc }); delete p.trialResult; }
   if (k === 'set') { const w = el(`<div class="links">${Object.entries(PAGES).map(([id, t]) => `<button data-page="${id}">${t}</button>`).join('')}<button data-do="report">Report</button></div>`); w.querySelectorAll('[data-page]').forEach((b) => { b.onclick = () => go(b.dataset.page, k); }); w.lastElementChild.onclick = () => ui.on.report(); p.append(w); }
 }
