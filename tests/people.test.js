@@ -41,6 +41,17 @@ test('people make room, on foot and at full speed, and children and elders alway
   for (const [kmh, walk, least] of [[6, true, .55], [40, true, .55], [60, false, .8]]) pass(7, kmh, walk, least);
 });
 
+test('after a race people walk in from afar, and nobody appears beside you', () => {
+  for (const seed of [7, 11, 23]) {
+    const P = make(seed), you = me({ walk: false }); P.set('none'); P.update(1 / 30, you, now); P.back('heavy', you); const known = new Set();
+    for (let i = 0; i < 30 * 20; i++) {
+      P.update(1 / 30, you, now);
+      for (const p of P.list) { if (known.has(p)) continue; known.add(p); const [x, y] = spot(p), d = Math.hypot(x - you.x, y - you.y); assert.ok(d > 35, `somebody appears at ${d.toFixed(1)} m`); }
+    }
+    assert.ok(known.size > 20, `only ${known.size} came`);
+  }
+});
+
 test('an elder has room when a rider arrives at 60 km/h (seed 211)', () => pass(211, 60, false, .8));
 
 test('people follow the setting, the hour and the rain', () => {

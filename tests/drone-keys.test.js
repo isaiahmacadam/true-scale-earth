@@ -70,6 +70,6 @@ test('beside a plane no button lies on another: in a narrow or a low window, wit
 test('while the drone still loads, the next press goes on to walking and the late drone stays down', async () => {
   const launch = main.match(/function launch\(.*\n/)[0].replace("import('./play/drone.js')", 'load()'), go = main.match(/function go\(kind, asked\) \{[\s\S]*?return launch\(\);/)[0];
   const garage = { flown: false, coming() { return this.flown ? 'walk' : 'drone'; } }, timers = [];
-  const tap = new Function('load', 'garage', 'setTimeout', `let turn = 0, playing = true, paused = false, photo = null, mapOpen = false, swim = null, rooms = null, under = 0, grown = false; const forget = () => { turn++; }; ${launch} ${go} return 'walk'; } return go;`)(() => Promise.resolve({ Drone: class {} }), garage, (f, ms, ...args) => timers.push(() => f(...args)));
+  const tap = new Function('load', 'garage', 'setTimeout', `let turn = 0, playing = true, paused = false, photo = null, mapOpen = false, swim = null, rooms = null, under = 0, grown = false; const ui = {}, forget = () => { turn++; }; ${launch} ${go} return 'walk'; } return go;`)(() => Promise.resolve({ Drone: class {} }), garage, (f, ms, ...args) => timers.push(() => f(...args)));
   tap(); await Promise.resolve(); assert.equal(timers.length, 1); assert.equal(tap(), 'walk'); timers.shift()(); await Promise.resolve(); assert.equal(timers.length, 0);
 });

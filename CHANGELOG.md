@@ -4,6 +4,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- Race along the seawall on the e-bike or the scooter: stop at a blue start line on the path and press V. A blue line shows the way, and your best times stay in your browser. There are five races, from 2.3 km to the whole waterfront, also behind the flag on the map. "Race starts" under More in the settings hides the lines and their flags.
 - A first visit begins on a clear evening in July, at half past eight. The time passes as fast as in reality, so if you keep riding, the sun sets. Under Time and weather, "Let time pass" stops the clock and "Fast time" lets the day go by quickly. Whoever has played before keeps their own choice.
 - The whole seawall can be ridden in one go, from the Convention Centre around Stanley Park and False Creek to Kitsilano Beach, and back. Steps, gaps and mounds on the way are gone, the granite edge runs on, and the boardwalk on the south shore of False Creek meets the path at both ends.
 - Columns under bridges and decks are solid. You used to ride right through them.

@@ -46,6 +46,15 @@ export function renew(ui, e, d, { esc }) { const s = e.querySelector('.spot'); i
 
 export function halt(ui, d, { el, esc }) {
   if (!document.getElementById('halt')) document.head.append(Object.assign(document.createElement('style'), { id: 'halt', textContent: SHEET ? STYLE : LINE }));
+  if (d.trial) {
+    const e = el(`<section class="${SHEET ? 'halt' : 'halt-line'} paused" role="dialog" aria-label="Paused"><p><b>Paused</b> ${esc(d.title)}</p><button class="go">Resume</button><div class="actions"></div></section>`);
+    const go = e.querySelector('.go');
+    go.onclick = () => ui.on.pause(false);
+    for (const [label, run] of d.trial) {
+      const b = el(`<button>${esc(label)}</button>`); b.onclick = run; e.querySelector('.actions').append(b);
+    }
+    ui.root.append(e); go.focus(); return e;
+  }
   if (!SHEET) { const e = el(`<div class="halt-line paused" role="dialog" aria-label="Paused"><p><b>Paused</b> ${line(d, esc)}</p><button class="go">Keep going</button><button class="report">Report something</button></div>`); e.querySelector('.go').onclick = () => ui.on.pause(false); e.querySelector('.report').onclick = () => ui.on.report(); ui.root.append(e); return e; }
   const w = words(ui.man.name, d, d.gull), prints = w.prints ? `<svg viewBox="0 0 450 290" aria-hidden="true">${WALK.map(([x, y, a]) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${a.toFixed(1)}) scale(1.25)">${FOOT}</g>`).join('')}</svg>` : '';
   const e = el(`<section class="halt paused" role="dialog" aria-label="Paused"><p class="name">${esc(w.game)}<span>Paused</span></p><div class="way">${prints}</div><h1><span>${esc(w.title)}</span></h1><p class="what">${esc(w.what)}</p><button class="go">${esc(w.go)}</button><div class="spot">${pair(w, esc)}</div><button class="report">Report something</button><p class="foot">${esc(w.spot)}</p></section>`);

@@ -11,18 +11,24 @@ const FLAG = [.86, 2.5];                                // width and height of t
 
 // one picture per race with everything that is written on its signs
 export function lettering(race, year) {
-  const S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), at = {}, ink = '#fbf7ec', deep = '#1b2329', d = dateOf(year, raceDay(year, race)); let x = 0, y = 0, row = 0;
-  const cell = (key, w, h, draw) => { if (x + w > S) { x = 0; y += row; row = 0; } at[key] = [x / S, 1 - (y + h) / S, (x + w) / S, 1 - y / S]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); g.textAlign = 'center'; g.textBaseline = 'middle'; draw(w, h); g.restore(); x += w; row = Math.max(row, h); };
+  const S = 1024, height = race.trial ? 256 : S, c = document.createElement('canvas'); c.width = S; c.height = height; const g = c.getContext('2d'), at = {}, ink = '#fbf7ec', deep = '#1b2329', d = !race.trial && dateOf(year, raceDay(year, race)); let x = 0, y = 0, row = 0;
+  const cell = (key, w, h, draw) => { if (x + w > S) { x = 0; y += row; row = 0; } at[key] = [x / S, 1 - (y + h) / height, (x + w) / S, 1 - y / height]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); g.textAlign = 'center'; g.textBaseline = 'middle'; draw(w, h); g.restore(); x += w; row = Math.max(row, h); };
   const text = (t, px, X, Y, col = ink, wide = 1e9) => { g.fillStyle = col; let s = px; do g.font = `600 ${s}px ${FONT}`; while (g.measureText(t).width > wide && --s > 8); g.fillText(t, X, Y); };
   const field = (w, h) => { g.fillStyle = race.colour; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.13)'; for (let i = -h; i < w + h; i += h * .9) { g.beginPath(); g.moveTo(i, h); g.lineTo(i + h * .28, h); g.lineTo(i + h * .78, 0); g.lineTo(i + h * .5, 0); g.closePath(); g.fill(); } };
   const checks = (X, Y, w, h, s) => { for (let j = 0; j * s < h; j++) for (let i = 0; i * s < w; i++) { g.fillStyle = (i + j) % 2 ? ink : deep; g.fillRect(X + i * s, Y + j * s, s, s); } };
-  cell('start', 1024, 128, (w, h) => { field(w, h); text('START', 118, w * .5, h * .54); text(race.name, 46, w * .17, h * .53, ink, 270); text(race.name, 46, w * .83, h * .53, ink, 270); });
-  cell('finish', 1024, 128, (w, h) => { field(w, h); checks(0, 0, 144, h, 16); checks(w - 144, 0, 144, h, 16); text('FINISH', 118, w * .5, h * .54); });
+  const banner = (key) => cell(key, 1024, 128, (w, h) => {
+    field(w, h); text(key.toUpperCase(), 118, w * .5, h * .54);
+    if (key === 'finish' && !race.trial) { checks(0, 0, 144, h, 16); checks(w - 144, 0, 144, h, 16); }
+    else for (const x of [.17, .83]) text(race.name, 46, w * x, h * .53, ink, 270);
+  });
+  const done = () => { const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; return { map, at }; };
+  banner('start'); banner('finish');
+  if (race.trial) return done();
   const flag = (key, big, small) => cell(key, 88, 256, (w, h) => { field(w, h); g.fillStyle = deep; g.fillRect(0, h - 58, w, 58); text(big, big.length > 2 ? 40 : 84, w / 2, h * .36, ink, w - 10); text(small, 34, w / 2, h - 28, ink, w - 8); });
   for (const k of new Set(race.spots.filter((s) => s[0] === 'km').map((s) => s[1]))) flag('km' + k, String(k), 'km'); flag('half', 'HALF', 'way'); flag('water', 'WATER', 'ahead');
   for (const k of ['left', 'right']) cell(k, 192, 128, (w, h) => { g.fillStyle = deep; g.fillRect(0, 0, w, h); g.fillStyle = race.colour; g.fillRect(8, 8, w - 16, h - 16); g.fillStyle = ink; g.translate(w / 2, h / 2); if (k === 'right') g.scale(-1, 1); g.beginPath(); for (const [a, b] of [[-68, 0], [-14, -44], [-14, -18], [66, -18], [66, 18], [-14, 18], [-14, 44]]) g.lineTo(a, b); g.closePath(); g.fill(); });
   cell('board', 256, 384, (w, h) => { g.fillStyle = ink; g.fillRect(0, 0, w, h); g.fillStyle = race.colour; g.fillRect(0, 0, w, 112); text(race.name, 52, w / 2, 58, ink, w - 24); text(DAYS[d.weekday], 56, w / 2, 160, deep, w - 24); text(`${MONTHS[d.month - 1]} ${d.date}`, 56, w / 2, 218, deep, w - 24); if (race.at) text(`from ${clock(race.at)}`, 44, w / 2, 276, deep, w - 24); text('Runners on this street', 27, w / 2, 338, deep, w - 16); });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { map: t, at };
+  return done();
 }
 
 // flat pieces with a part of the picture on them, readable from the front; `back` adds the same on the other side

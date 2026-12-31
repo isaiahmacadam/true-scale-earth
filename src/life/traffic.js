@@ -18,6 +18,7 @@ export class Traffic {
   constructor(net, terrain) { this.net = net; this.terrain = terrain; this.cars = []; this.level = 'none'; this.max = 110; this.reach = 320; this.time = 0; this.people = []; this.queue = new Map(); this.held = new Map(); this.at = [1e9, 0]; this.was = [1e9, 0]; this.near = []; this.seed = 1; this.fresh = true; }
   rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
   set(level) { this.level = level; this.fresh = true; this.cars = []; }
+  back(level, me) { this.set(level); this.fresh = false; this.was = [me.x, me.y]; }      // after a race without cars: they come from where you don't see it
   moved() { this.cars = []; this.fresh = true; }          // the player jumped somewhere else
 
   // clock: the seconds that the traffic lights go by, when somebody else counts them
