@@ -543,6 +543,20 @@ test('ending a race leaves you where you are, on the same ride, and the city aro
   assert.ok(Math.hypot(rider.x - q.x, rider.y - q.y) < .01); assert.equal(rider.v, 0); over();
 });
 
+// Under the deck at the start of the first race the ground alone gave the deck, 9 m up, and nobody came down from there.
+// tools/check-trial-line.mjs looks at the whole way.
+test('whoever is put back below a deck or on a bridge lands on the path', async t => {
+  const { g, ui, rider, elements, show } = await phone(t);
+  show(source); elements.find(e => e.html.endsWith('>Race</button>')).onclick();
+  const s = ui.trial; s.frame(0); s.frame(3000); s.frame(3050);
+  rider.t = { ...rider.t, ground: () => 18, surface: (x, y, z) => z >= 18 ? 18 : 9.4 };
+  Object.assign(s.trial, { along: 406, safe: 406, index: s.trial.course.gates.findIndex(q => q.m > 406) });
+  s.trial.back(false); s.pause(); ui.halted.trial[2][1]();
+  assert.equal(rider.z, 9.4); assert.equal(rider.good[3], 9.4);
+  const full = list.at(-1), z = m => full.place(full.gate(m)).z;
+  assert.deepEqual([z(300), z(333), z(487), z(520), z(14758), z(14807)], [undefined, 9.3, 9.3, undefined, 3.4, 3.4]);
+});
+
 test('Next race keeps the scooter through four finishes and the full ride, then stops', async t => {
   const { g, ui, state, before, rider, elements, show, data } = await phone(t);
   ui.on = { state, map: none }; ui.panel = none;

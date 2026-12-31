@@ -2,7 +2,7 @@
 // A time trial follows one ordered line. Stops give a point index, name, width and
 // optional metres forward on the line. Each leg and the full ride share checkpoints.
 const distance = ([x, y], [u, v]) => Math.hypot(u - x, v - y);
-export function courses({ id, name, version, line, radii, stride, checkpoint, stops, forks = [], narrow = [], guides = [], ribbon = {} }) {
+export function courses({ id, name, version, line, radii, stride, checkpoint, stops, forks = [], narrow = [], levels = [], guides = [], ribbon = {} }) {
   const at = [0];
   for (let i = 1; i < line.length; i++) at.push(at[i - 1] + distance(line[i - 1], line[i]));
   function radius(m) {
@@ -48,9 +48,11 @@ export function courses({ id, name, version, line, radii, stride, checkpoint, st
     }
     return usual;
   }
+  // Where somebody is put onto the path. Below a deck or on a bridge the ground alone doesn't tell which level is meant:
+  // `levels` lists from metre, to metre and the height of the path there.
   function place(g) {
-    const d = offset(g.m, true);
-    return d ? { ...g, x: g.x + d * g.dy, y: g.y - d * g.dx } : g;
+    const d = offset(g.m, true), z = levels.find(([a, b]) => g.m >= a && g.m <= b)?.[2];
+    return d || z ? { ...g, z, x: g.x + d * g.dy, y: g.y - d * g.dx } : g;
   }
   // Stretches where the bike lane was measured. `lane` lists where the painted line
   // runs in it: metres along, metres to the right, straight on from entry to entry.

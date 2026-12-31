@@ -35,9 +35,9 @@ export function prepare(game, vehicle) {
 }
 
 function put({ rider: r, head, garage, ui, chase }, gate) {
-  const { x, y, dx, dy } = gate;
+  const { x, y, dx, dy, z } = gate;
   const wet = r.swims; r.walk = false; r.left = r.pitch = r.spin = r.sharp = r.slide = r.lean = r.bump = r.under = 0;
-  r.lost = r.raft = null; r.place(x, y, [x + dx, y + dy]);
+  r.lost = r.raft = null; r.place(x, y, [x + dx, y + dy], z);
   r.good = [r.x, r.y, r.a, r.z]; head.reset(r.a); chase.reset();
   if (wet) { garage.show(garage.last); ui.ways(garage, true); }
 }

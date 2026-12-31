@@ -3,9 +3,10 @@
 // the one that steers you (guide) and the blue one that you see (painted), against everything that stops a rider in the game.
 // Somebody who follows the line has to pass without steering around anything. It also measures the blue line against the
 // ground as it is drawn: whether the ground covers it, whether it runs along a curb, and whether it breaks off or stays
-// away. From and to are metres along the full ride, for a part of it. SHOW=1 lists the room to either side as well, and
-// where the blue line leaves a gap for the paint on the road. The city has to be built for this, a minute or two for
-// 2 km, so npm test only looks at the places that were found so far.
+// away. And it looks whether somebody who is put back lands on the path or on another level. From and to are metres along
+// the full ride, for a part of it. SHOW=1 lists the room to either side as well, and where the blue line leaves a gap for
+// the paint on the road. The city has to be built for this, a minute or two for 2 km, so npm test only looks at the places
+// that were found so far.
 import { readFileSync } from 'node:fs';
 import { courses } from '../src/play/trial.js';
 import { band, painted, HALF } from '../src/play/trial-signs.js';
@@ -132,7 +133,9 @@ export async function measure(city, source, from = 0, to = Infinity) {
   for (let m = Math.max(ride.start.m, from); m <= Math.min(ride.finish.m, to); m += STEP) {
     const g = ride.gate(m), d = ride.offset(m), x = g.x + g.dy * d, y = g.y - g.dx * d;
     await need(x - 40, y - 40, x + 40, y + 40);
-    r.place(x, y, [x + g.dx, y + g.dy], z); z = r.z;
+    const p = ride.place(g); r.place(x, y, [x + g.dx, y + g.dy], z ?? p.z); z = r.z;
+    r.place(p.x, p.y, [p.x + p.dx, p.y + p.dy], p.z); const level = Math.abs(r.z - z);
+    r.place(x, y, [x + g.dx, y + g.dy], z);
     // The blue line runs straight from one whole metre to the next, and moves over to the middle of a painted lane.
     const whole = Math.floor(m), t = m - whole;
     if (!ends || ends[0].m !== whole) {
@@ -144,7 +147,7 @@ export async function measure(city, source, from = 0, to = Infinity) {
       const s = HALF * i / 5, X = u + s * mix('dy'), Y = v - s * mix('dx'), ground = Math.max(T.surface(X, Y, z + .7), drawn.at(X, Y, z));
       across.push([ground, ground - mix('z') - s * mix('tilt')]);
     }
-    const q = { m, guide: room(r, x, y), painted: room(r, u, v), under: Math.max(...across.map(p => p[1])) };
+    const q = { m, level, guide: room(r, x, y), painted: room(r, u, v), under: Math.max(...across.map(p => p[1])) };
     q.curb = Math.max(...across.slice(2).map((p, i) => Math.abs(p[0] - across[i][0])));
     q.long = Math.hypot(b.x - a.x, b.y - a.y) >= 1.25; q.gap = painted(painting, a, b, HALF);
     if (Math.min(q.guide, q.painted) < 1) q.thing = q.guide <= q.painted ? thing(r, W, x, y) : thing(r, W, u, v);
@@ -166,7 +169,9 @@ export async function check(city, from, to) {
     const broken = breaks(rows), gaps = rows.filter(q => q.gap).length * STEP;
     for (const [what, a, b, much] of broken) console.log(`${legs[legs.findIndex(c => a <= c.finish.m)].title}, ${a} to ${b} m: the blue line ${what}${much ? ', ' + (much * 100).toFixed(0) + ' cm' : ''}`);
     console.log(`${broken.length} places where the blue line is covered, runs along a curb, breaks off or stays away. It leaves ${gaps.toFixed(0)} m free for the paint on the road`);
-    if (found.length || broken.length) process.exitCode = 1;
+    const lost = rows.filter(q => q.level > .5);
+    if (lost.length) console.log(`${lost.length} points from ${lost[0].m} m to ${lost.at(-1).m} m where somebody who is put back lands on another level. They need an entry in levels`);
+    if (found.length || broken.length || lost.length) process.exitCode = 1;
   }
 }
 if (import.meta.main) await check(process.argv[2] || 'vancouver', ...process.argv.slice(3, 5).map(Number));
