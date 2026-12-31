@@ -554,7 +554,7 @@ test('whoever is put back below a deck or on a bridge lands on the path', async 
   s.trial.back(false); s.pause(); ui.halted.trial[2][1]();
   assert.equal(rider.z, 9.4); assert.equal(rider.good[3], 9.4);
   const full = list.at(-1), z = m => full.place(full.gate(m)).z;
-  assert.deepEqual([z(300), z(333), z(487), z(520), z(14758), z(14807)], [undefined, 9.3, 9.3, undefined, 3.4, 3.4]);
+  assert.deepEqual([z(300), z(333), z(487), z(521), z(540), z(14758), z(14807)], [undefined, 9.3, 9.3, 9.3, undefined, 3.4, 3.4]);
 });
 
 test('Next race keeps the scooter through four finishes and the full ride, then stops', async t => {
