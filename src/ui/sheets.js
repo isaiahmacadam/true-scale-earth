@@ -67,6 +67,15 @@ export function sheet(p, ui, k, { el, esc, MONTH }, from) {
   }
   // the named walks and the yearly races, behind the flag on the map. A race stands in the streets by itself around its day, and one picked here at any date
   if (k === 'races') {
+    if (ui.man.own?.trial) {
+      const button = add('<button class="one" data-trial><span>' + esc(ui.man.own.trial) + '</span><span>Race</span></button>');
+      button.onclick = async () => {
+        button.disabled = true;
+        try { await on.timeTrial(p, { el, esc }); }
+        catch (e) { console.error(e); button.textContent = 'Could not load the races. Try again'; }
+        finally { button.disabled = false; }
+      };
+    }
     const row = (id, walk, on, name, more) => { add(`<button class="one" data-${walk ? 'w' : 'r'}="${esc(id)}" aria-pressed="${on}"><span>${esc(name)}</span><span>${esc(more)}</span></button>`).onclick = () => { ui.panel(null); ui.course(id, walk); }; };
     for (const [id, label, picked] of on.walks()) { const [name, ...size] = label.split(', '); row(id, true, picked, name, size[0]); } for (const [id, name, { month, date }] of on.races()) row(id, false, id === s.race, name, `${MONTH[month - 1]} ${date}`);
   }
@@ -81,5 +90,6 @@ export function sheet(p, ui, k, { el, esc, MONTH }, from) {
     p.append(el('<h2 id="ask">Turn on experimental settings?</h2>'), a); p.scrollTop = 0; ui.steps.go(no); no.focus({ preventScroll: true });
   }
   p.append(el(from ? `<h2><button class="back" aria-label="Back to the settings"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M8 1.500 3.500 6 8 10.500"/></svg>${TITLE[k]}</button></h2>` : `<h2>${TITLE[k]}</h2>`), list); if (from) p.querySelector('.back').onclick = () => go(from);
+  if (p.trialResult) { p.trialResult(); delete p.trialResult; }
   if (k === 'set') { const w = el(`<div class="links">${Object.entries(PAGES).map(([id, t]) => `<button data-page="${id}">${t}</button>`).join('')}<button data-do="report">Report</button></div>`); w.querySelectorAll('[data-page]').forEach((b) => { b.onclick = () => go(b.dataset.page, k); }); w.lastElementChild.onclick = () => ui.on.report(); p.append(w); }
 }

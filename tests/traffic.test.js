@@ -49,4 +49,11 @@ else {
   test('people get a walk light only while the cars they cross have red, with time to reach the other side', () => {
     let n = 0; for (const w of net.walks) { if (w.kind !== 1 || w.ctrl < 0) continue; let go = 0; for (let t = 0; t < CYCLE; t += .5) if (net.mayWalk(w, t)) { go++; for (let u = 0; u < Math.min(w.line.L / 1.2, 20); u += .5) assert.equal(net.light(w.ctrl, 1 - w.phase, t + u)[0], 2); } if (go) n++; } assert.ok(n > 300, `${n}`);
   });
+  test('after a race cars come from where you do not see them', () => {
+    for (const [x, y] of [[330, 430], [-700, 300]]) {
+      const t = new Traffic(net, flat), me = { x, y, a: 0, v: 0 }; t.share = drivingShare('heavy', 17); t.set('none'); t.update(1 / 30, me); t.back('heavy', me); const known = new Set();
+      for (let i = 0; i < 30 * 30; i++) { t.update(1 / 30, me); for (const v of t.cars) { if (known.has(v)) continue; known.add(v); const d = Math.hypot(v.x - x, v.y - y); assert.ok(d > 80, `a car appears at ${d.toFixed(1)} m`); } }
+      assert.ok(known.size > 10, `only ${known.size} came`);
+    }
+  });
 }

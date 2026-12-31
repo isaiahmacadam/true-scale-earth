@@ -68,6 +68,8 @@ export class Seats {
     if (!r.walk) { [r.x, r.y] = o.up; this.end(); return; } o.t = min(1, o.t + dt / TIME); this.pose(); if (!o.to && o.t === 1) this.end();
   }
   end() { this.rider.low = 0; this.on = null; }
+  // on your feet before the seat at once: a race begins somewhere else
+  stand() { if (!this.on) return; const r = this.rider; if (r.walk) [r.x, r.y] = this.on.up; this.end(); }
   pose() {
     const r = this.rider, o = this.on, s = o.s, t = soft(o.t), [x, y] = o.to ? [s.x, s.y] : o.up, low = EYES - s.high - SITTING; r.v = 0; r.x = o.x = o.from[0] + (x - o.from[0]) * t; r.y = o.y = o.from[1] + (y - o.from[1]) * t;
     r.low = o.to ? low * t : o.low * (1 - t); if (o.to) { if (!o.there) { r.a = wrap(o.from[2] + wrap(s.a - o.from[2]) * t); o.there = o.t === 1; } else { const d = wrap(r.a - s.a); if (abs(d) > SIDE) r.a = wrap(s.a + Math.sign(d) * SIDE); } }

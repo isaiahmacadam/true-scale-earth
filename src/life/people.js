@@ -36,6 +36,8 @@ export class People {
   }
   rnd = () => { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; };
   set(level) { if (level === this.level) return; this.level = level; this.fresh = true; if (level === 'none') this.clear(); }
+  // after a race without anybody: they walk in from afar, and nobody stands beside you all at once
+  back(level, me) { this.set(level); this.fresh = false; this.scenes.seen = 9; this.at = [me.x - 99, me.y]; }
   clear() { this.scenes.clear(); this.list.length = 0; this.feet?.manners.sit([]); this.dogs.length = 0; this.crossing.length = 0; this.steps.length = 0; this.voices.near = this.voices.chatting = 0; this.says = this.scare = null; this.chatter?.hush(); this.geese?.clear(); this.director?.clear(); }
 
   // --- the walks: is this one really free, where does it cross a road, and how busy is it?
