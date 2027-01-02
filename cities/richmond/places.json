@@ -1,0 +1,21 @@
+{
+  "spawn": {
+    "xy": [
+      127,
+      234
+    ],
+    "look": [
+      164,
+      254
+    ],
+    "label": "Richmond–Brighouse Station"
+  },
+  "neighbourhoods": [
+    [
+      "City Centre",
+      0,
+      0
+    ]
+  ],
+  "finds": []
+}

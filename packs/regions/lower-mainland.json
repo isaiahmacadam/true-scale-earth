@@ -257,8 +257,10 @@
    "id": "richmond",
    "name": "Richmond",
    "at": [-123.13,49.17],
-   "state": "idea",
-   "maintainer": null
+   "state": "core-started",
+   "position": "EPSG:3157",
+   "heights": "CGVD2013, from the federal product record and the 2024 LidarBC grids.",
+   "maintainer": "peterfan727"
   },
   {
    "id": "new-westminster",

@@ -1,0 +1,6 @@
+{
+  "routes": [
+    {"name": "Brighouse station crossing from the west", "on": "walk", "via": [[120, 237], [136, 237], [136, 220], [159, 220]]},
+    {"name": "Brighouse station frontage from the north", "on": "walk", "via": [[162, 322], [159, 222]]}
+  ]
+}

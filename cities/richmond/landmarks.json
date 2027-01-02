@@ -1,0 +1,34 @@
+{
+  "_models": {"files": ["outdoor-stairs", "brighouse-station", "city-hall", "city-hall-terrace", "minoru-chapel", "cultural-centre", "minoru-arenas", "mall-entrance", "minoru-lakes", "active-living"], "no_decks": [[[-9, -326], [40, -326], [40, -284], [-9, -284]]]},
+  "da06a4a1-57f5-4bfc-9da8-10f25398d918": {"_help": "Richmond-Brighouse Station, No. 3 Road, 2009, with its own model", "model": "brighouse-station", "photos": [
+    {"link": "https://commons.wikimedia.org/wiki/File:Richmond%E2%80%93Brighouse_station_entrance,_May_2019.jpg", "by": "Northwest", "date": "2019-05-19", "seen": "2026-12-30", "learned": "Waved roof with a wooden ceiling, white ribs and round lamps; skylight and tall glass wall on white posts to the east; platform end with a glass balustrade on a concrete beam and round column; blue band above the entrance; pale paving with dark bands"},
+    {"link": "https://commons.wikimedia.org/wiki/File:Canada_Line_002.jpg", "by": "Gerdel", "date": "2009-08-18", "seen": "2026-12-30", "learned": "Entrance from the south: stair between two moving stairs, ticket machines at the east glass wall, glass balustrade on the blue band"},
+    {"link": "https://commons.wikimedia.org/wiki/File:Richmond%E2%80%93Brighouse_station_07.jpg", "by": "Tafyrn & Seamora", "date": "2009-08-17", "seen": "2026-12-30", "learned": "Upper floor looking south: white posts of the east wall, slats running along the station, the heads of the moving stairs"}
+  ]},
+  "30e2a931-b4d4-4b57-b588-13ec2786122b": {"_help": "Power supply below the north half of the station, inside its model", "model": "brighouse-station"},
+  "382c1a92-32f2-46d1-a0e8-ffc726f9c807": {"_help": "Richmond City Hall, 6911 No. 3 Road, with its own model", "model": "city-hall", "photos": [
+    {"link": "https://commons.wikimedia.org/wiki/File:Fountains_at_Richmond_City_Hall_(29758873745).jpg", "by": "Robert Ashworth", "date": "2016-09-18", "seen": "2026-12-30", "learned": "The dark stepped cascade below the round council chamber; its stone pillars, frosted glass parapet and white rails; the steel roof of the long block on posts"},
+    {"link": "https://commons.wikimedia.org/wiki/File:Fountains_at_Richmond_City_Hall_(29676674721).jpg", "by": "Robert Ashworth", "date": "2016-09-18", "seen": "2026-12-30", "learned": "The pool with reeds and lilies right up to the round chamber, tall grass behind a stone curb, pale paving"},
+    {"link": "https://commons.wikimedia.org/wiki/File:Richmond_BC_City_Hall.jpg", "by": "Arnold C", "date": "2006-04-30", "seen": "2026-12-30", "learned": "Tower from the south-east: pale green bands and sunshades to the south, a grille above them, tan stone wall beside the glass stair, closed glass front to the east, name on the canopy"},
+    {"link": "https://commons.wikimedia.org/wiki/File:Richmond-Cityhall2.jpg", "by": "Arnold C", "date": "2006-05-01", "seen": "2026-12-30", "learned": "The whole from Granville Avenue: long block, round chamber, tower, stair higher than the roofs"}
+  ]},
+  "4e61707f-0d95-4d08-8868-cfd508025e6a": {"_help": "Minoru Chapel in Minoru Park, with its own model", "model": "minoru-chapel", "photos": [
+    {"link": "https://commons.wikimedia.org/wiki/File:Minoru_Chapel.jpg", "by": "Xiao23", "date": "2006-05-16", "seen": "2026-12-30", "learned": "From the lower garden: tower in the corner between two gables, round windows, two doors with pointed lights, belfry with rails, vane on the spire"},
+    {"link": "https://commons.wikimedia.org/wiki/File:Minoru_Chapel_Richmond_BC_Canada.jpg", "by": "Eero Sorila", "date": "2012-09-27", "seen": "2026-12-30", "learned": "From the other side: the narrow and the wide gable, two lancets between them, the back door with its ramp and iron rail, the small gable behind and the pipe on the roof"},
+    {"link": "https://commons.wikimedia.org/wiki/File:MinoruChapel.jpg", "by": "Grassbag", "date": "2013-07-17", "seen": "2026-12-30", "learned": "Colours: white boards, pale green yellow shingles in the gable, brown roof; clipped hedges with steps between them and star-shaped flower beds inside white fences"}
+  ]},
+  "6a1a4ffb-87e3-426e-9b9c-22cbd912adb5": {"_help": "Richmond Library and Cultural Centre, 7700 Minoru Gate, with its own model", "model": "cultural-centre", "photos": [
+    {"link": "https://commons.wikimedia.org/wiki/File:Richmond_Cultural_Centre_entrance.jpg", "by": "Yuet Man Lee", "date": "2025-02-09", "seen": "2026-12-30", "learned": "The painted band with its letters, four columns in three colours, steps with pale green rails, sliding doors, windows of the brick drum"},
+    {"link": "https://commons.wikimedia.org/wiki/File:Minoru-culturalctr.jpg", "by": "Arnold C", "date": "2006-04-30", "seen": "2026-12-30", "learned": "The round ribbed roof with its raised top, the ribbed slope above the canopy, brick courses, the pool with its jet and the concrete planters"},
+    {"link": "https://commons.wikimedia.org/wiki/File:Minoru_Park_aerial.jpg", "by": "Canuckle", "date": "2014-04-09", "seen": "2026-12-30", "learned": "From the air: long green roof on a flat grey one, brick walls, the pool in the plaza"}
+  ]},
+  "af40e49c-4c3e-4980-9d78-70e5f21c81ec": {"_help": "Minoru Arenas, 7551 Minoru Gate, with its own model", "model": "minoru-arenas", "photos": [
+    {"link": "https://commons.wikimedia.org/wiki/File:Minoru-arenas.jpg", "by": "Arnold C", "date": "2006-05-01", "seen": "2026-12-30", "learned": "From the parking lot: blue gable with its lattice, tan walls with fins, covered walk with a blue edge, two green gateways with glass roofs and letters, pale split stone beside blue framed windows"},
+    {"link": "https://commons.wikimedia.org/wiki/File:Minoru_Park_aerial.jpg", "by": "Canuckle", "date": "2014-04-09", "seen": "2026-12-30", "learned": "From the air: dark brown roofs on both rinks, the stepped front between them, pale end walls"}
+  ]},
+  "fcf31721-07f7-4f0f-b438-ae681a153189": {"_help": "Minoru Centre for Active Living, 7191 Granville Avenue, with its own model", "model": "active-living", "photos": [
+    {"link": "https://hcma.ca/project/minoru-centre-for-active-living/", "by": "HCMA Architecture + Design", "date": "undated, on the architects' page in 2023", "seen": "2026-12-30", "learned": "The whole side towards the park: four roofs one after the other on slender white posts, tall windows between pale panels, the house number beside the entrance, the wall with the name, the balcony on a long white deck, blocks below it"}
+  ]},
+  "c16b7112-baf1-4612-b09a-bcceb9face9b": {"_help": "Round enclosure beside the drive of Minoru Centre for Active Living, inside its model", "model": "active-living"},
+  "de0e8f66-0a2f-4d0b-a732-68a4fc8fa19a": {"_help": "Roof of the covered walk at Minoru Arenas, inside its model", "model": "minoru-arenas"}
+}

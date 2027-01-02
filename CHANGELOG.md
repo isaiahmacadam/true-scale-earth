@@ -11,6 +11,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - Columns under bridges and decks are solid. You used to ride right through them.
 - Far fewer walls, roofs and boat windows flicker as you move.
 - Car windows keep their frames off the windshield, and the bars on buses sit above the glass.
+- Richmond has its first places that you will know: Brighouse Station with its trains, City Hall with its cascade and wide stair, Minoru Chapel, the library entrance with the painted band, Minoru Arenas, the arched mall entrance, the Minoru Centre for Active Living with its waved roofs, and the boardwalks at Minoru Lakes.
 - Fog comes in and clears in the picture while the game is paused too.
 - The ride no longer stands still for good when a part of the city doesn't arrive. That part is fetched again, and after two minutes at the most you can go on.
 - When loading stands still, the page offers you a way to try again after two minutes. It also does when a little data keeps coming.
