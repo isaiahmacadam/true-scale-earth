@@ -15,7 +15,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2
 export const stall = (s) => Math.sqrt(2 * s.mass * G / (AIR * s.wing * s.lift));
 const drag = (s, v, n) => { const q = .5 * AIR * v * v * s.wing, cl = n * s.mass * G / Math.max(q, 1); return q * (s.cd0 + s.cdi * Math.min(cl, s.lift) ** 2); };
 
-export function launch(r) { r.fl = { up: false, vz: 0, bank: 0, bankV: 0, power: 0, hold: null, hits: 0, calm: 9, look: 0, tilt: 0, warn: 0, wet: 1, ask: 0, stick: 0, bold: 0, steep: 0, loop: 0, gain: 0, brake: 0, rise: -1e9, home: 0, gas: .5, stall: 0, fell: 0, shake: 0, side: -1, drop: 0, pull: 0, yaw: 0, gust: 0, body: null, sit: new Springs(6, .8), ground: false, face: null, least: -1e9, sprays: [] }; r.steer = r.slide = r.spin = r.sharp = 0; r.air = false; r.vz = 0; r.kx = r.ky = 0; return r.fl; }
+export function launch(r) { r.fl = { up: false, vz: 0, bank: 0, bankV: 0, power: 0, hold: null, hits: 0, calm: 9, look: 0, tilt: 0, warn: 0, wet: 1, ask: 0, stick: 0, bold: 0, steep: 0, loop: 0, gain: 0, brake: 0, rise: -1e9, home: 0, gas: .5, stall: 0, fell: 0, shake: 0, side: -1, drop: 0, pull: 0, tug: 0, own: 1, yaw: 0, gust: 0, body: null, sit: new Springs(6, .8), ground: false, face: null, least: -1e9, sprays: [] }; r.steer = r.slide = r.spin = r.sharp = 0; r.air = false; r.vz = 0; r.kx = r.ky = 0; return r.fl; }
 
 // Afloat at a point, at rest
 export function float(r, x, y, a) { r.x = x; r.y = y; r.a = a; r.v = 0; r.z = r.sky.water(x, y) ?? r.sky.sea; r.pitch = r.lean = 0; r.left = 0; return launch(r); }
@@ -96,7 +96,7 @@ function wing(r, f, dt, inp) {
   if (r.z > f.least) f.least = -1e9; let vz = r.v * Math.sin(f.ask); if (!p && !f.steep && Math.abs(f.ask) < 1.4 * DEG) { f.hold ??= Math.max(r.z + f.vz * .55, go < 0 ? -1e9 : f.least); vz = clamp((f.hold - r.z) * .6, -2.5, 4); }
   // low over open water with the throttle back it settles softly by itself. The nose, held up or down, always has the last word
   if (landing && !p && r.v < S.skim && f.vz < 3) { const soft = -(.55 + Math.max(0, over) * .21); if (f.room > stopping(r.v) + over * 6 || over < 1.2) { vz = Math.max(Math.min(vz, soft * .8), soft); f.hold = null; } else r.note = 'short'; }
-  // on its side the wing can't hold the height: that takes the nose up, and more throttle
+  // on its side the wing can't hold the height, with the nose up either: that only slows the sinking
   const side = back ? 0 : smooth(56 * DEG, S.hard * DEG, Math.abs(f.bank)); if (side) { f.hold = null; vz -= 11 * side; }
   if (back) { r.note = 'edge'; if (f.rise > -3) { vz = Math.max(vz, clamp(f.rise * 1.2, 0, 24)); f.hold = null; f.ask = Math.max(0, f.ask); } } else if (f.warn) r.note = 'ahead';
   const hard = !!inp.hard || (inp.rim && Math.abs(inp.turn) > .85); let bank = back ? f.home * Math.min(round(r.v), Math.acos(clamp((vs * 1.05 / r.v) ** 2, .2, 1))) : tilt(S, inp) * DEG;      // the same at every height and speed: what the wing then can't carry, it drops
@@ -105,7 +105,10 @@ function wing(r, f, dt, inp) {
   const bend = p * (f.ask - was) > 0 ? direct * (f.ask - was) / dt * r.v * Math.cos(f.ask) : 0;
   // Once the climb is as steep as it gets, a gentle bank ends the pull there, and a steep one goes on tightening the turn.
   const held = bends * mix(direct, 1, ease); f.pull += (held - f.pull) * Math.min(1, dt * 2.6);
-  const roofward = back ? 0 : mix(f.pull, held, direct); f.yaw = -roofward * across / Math.max(.3, Math.cos(f.ask));
+  // The turn at the end of the map goes its own way: the pull fades out of it within half a second, and in again after it.
+  if (!back) f.tug = mix(f.pull, held, direct);
+  f.own = clamp(f.own + (back ? -2 : 2) * dt, 0, 1);
+  const lean = Math.sin(f.bank), roofward = f.tug * f.own; f.yaw = -roofward * lean / Math.max(.3, Math.cos(f.ask));
   // the ailerons roll the plane softly towards that bank; the nose follows from the lift alone
   const acc = (hard ? 17 : 11) * keen * keen * (bank - f.bank) * (1 - .6 * f.shake) - (hard ? 7.4 : 6.2) * keen * f.bankV + f.drop * .5; f.bankV += acc * dt; f.bank += f.bankV * dt; r.lean = f.bank;
   const cb = Math.cos(f.bank), n = clamp((1 + (clamp((vz - f.vz) * 2.6, -9, Math.max(21, .3 * r.v)) + bend) / G) / cb, p < 0 ? -2 * direct : 0, strong);      // the faster, the harder the wing can pull: a fast dive can still be flown out of
@@ -114,7 +117,7 @@ function wing(r, f, dt, inp) {
   f.steep = bold && p ? Math.min(1, f.steep + dt * 4) : Math.abs(f.vz) > .44 * r.v ? f.steep : Math.max(0, f.steep - dt * 1.2);
   // Once the climb has reached its limit a held pull still tightens the turn, and that costs speed as well.
   const extra = Math.max(0, roofward * r.v / G), only = clamp(extra + 1 / cb - n, 0, extra);
-  let g = (n * cb - 1) * G, pull = only ? Math.hypot(n * cb, (n + only) * across) : n;
+  let g = (n * cb - 1) * G, pull = only ? Math.hypot(n * cb, (n + only) * lean) : n;
   if (f.steep) {
     const v = Math.max(r.v, 12), path = Math.asin(clamp(f.vz / Math.max(r.v, 8), -1, 1)), lies = Math.cos(path), can = Math.min(Math.max(mix(3.6, 5, bold), 1 + mix(.3, .45, bold) * v / G), lifts) * cb; f.loop += (Math.max(-.95, clamp((f.ask - path) * 4, -(1.5 + lies) * G / v, (can - lies) * G / v) - f.shake * smooth(-.5, .2, path)) - f.loop) * Math.min(1, dt * 6);
     g = mix(g, r.v * lies * f.loop + f.gain * f.vz / Math.max(r.v, 8), f.steep); pull = mix(n, clamp((f.loop * v / G + lies) / Math.max(cb, .3), 0, 12), f.steep);

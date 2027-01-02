@@ -23,7 +23,7 @@ function flight(kind, { v = 60, x = -900, y = 800, z = 700, a = 0 } = {}) {
     else if (kind === 'keys') { if (up) i.keys.add(up > 0 ? 'ArrowUp' : 'ArrowDown'); if (side) i.keys.add(side > 0 ? 'KeyE' : 'KeyQ'); }
     else i.stick = { dx: side, dy: -up, far: Math.abs(up), side: 0, way: [0, 0] };
   };
-  return { r, step, hold };
+  return { r, i, step, hold };
 }
 
 for (const kind of KINDS) test(`${kind}: up and down bend the way straight through the roof and the floor, in every bank`, () => {
@@ -51,8 +51,16 @@ test('hands off it still comes back to calm, level flight after a pull in a stee
   }
 });
 
-test('the turn at the end of the map goes its own way, whatever the nose is asked for', () => {
-  const t = flight('keys', { x: 1900, y: 0, z: 200 }); let n = 0;
-  for (; n < 3600 && !t.r.fl.home; n++) t.step(); assert.ok(t.r.fl.home);
-  for (; t.r.fl.home && n < 7200; n++) { t.hold(1); t.step(); if (t.r.fl.home) assert.equal(Math.abs(t.r.fl.yaw), 0); } assert.ok(!t.r.fl.home);
+test('the turn at the end of the map starts and ends without a jerk, whatever the nose and the bank are asked for', () => {
+  const start = { v: 60, x: 1900, y: 0, z: 900 }, turning = (r, step) => { const a = r.a; step(); return Math.atan2(Math.sin(r.a - a), Math.cos(r.a - a)) / dt; };
+  const calm = flight('keys', start); let at = 0; for (; !calm.r.fl.home; at++) calm.step();
+  for (const keys of [[], ['KeyA'], ['KeyD'], ['KeyQ'], ['KeyE'], ['KeyA', 'KeyQ'], ['KeyD', 'KeyE']]) for (const nose of ['ArrowUp', 'ArrowDown']) {
+    const { r, i, step } = flight('keys', start); let was = 0, ended = 0, most = 0;
+    // held from half a second before it until well into it, and again from before its end until it is over
+    for (let n = 0; n < 1800 && !(ended && n > ended + 90); n++) {
+      const home = r.fl.home; i.keys.clear(); if (n > at - 30 && (n < at + 150 || n > at + 840)) for (const k of [...keys, nose]) i.keys.add(k);
+      const now = turning(r, step); most = Math.max(most, Math.abs(now - was)); was = now; if (home && !r.fl.home) ended ||= n;
+    }
+    const note = `${keys.join(' and ')} ${nose}`; assert.ok(ended && r.x < 2600 && r.fl.up, `${note}: it comes back`); assert.ok(most < .04, `${note}: ${most} radians a second from one picture to the next`);
+  }
 });
